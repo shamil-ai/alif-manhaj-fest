@@ -1,0 +1,498 @@
+import type { HomeDataContextValue } from "@/components/home/HomeDataContext";
+import { makeEditorId, type EditorBreakpoint } from "@/components/editor/useEditorStore";
+import { convertBuiltinSection } from "@/lib/siteEditor/convert";
+import type {
+  Artboard,
+  SiteDocument,
+  SiteElement,
+  SiteSection,
+} from "@/lib/siteEditor/types";
+import { sanitizeElementProps } from "@/lib/siteEditor/validate";
+import {
+  getContextualIconAndColor,
+  makeDefaultProStyle,
+} from "@/lib/siteEditor/elementIcons";
+
+export function getActiveArtboard(
+  section: SiteSection | undefined,
+  breakpoint: EditorBreakpoint
+): Artboard | undefined {
+  if (!section || section.kind !== "artboard" || !section.artboards) {
+    return undefined;
+  }
+  if (breakpoint === "desktop" && section.artboards.desktop) {
+    return section.artboards.desktop;
+  }
+  return section.artboards.mobile;
+}
+
+export function getEditableBreakpointKey(
+  section: SiteSection | undefined,
+  breakpoint: EditorBreakpoint
+): "mobile" | "desktop" {
+  if (
+    breakpoint === "desktop" &&
+    section?.kind === "artboard" &&
+    section.artboards?.desktop
+  ) {
+    return "desktop";
+  }
+  return "mobile";
+}
+
+export function updateArtboardInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  breakpoint: EditorBreakpoint,
+  updater: (ab: Artboard) => Artboard
+): SiteDocument {
+  return {
+    ...doc,
+    sections: doc.sections.map((sec) => {
+      if (sec.id !== sectionId || sec.kind !== "artboard" || !sec.artboards) {
+        return sec;
+      }
+      const key = getEditableBreakpointKey(sec, breakpoint);
+      const current = sec.artboards[key];
+      if (!current) return sec;
+      return {
+        ...sec,
+        artboards: {
+          ...sec.artboards,
+          [key]: updater(current),
+        },
+      };
+    }),
+  };
+}
+
+export function withSyncedPct(
+  el: SiteElement,
+  artboardWidth: number,
+  artboardHeight: number
+): SiteElement {
+  const aw = Math.max(1, artboardWidth);
+  const ah = Math.max(1, artboardHeight);
+  return {
+    ...el,
+    pct: {
+      x: Math.round((el.x / aw) * 1000) / 10,
+      y: Math.round((el.y / ah) * 1000) / 10,
+      w: Math.round((el.w / aw) * 1000) / 10,
+      h: Math.round((el.h / ah) * 1000) / 10,
+    },
+    aspectRatio:
+      el.aspectRatio ?? Math.round((el.w / Math.max(1, el.h)) * 1000) / 1000,
+  };
+}
+
+export function updateElementInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  breakpoint: EditorBreakpoint,
+  elementId: string,
+  updater: (el: SiteElement) => SiteElement
+): SiteDocument {
+  return updateArtboardInDoc(doc, sectionId, breakpoint, (ab) => ({
+    ...ab,
+    elements: ab.elements.map((el) =>
+      el.id === elementId ? withSyncedPct(updater(el), ab.width, ab.height) : el
+    ),
+  }));
+}
+
+export function createBlankArtboardSection(name = "Blank Section"): SiteSection {
+  return {
+    id: makeEditorId("sec"),
+    name,
+    visible: true,
+    kind: "artboard",
+    artboards: {
+      mobile: {
+        width: 390,
+        height: 480,
+        background: { color: "#FFFFFF" },
+        elements: [],
+      },
+      desktop: {
+        width: 1280,
+        height: 520,
+        background: { color: "#FFFFFF" },
+        elements: [],
+      },
+    },
+  };
+}
+
+export function cloneElementWithOffset(
+  el: SiteElement,
+  nextZ: number,
+  offset = 16
+): SiteElement {
+  return {
+    ...el,
+    id: makeEditorId("el"),
+    name: `${el.name} Copy`,
+    x: Math.round(el.x + offset),
+    y: Math.round(el.y + offset),
+    z: nextZ,
+    props: sanitizeElementProps(el.kind, { ...el.props }),
+  };
+}
+
+export function cloneSectionWithFreshIds(original: SiteSection): SiteSection {
+  const copy = JSON.parse(JSON.stringify(original)) as SiteSection;
+  copy.id = makeEditorId("sec");
+  copy.name = `${original.name} Copy`;
+  if (copy.kind === "artboard" && copy.artboards) {
+    copy.artboards.mobile.elements = copy.artboards.mobile.elements.map((el) => ({
+      ...el,
+      id: makeEditorId("el"),
+    }));
+    if (copy.artboards.desktop) {
+      copy.artboards.desktop.elements = copy.artboards.desktop.elements.map((el) => ({
+        ...el,
+        id: makeEditorId("el"),
+      }));
+    }
+  }
+  return copy;
+}
+
+export function duplicateSectionInDoc(
+  doc: SiteDocument,
+  sectionId: string
+): SiteDocument {
+  const idx = doc.sections.findIndex((s) => s.id === sectionId);
+  if (idx === -1) return doc;
+  const copy = cloneSectionWithFreshIds(doc.sections[idx]);
+  const nextSections = [...doc.sections];
+  nextSections.splice(idx + 1, 0, copy);
+  return { ...doc, sections: nextSections };
+}
+
+/**
+ * Ensures there is an editable artboard section available: if the target section is
+ * a built-in section, converts it in-place; if missing, picks the first section or
+ * creates a blank artboard section.
+ */
+export function resolveOrConvertEditableSection(
+  doc: SiteDocument,
+  preferredSectionId: string | null,
+  homeData?: HomeDataContextValue
+): { doc: SiteDocument; section: SiteSection; converted: boolean } {
+  let target = doc.sections.find((s) => s.id === preferredSectionId);
+  if (!target) {
+    target = doc.sections[0];
+  }
+  if (!target) {
+    const blank = createBlankArtboardSection("Page Section");
+    return {
+      doc: { ...doc, sections: [...doc.sections, blank] },
+      section: blank,
+      converted: true,
+    };
+  }
+  if (target.kind === "artboard" && target.artboards) {
+    return { doc, section: target, converted: false };
+  }
+  if (target.kind === "builtin" && homeData) {
+    const convertedSec = convertBuiltinSection(target, homeData);
+    if (convertedSec.kind === "artboard" && convertedSec.artboards) {
+      return {
+        doc: {
+          ...doc,
+          sections: doc.sections.map((s) =>
+            s.id === target!.id ? convertedSec : s
+          ),
+        },
+        section: convertedSec,
+        converted: true,
+      };
+    }
+  }
+  const existingAb = doc.sections.find(
+    (s) => s.kind === "artboard" && s.artboards
+  );
+  if (existingAb) {
+    return { doc, section: existingAb, converted: false };
+  }
+  const blank = createBlankArtboardSection("Custom Layer");
+  return {
+    doc: { ...doc, sections: [...doc.sections, blank] },
+    section: blank,
+    converted: true,
+  };
+}
+
+export function deleteSectionFromDoc(
+  doc: SiteDocument,
+  sectionId: string
+): SiteDocument {
+  return {
+    ...doc,
+    sections: doc.sections.filter((s) => s.id !== sectionId),
+  };
+}
+
+export function moveSectionInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  direction: "up" | "down"
+): SiteDocument {
+  const idx = doc.sections.findIndex((s) => s.id === sectionId);
+  if (idx === -1) return doc;
+  if (direction === "up" && idx === 0) return doc;
+  if (direction === "down" && idx === doc.sections.length - 1) return doc;
+
+  const nextSections = [...doc.sections];
+  const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+  const [removed] = nextSections.splice(idx, 1);
+  nextSections.splice(targetIdx, 0, removed);
+  return { ...doc, sections: nextSections };
+}
+
+export function createDefaultElement(
+  preset:
+    | "text"
+    | "heading"
+    | "subheading"
+    | "body"
+    | "caption"
+    | "rect"
+    | "ellipse"
+    | "line"
+    | "cta-button"
+    | "stat-counter"
+    | "countdown-unit"
+    | "live-status"
+    | "event-date"
+    | "event-venue",
+  artboard: Artboard
+): SiteElement {
+  const maxZ = artboard.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
+  const baseCx = Math.round(artboard.width / 2);
+  const baseCy = Math.round(artboard.height / 2);
+  const staggerIdx =
+    artboard.elements.filter(
+      (e) =>
+        Math.abs(e.x + e.w / 2 - baseCx) < 40 &&
+        Math.abs(e.y + e.h / 2 - baseCy) < 120
+    ).length % 5;
+  const cx = baseCx + staggerIdx * 10;
+  const cy = Math.min(
+    Math.max(60, artboard.height - 60),
+    baseCy + staggerIdx * 28
+  );
+
+  if (
+    preset === "text" ||
+    preset === "heading" ||
+    preset === "subheading" ||
+    preset === "body" ||
+    preset === "caption"
+  ) {
+    const w = Math.min(300, Math.round(artboard.width * 0.78));
+    const cfg =
+      preset === "heading"
+        ? { text: "Festival Heading", fontSize: 32, fontWeight: "900", tag: "h2", h: 52 }
+        : preset === "subheading"
+        ? { text: "Section Subheading", fontSize: 22, fontWeight: "800", tag: "h3", h: 40 }
+        : preset === "caption"
+        ? { text: "CAPTION LABEL", fontSize: 12, fontWeight: "800", tag: "p", h: 28 }
+        : { text: "Tap to edit text", fontSize: 16, fontWeight: "600", tag: "p", h: 44 };
+    return {
+      id: makeEditorId("el"),
+      kind: "text",
+      name: preset === "text" ? "Text" : preset[0].toUpperCase() + preset.slice(1),
+      x: Math.round(cx - w / 2),
+      y: Math.round(cy - cfg.h / 2),
+      w,
+      h: cfg.h,
+      rotation: 0,
+      opacity: 1,
+      z: maxZ,
+      locked: false,
+      hidden: false,
+      props: sanitizeElementProps("text", {
+        text: cfg.text,
+        fontFamily: "default",
+        fontSize: cfg.fontSize,
+        fontWeight: cfg.fontWeight,
+        color: "#0F172A",
+        align: "center",
+        tag: cfg.tag,
+      }),
+    };
+  }
+
+  if (preset === "rect" || preset === "ellipse" || preset === "line") {
+    const w = preset === "line" ? 240 : 160;
+    const h = preset === "line" ? 16 : 120;
+    return {
+      id: makeEditorId("el"),
+      kind: "shape",
+      name:
+        preset === "rect"
+          ? "Rectangle"
+          : preset === "ellipse"
+          ? "Ellipse"
+          : "Line",
+      x: Math.round(cx - w / 2),
+      y: Math.round(cy - h / 2),
+      w,
+      h,
+      rotation: 0,
+      opacity: 1,
+      z: maxZ,
+      locked: false,
+      hidden: false,
+      props: sanitizeElementProps("shape", {
+        shape: preset,
+        fill: "#0038FF",
+        stroke: "#0038FF",
+        strokeWidth: preset === "line" ? 4 : 0,
+        radius: preset === "ellipse" ? 999 : 20,
+      }),
+    };
+  }
+
+  if (preset === "stat-counter") {
+    return {
+      id: makeEditorId("el"),
+      kind: "smart",
+      name: "Stat Counter",
+      x: Math.round(cx - 80),
+      y: Math.round(cy - 55),
+      w: 160,
+      h: 110,
+      rotation: 0,
+      opacity: 1,
+      z: maxZ,
+      locked: false,
+      hidden: false,
+      proStyle: makeDefaultProStyle({
+        icon: {
+          name: "users",
+          position: "top",
+          size: 16,
+          color: "#00A878",
+          badgeBg: "rgba(0, 168, 120, 0.12)",
+        },
+      }),
+      props: sanitizeElementProps("smart", {
+        type: "stat-counter",
+        field: "teams",
+        labelText: "Teams",
+        color: "#00A878",
+        fontSize: 32,
+      }),
+    };
+  }
+
+  if (preset === "countdown-unit") {
+    return {
+      id: makeEditorId("el"),
+      kind: "smart",
+      name: "Countdown Unit",
+      x: Math.round(cx - 60),
+      y: Math.round(cy - 55),
+      w: 120,
+      h: 110,
+      rotation: 0,
+      opacity: 1,
+      z: maxZ,
+      locked: false,
+      hidden: false,
+      proStyle: makeDefaultProStyle({
+        icon: {
+          name: "clock",
+          position: "top",
+          size: 14,
+          color: "#E6007E",
+          badgeBg: "rgba(230, 0, 126, 0.12)",
+        },
+      }),
+      props: sanitizeElementProps("smart", {
+        type: "countdown-unit",
+        field: "days",
+        style: "bubble",
+        color: "#E6007E",
+        fontSize: 28,
+      }),
+    };
+  }
+
+  if (preset === "live-status" || preset === "event-date" || preset === "event-venue") {
+    const metaIcon =
+      preset === "live-status"
+        ? { name: "sparkles", color: "#00A878", badgeBg: "rgba(0, 168, 120, 0.12)" }
+        : preset === "event-date"
+        ? { name: "calendar", color: "#0038FF", badgeBg: "rgba(0, 56, 255, 0.10)" }
+        : { name: "map-pin", color: "#E6007E", badgeBg: "rgba(230, 0, 126, 0.10)" };
+    return {
+      id: makeEditorId("el"),
+      kind: "smart",
+      name: preset,
+      x: Math.round(cx - 120),
+      y: Math.round(cy - 22),
+      w: 240,
+      h: 44,
+      rotation: 0,
+      opacity: 1,
+      z: maxZ,
+      locked: false,
+      hidden: false,
+      proStyle: makeDefaultProStyle({
+        icon: {
+          name: metaIcon.name,
+          position: "left",
+          size: 14,
+          color: metaIcon.color,
+          badgeBg: metaIcon.badgeBg,
+        },
+      }),
+      props: sanitizeElementProps("smart", {
+        type: preset,
+        fontSize: 13,
+        color: preset === "live-status" ? "#00A878" : "#1E293B",
+      }),
+    };
+  }
+
+  const ctaCtx = getContextualIconAndColor("Check Live Results", "/results");
+  return {
+    id: makeEditorId("el"),
+    kind: "smart",
+    name: "Button",
+    x: Math.round(cx - 110),
+    y: Math.round(cy - 25),
+    w: 220,
+    h: 50,
+    rotation: 0,
+    opacity: 1,
+    z: maxZ,
+    locked: false,
+    hidden: false,
+    proStyle: makeDefaultProStyle({
+      bgColor: ctaCtx.bgColor,
+      borderColor: ctaCtx.borderColor,
+      icon: {
+        name: ctaCtx.iconName,
+        position: "left",
+        size: 16,
+        color: ctaCtx.color,
+      },
+    }),
+    props: sanitizeElementProps("smart", {
+      type: "cta-button",
+      label: "Check Live Results",
+      href: "/results",
+      variant: "filled",
+      fillColor: "#0038FF",
+      textColor: "#FFFFFF",
+      radius: 20,
+      fontSize: 15,
+    }),
+  };
+}

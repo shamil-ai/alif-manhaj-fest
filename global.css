@@ -1,0 +1,597 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "PosterItemFont";
+  src: url("/fonts/poster/orbitron-light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterItemFont";
+  src: url("/fonts/poster/orbitron-medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterItemFont";
+  src: url("/fonts/poster/orbitron-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterWinnerFont";
+  src: url("/fonts/poster/poppins-light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterWinnerFont";
+  src: url("/fonts/poster/poppins-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterWinnerFont";
+  src: url("/fonts/poster/poppins-medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterWinnerFont";
+  src: url("/fonts/poster/poppins-semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PosterWinnerFont";
+  src: url("/fonts/poster/poppins-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Vibrant Light Festival Palette harmonized with Alif Botanical Landscape */
+  --color-electric-blue: #0038FF;
+  --color-cobalt-blue: #0055FF;
+  --color-sunburst-yellow: #FFD100;
+  --color-golden-amber: #FFC300;
+  --color-festival-pink: #E6007E;
+  --color-vivid-magenta: #FF1F8F;
+  --color-sunset-orange: #FF5500;
+  --color-warm-coral: #FF6B2B;
+  --color-emerald-green: #00A878;
+  --color-river-teal: #0D9488;
+  --color-botanical-base: #062C2B;
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.76);
+  --scroll: 0;
+
+  --color-primary-rgb: 0 56 255;
+  --color-primary-dark-rgb: 0 40 190;
+  --color-secondary-rgb: 230 0 126;
+  --color-accent-rgb: 0 168 120;
+  --color-surface-rgb: 255 255 255;
+  --color-ivory-rgb: 255 253 247;
+  --color-ink-rgb: 15 23 42;
+}
+
+html,
+body {
+  background-color: #FFFDF7;
+  color: #0F172A;
+  font-family: "Outfit", "Inter", "Poppins", "Noto Sans Malayalam", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-ar {
+  font-family: "Noto Naskh Arabic", serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 1.85;
+}
+
+/* Slim Light-Theme Scrollbars (6px pill thumb) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 56, 255, 0.28) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 56, 255, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(230, 0, 126, 0.48);
+}
+
+/* ==========================================================================
+   FULL-BLEED VERTICAL BOTANICAL CANVAS (#app-canvas / #bg-canvas-layer)
+   ========================================================================== */
+#app-canvas,
+#bg-canvas-layer {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  overflow-x: hidden;
+  background-color: #062C2B;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(6, 44, 43, 0) 0%,
+      rgba(6, 44, 43, 0) 76%,
+      rgba(6, 44, 43, 0.85) 95%,
+      #062C2B 100%
+    ),
+    url("/images/alif-botanical-bg.webp");
+  background-size: 100% 100%, 100% auto;
+  background-position: top center, top center;
+  background-repeat: no-repeat, no-repeat;
+}
+
+.bg-parallax-crown {
+  transform: translate3d(0, calc(var(--scroll, 0) * -0.04px), 0);
+  will-change: transform;
+}
+
+.bg-parallax-leaf-slow {
+  transform: translate3d(0, calc(var(--scroll, 0) * -0.05px), 0);
+  will-change: transform;
+}
+
+.bg-parallax-leaf-fast {
+  transform: translate3d(0, calc(var(--scroll, 0) * -0.08px), 0);
+  will-change: transform;
+}
+
+/* ==========================================================================
+   FROSTED LIGHT GLASS SURFACES & SQUIRCLE INTERACTIVE CARDS
+   ========================================================================== */
+.fest-glass-nav {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 28px rgba(0, 56, 255, 0.08);
+}
+
+.fest-glass-section {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 32px rgba(0, 56, 255, 0.08);
+}
+
+.fest-glass-pill {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 8px 22px rgba(0, 56, 255, 0.08);
+}
+
+.fest-glass-footer {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 16px 40px rgba(6, 44, 43, 0.25);
+}
+
+@keyframes festFadeRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.fest-glass-card {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 32px rgba(15, 23, 42, 0.07);
+}
+
+.fest-squircle-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 26px rgba(15, 23, 42, 0.06);
+  transform: translate3d(0, 0, 0);
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+  will-change: transform;
+}
+
+.fest-squircle-card:hover {
+  transform: translate3d(0, -4px, 0) scale(1.008);
+  border-color: rgba(0, 56, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 18px 36px rgba(0, 56, 255, 0.11);
+}
+
+.fest-squircle-card:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+/* Split Result Card: Mobile 115px poster column -> Desktop/Tablet 170px */
+.fest-result-split-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 115px;
+  gap: 12px;
+  align-items: stretch;
+}
+
+@media (min-width: 640px) {
+  .fest-result-split-card {
+    grid-template-columns: minmax(0, 1fr) 170px;
+    gap: 16px;
+  }
+}
+
+.fest-result-left-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Interactive 3D Poster Box */
+.fest-3d-poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #0f172a;
+  box-shadow:
+    0 12px 24px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(0, 56, 255, 0.08);
+  transform: perspective(600px) rotateY(0deg) rotateX(0deg) scale(1);
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  cursor: pointer;
+}
+
+.fest-3d-poster:hover {
+  transform: perspective(600px) rotateY(-5deg) rotateX(3deg) translate3d(0, -3px, 0) scale(1.02);
+  box-shadow:
+    0 18px 34px rgba(0, 56, 255, 0.18),
+    0 8px 16px rgba(15, 23, 42, 0.14);
+}
+
+.fest-3d-poster:active {
+  transform: perspective(600px) rotateY(0deg) rotateX(0deg) scale(0.96);
+}
+
+/* Frosted Glass Overlay Pill & Spring Buttons */
+.fest-poster-pill {
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.fest-spring-press {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 200ms ease;
+  will-change: transform;
+}
+
+.fest-spring-press:active {
+  transform: scale(0.98);
+}
+
+@keyframes festWinnerRowIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.fest-winner-row-enter {
+  animation: festWinnerRowIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fest-hero-halo {
+  text-shadow:
+    0 2px 20px rgba(255, 255, 255, 0.95),
+    0 0 40px rgba(255, 255, 255, 0.85);
+}
+
+.fest-hero-title {
+  font-size: clamp(2.3rem, 5.8vw, 4.4rem);
+  font-weight: 900;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+
+.fest-countdown-num {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.fest-hero-gradient-text {
+  background: linear-gradient(125deg, #0038FF 0%, #E6007E 55%, #FF5500 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ==========================================================================
+   60FPS CSS3 ANIMATIONS (HERO ENTRANCE, LEAF SWAY, REVEALS, MARQUEE)
+   ========================================================================== */
+@keyframes heroFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-enter {
+  animation: heroFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-delay-1 {
+  animation-delay: 40ms;
+}
+.hero-delay-2 {
+  animation-delay: 120ms;
+}
+.hero-delay-3 {
+  animation-delay: 200ms;
+}
+.hero-delay-4 {
+  animation-delay: 280ms;
+}
+.hero-delay-5 {
+  animation-delay: 360ms;
+}
+
+@keyframes leafSwayFloat {
+  0% {
+    transform: rotate(-2deg) translate3d(0, 0px, 0);
+  }
+  100% {
+    transform: rotate(2.5deg) translate3d(0, -8px, 0);
+  }
+}
+
+.leaf-sway-float {
+  animation: leafSwayFloat 5.5s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+.leaf-sway-delay-1 {
+  animation-delay: 0s;
+}
+.leaf-sway-delay-2 {
+  animation-delay: 1.2s;
+}
+.leaf-sway-delay-3 {
+  animation-delay: 2.4s;
+}
+.leaf-sway-delay-4 {
+  animation-delay: 3.6s;
+}
+
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0) scale(0.98);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-on-scroll.reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@keyframes alif-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes alif-marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.alif-marquee-track-left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: max-content;
+  animation: alif-marquee-left 28s linear infinite;
+  will-change: transform;
+}
+
+.alif-marquee-track-right {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: max-content;
+  animation: alif-marquee-right 32s linear infinite;
+  will-change: transform;
+}
+
+/* Light-Frosted Tactile Pill (Preserved class name for full compatibility) */
+.conso-cream-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 255, 0.9) 100%);
+  border-radius: 22px;
+  border: 1px solid rgba(0, 56, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 8px 22px rgba(0, 56, 255, 0.08);
+  color: #0F172A;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease;
+}
+
+.conso-cream-pill:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 12px 28px rgba(0, 56, 255, 0.14);
+}
+
+.conso-cream-pill:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .hero-enter,
+  .leaf-sway-float,
+  .fest-winner-row-enter {
+    animation: none !important;
+  }
+
+  .fest-3d-poster,
+  .fest-spring-press,
+  .fest-squircle-card {
+    transition: none !important;
+  }
+
+  .alif-marquee-track-left,
+  .alif-marquee-track-right {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .reveal-on-scroll {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Print Engine: A4 / A3 clean black-on-white reports, chest cards & judge sheets */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .print\:hidden,
+  [data-print-hidden="true"] {
+    display: none !important;
+  }
+
+  .print-surface {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+  }
+
+  .print-text-black {
+    color: #000000 !important;
+  }
+
+  .break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .page-break-after {
+    break-after: page;
+    page-break-after: always;
+  }
+}

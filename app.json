@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Fest Platform",
+    "slug": "fest-platform",
+    "version": "1.0.0",
+    "scheme": "festplatform",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./public/brand/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
+    />
+    <title>Alif 2k26 — Manhaj Art Fiesta</title>
+    <meta
+      name="description"
+      content="Al Manhajul Hidaya Da'wa Campus — Alif 2k26 (Manhaj Art Fiesta). Live Results, Standings, Individual Champions, Schedule & Gallery."
+    />
+    <meta name="theme-color" content="#0038FF" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Alif 2k26" />
+    <meta property="og:title" content="Alif 2k26 — Manhaj Art Fiesta" />
+    <meta
+      property="og:description"
+      content="Al Manhajul Hidaya Da'wa Campus — Live competition results, team standings, stage schedules, and media."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/brand/og-banner.png" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" as="image" href="/brand/logo.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="/images/alif-botanical-bg.webp" fetchpriority="high" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon-180.png" />
+    <link rel="apple-touch-icon" sizes="167x167" href="/brand/apple-touch-icon-167.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/brand/apple-touch-icon-152.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      (() => {
+        try {
+          var rawPath = (window.location.pathname || "/").toLowerCase();
+          var path = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : "/";
+          var isPrivate =
+            path === "/admin" ||
+            path.indexOf("/admin/") === 0 ||
+            path === "/team" ||
+            path.indexOf("/team/") === 0 ||
+            path === "/judge" ||
+            path.indexOf("/judge/") === 0 ||
+            path === "/candidate" ||
+            path === "/login" ||
+            path.indexOf("/login/") === 0;
+
+          if (isPrivate) {
+            document.documentElement.setAttribute("data-private-loading", "1");
+          } else {
+            document.documentElement.setAttribute("data-public-route", "1");
+          }
+
+          var rawCurtain = window.sessionStorage && window.sessionStorage.getItem("conso_curtain");
+          if (rawCurtain) {
+            var parsed = JSON.parse(rawCurtain);
+            if (parsed && typeof parsed.ts === "number" && Date.now() - parsed.ts < 5500) {
+              document.documentElement.setAttribute("data-conso-curtain-pending", "1");
+            } else {
+              window.sessionStorage.removeItem("conso_curtain");
+            }
+          }
+        } catch (e) {
+          document.documentElement.setAttribute("data-public-route", "1");
+        }
+      })();
+    </script>
+
+    <script defer src="/festival-curtain.js"></script>
+
+    <style id="expo-reset">
+      html,
+      body,
+      #root {
+        height: 100%;
+        display: flex;
+        flex: 1;
+        background-color: #FFFDF7;
+        color: #0F172A;
+      }
+      body {
+        overflow: hidden;
+        margin: 0;
+      }
+      #portal-bootstrap-loader {
+        display: none;
+      }
+      html[data-public-route] #portal-bootstrap-loader {
+        display: none !important;
+      }
+      html[data-private-loading] #portal-bootstrap-loader {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: radial-gradient(circle at 50% 25%, #FFFBEB 0%, #EEF4FF 55%, #E6FBF4 100%);
+      }
+      html[data-conso-curtain-pending]::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 99989;
+        background: rgba(255, 253, 247, 0.94);
+        pointer-events: none;
+      }
+      .bootstrap-logo {
+        position: relative;
+        width: 250px;
+        height: 118px;
+      }
+      .bootstrap-logo img {
+        position: absolute;
+        top: 0;
+        width: 20%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        animation: portal-wave 2s ease-in-out infinite;
+      }
+      .bootstrap-caption {
+        font-family: "Outfit", "Inter", system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #0038FF;
+      }
+      @keyframes portal-wave {
+        0% {
+          opacity: 0;
+          transform: translateY(10px) scale(0.96);
+        }
+        20%,
+        70% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-4px) scale(0.98);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bootstrap-logo img {
+          animation: none;
+          opacity: 1;
+        }
+      }
+      @media print {
+        html,
+        body,
+        #root {
+          height: auto !important;
+          display: block !important;
+          overflow: visible !important;
+          background: #ffffff !important;
+          color: #000000 !important;
+        }
+        #portal-bootstrap-loader {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="portal-bootstrap-loader" role="status" aria-label="Loading Alif 2k26 Portal">
+      <div class="bootstrap-logo">
+        <img alt="" src="/ayatic-loader/wave-1.webp" style="left:0%;animation-delay:0ms" />
+        <img alt="" src="/ayatic-loader/wave-2.webp" style="left:20%;animation-delay:220ms" />
+        <img alt="" src="/ayatic-loader/wave-3.webp" style="left:40%;animation-delay:440ms" />
+        <img alt="" src="/ayatic-loader/wave-4.webp" style="left:60%;animation-delay:660ms" />
+        <img alt="" src="/ayatic-loader/wave-5.webp" style="left:80%;animation-delay:880ms" />
+      </div>
+      <div class="bootstrap-caption">Alif 2k26 • Manhaj Art Fiesta</div>
+    </div>
+
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
