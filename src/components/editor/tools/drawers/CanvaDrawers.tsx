@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { Text, View } from "react-native";
 import {
+  getActiveTargetIds,
   updateArtboardInDoc,
   updateElementInDoc,
 } from "@/components/editor/editorHelpers";
+import { useEditorStore } from "@/components/editor/useEditorStore";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import {
   ANIMATION_CATALOG,
@@ -60,10 +62,13 @@ const EASINGS = [
 
 export function AnimDrawer({ ctx }: DrawerProps) {
   const [cat, setCat] = useState<AnimationCategory>("entrance");
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
-  if (!el || !sec) return null;
+  const ab = ctx.activeArtboard;
+  if (!el || !sec || !ab) return null;
 
+  const targetIds = new Set(getActiveTargetIds(ab, el, enteredGroupId));
   const anim = el.anim ?? {
     type: "none",
     delay: 0,
@@ -78,9 +83,11 @@ export function AnimDrawer({ ctx }: DrawerProps) {
     ctx.commit(
       "Edit animation",
       (d) =>
-        updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-          ...cur,
-          anim: { ...anim, ...p },
+        updateArtboardInDoc(d, sec.id, ctx.breakpoint, (curAb) => ({
+          ...curAb,
+          elements: curAb.elements.map((cur) =>
+            targetIds.has(cur.id) ? { ...cur, anim: { ...anim, ...p } } : cur
+          ),
         })),
       key
     );

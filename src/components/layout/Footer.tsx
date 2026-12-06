@@ -8,7 +8,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import {
   ArrowUp,
   Mail,
@@ -22,6 +22,8 @@ import { getRouteUniqueIcon } from "@/components/ui/sectionIcons";
 import { AlifCrestEmblem } from "@/components/ui/AlifEmblems";
 import { navigateWithCurtain } from "@/lib/curtain";
 import { resolveChromeConfig } from "@/lib/siteEditor/chromeDefaults";
+import { hasCanvasChromeGroup } from "@/lib/siteEditor/chromeGroups";
+import { isBuiltinPageSlug } from "@/lib/siteEditor/pages";
 import type { ChromeBarConfig, ChromeLayerItem } from "@/lib/siteEditor/types";
 import { useSiteDocument } from "@/lib/siteEditor/useSiteDocument";
 
@@ -60,6 +62,7 @@ export const Footer = React.memo(function Footer({
   onSelectChromeItem?: (itemId: string) => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const params = useLocalSearchParams<{ preview?: string }>();
   const isPreviewQuery =
     Platform.OS === "web" &&
@@ -67,7 +70,17 @@ export const Footer = React.memo(function Footer({
       (typeof window !== "undefined" &&
         new URLSearchParams(window.location.search).get("preview") === "1"));
 
-  const { document: siteDoc } = useSiteDocument("home", {
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  const routeSlug =
+    cleanPath === "/"
+      ? "home"
+      : cleanPath.startsWith("/p/")
+      ? cleanPath.slice(3)
+      : isBuiltinPageSlug(cleanPath.slice(1))
+      ? cleanPath.slice(1)
+      : "home";
+
+  const { document: siteDoc, hasCustomDoc } = useSiteDocument(routeSlug, {
     preview: isPreviewQuery,
   });
 
@@ -83,6 +96,15 @@ export const Footer = React.memo(function Footer({
         .filter((i) => i.visible),
     [footerConfig.items]
   );
+
+  if (
+    !chromeOverride &&
+    !embedded &&
+    (routeSlug === "home" || hasCustomDoc) &&
+    hasCanvasChromeGroup(siteDoc, "footer")
+  ) {
+    return null;
+  }
 
   if (!footerConfig.visible && !editable) return null;
 

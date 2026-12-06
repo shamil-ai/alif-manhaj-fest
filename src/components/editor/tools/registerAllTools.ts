@@ -19,8 +19,10 @@ import {
 } from "@/components/editor/icons";
 import {
   createDefaultElement,
+  ungroupInDoc,
   updateArtboardInDoc,
 } from "@/components/editor/editorHelpers";
+import { useEditorStore } from "@/components/editor/useEditorStore";
 import {
   registerTool as rawRegisterTool,
   type EditorTool,
@@ -198,12 +200,11 @@ export function registerAllTools(): void {
   registered = true;
 
   // ==========================================
-  // 1. PAGES TAB (6 clean buttons)
+  // 1. PAGES TAB (clean unified page tools)
   // ==========================================
   registerTool({ id: "pages.switch", tab: "pages", label: "Pages", icon: LayersIcon, order: 10, appliesTo: "page", kind: "drawer", Drawer: PagesManagerDrawer });
   registerTool({ id: "pages.add", tab: "pages", label: "Add", icon: Plus, order: 20, appliesTo: "page", kind: "drawer", Drawer: PageAddHubDrawer });
   registerTool({ id: "pages.setup", tab: "pages", label: "Setup", icon: SlidersHorizontal, order: 30, appliesTo: "page", kind: "drawer", Drawer: PageSetupHubDrawer });
-  registerTool({ id: "pages.chrome", tab: "pages", label: "Nav/Foot", icon: LayersIcon, order: 40, appliesTo: "page", kind: "drawer", Drawer: SiteChromeHubDrawer });
   registerTool({ id: "pages.brandKit", tab: "pages", label: "Brand", icon: Palette, order: 50, appliesTo: "page", kind: "drawer", Drawer: BrandKitDrawer });
   registerTool({ id: "pages.layers", tab: "pages", label: "Layers", icon: LayersIcon, order: 60, appliesTo: "page", kind: "action", run: (ctx) => ctx.onOpenLayers() });
 
@@ -231,6 +232,23 @@ export function registerAllTools(): void {
   registerTool({ id: "text.effects", tab: "text", label: "Effects", icon: Sparkles, order: 60, appliesTo: ["text"], kind: "drawer", Drawer: TextEffectsHubDrawer });
   registerTool({ id: "text.anim", tab: "text", label: "Animate", icon: Sparkles, order: 70, appliesTo: ["text"], kind: "drawer", Drawer: AnimDrawer });
   registerTool({ id: "text.position", tab: "text", label: "Position", icon: MoveIcon, order: 80, appliesTo: ["text"], kind: "drawer", Drawer: ElementArrangeHubDrawer });
+  registerTool({
+    id: "text.ungroup",
+    tab: "text",
+    label: "Ungroup",
+    icon: LayersIcon,
+    order: 90,
+    appliesTo: (ctx) => ctx.selectedElement?.kind === "text" && Boolean(ctx.selectedElement.groupId),
+    kind: "action",
+    run: (ctx) => {
+      const gid = ctx.selectedElement?.groupId;
+      const sec = ctx.selectedSection;
+      if (!gid || !sec) return;
+      ctx.commit("Ungroup", (d) => ungroupInDoc(d, sec.id, ctx.breakpoint, gid));
+      useEditorStore.getState().enterGroup(null);
+      ctx.onShowToast("Ungrouped elements");
+    },
+  });
 
   // Text on Path when a Bezier Path is selected
   registerTool({ id: "txt.textOnPath", tab: "text", label: "On Path", icon: TextTabIcon, order: 10, appliesTo: ["path"], kind: "drawer", Drawer: TextOnPathDrawer });
@@ -273,6 +291,24 @@ export function registerAllTools(): void {
   registerTool({ id: "el.effects", tab: "elements", label: "Effects", icon: Sparkles, order: 60, appliesTo: ["image", "shape", "sticker", "smart", "path", "draw"], kind: "drawer", Drawer: ElementEffectsHubDrawer });
   registerTool({ id: "el.anim", tab: "elements", label: "Animate", icon: Sparkles, order: 70, appliesTo: ["image", "shape", "sticker", "smart", "path", "draw"], kind: "drawer", Drawer: AnimDrawer });
   registerTool({ id: "el.position", tab: "elements", label: "Position", icon: AlignIcon, order: 80, appliesTo: ["image", "shape", "sticker", "smart", "path", "draw"], kind: "drawer", Drawer: ElementArrangeHubDrawer });
+  registerTool({
+    id: "el.ungroup",
+    tab: "elements",
+    label: "Ungroup",
+    icon: LayersIcon,
+    order: 90,
+    appliesTo: (ctx) =>
+      Boolean(ctx.selectedElement && ctx.selectedElement.kind !== "text" && ctx.selectedElement.groupId),
+    kind: "action",
+    run: (ctx) => {
+      const gid = ctx.selectedElement?.groupId;
+      const sec = ctx.selectedSection;
+      if (!gid || !sec) return;
+      ctx.commit("Ungroup", (d) => ungroupInDoc(d, sec.id, ctx.breakpoint, gid));
+      useEditorStore.getState().enterGroup(null);
+      ctx.onShowToast("Ungrouped elements");
+    },
+  });
 
   // ==========================================
   // 8. CANVAS TAB (5 clean buttons)

@@ -28,7 +28,7 @@ export const HeroSection = React.memo(function HeroSection() {
         Platform.OS === "web"
           ? ({
               width: "min(92%, 920px)",
-              paddingTop: 94,
+              paddingTop: 28,
               paddingBottom: 24,
               textAlign: "center",
               position: "relative",

@@ -72,6 +72,7 @@ export function CanvaSelectionBox({
   keepRatio,
   shiftHeld,
   sectionEl,
+  groupBox = null,
   onGestureStart,
   onGestureEnd,
   onTapInside,
@@ -87,6 +88,7 @@ export function CanvaSelectionBox({
   keepRatio: boolean;
   shiftHeld: boolean;
   sectionEl: HTMLElement | null;
+  groupBox?: { x: number; y: number; w: number; h: number; name?: string } | null;
   onGestureStart: () => void;
   onGestureEnd: () => void;
   onTapInside: (clientX: number, clientY: number) => void;
@@ -171,6 +173,7 @@ export function CanvaSelectionBox({
     ];
     for (const sib of artboard.elements) {
       if (sib.id === element.id || sib.hidden) continue;
+      if (groupBox && element.groupId && sib.groupId === element.groupId) continue;
       xs.push(sib.x, sib.x + sib.w / 2, sib.x + sib.w);
       ys.push(sib.y, sib.y + sib.h / 2, sib.y + sib.h);
     }
@@ -225,17 +228,23 @@ export function CanvaSelectionBox({
     const isCorner = Boolean(dir && vec[0] !== 0 && vec[1] !== 0);
     const isImageEdgeCrop = Boolean(dir && !isCorner && element.kind === "image");
 
+    const boxX0 = groupBox ? groupBox.x : element.x;
+    const boxY0 = groupBox ? groupBox.y : element.y;
+    const boxW0 = groupBox ? groupBox.w : element.w;
+    const boxH0 = groupBox ? groupBox.h : element.h;
+    const boxRot0 = groupBox ? 0 : element.rotation ?? 0;
+
     gestureRef.current = {
       mode,
       pointerId: e.pointerId,
       dir,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      x0: element.x,
-      y0: element.y,
-      w0: element.w,
-      h0: element.h,
-      rot0: element.rotation ?? 0,
+      x0: boxX0,
+      y0: boxY0,
+      w0: boxW0,
+      h0: boxH0,
+      rot0: boxRot0,
       fontSize0: Number(element.props.fontSize ?? 18),
       focusX0: Number(focusObj.x ?? 50),
       focusY0: Number(focusObj.y ?? 50),
@@ -243,11 +252,11 @@ export function CanvaSelectionBox({
       centerClientY: cy,
       startPointerAngle,
       moved: mode !== "drag" || fromBottomMove,
-      curX: element.x,
-      curY: element.y,
-      curW: element.w,
-      curH: element.h,
-      curRot: element.rotation ?? 0,
+      curX: boxX0,
+      curY: boxY0,
+      curW: boxW0,
+      curH: boxH0,
+      curRot: boxRot0,
       curFontSize: Number(element.props.fontSize ?? 18),
       curFocusX: Number(focusObj.x ?? 50),
       curFocusY: Number(focusObj.y ?? 50),
@@ -273,12 +282,12 @@ export function CanvaSelectionBox({
       if (targetNode) targetNode.style.willChange = "transform";
       onGestureStart();
       if (mode === "rotate") {
-        showHud(`${Math.round(element.rotation ?? 0)}°`, element.x, element.y, element.w);
+        showHud(`${Math.round(boxRot0)}°`, boxX0, boxY0, boxW0);
       } else if (mode === "resize") {
-        showHud(`w: ${Math.round(element.w)}  h: ${Math.round(element.h)}`, element.x, element.y, element.w);
-        positionBottomHandles(element.x, element.y, element.w, element.h, true);
+        showHud(`w: ${Math.round(boxW0)}  h: ${Math.round(boxH0)}`, boxX0, boxY0, boxW0);
+        positionBottomHandles(boxX0, boxY0, boxW0, boxH0, true);
       } else {
-        showHud(`x: ${Math.round(element.x)}  y: ${Math.round(element.y)}`, element.x, element.y, element.w);
+        showHud(`x: ${Math.round(boxX0)}  y: ${Math.round(boxY0)}`, boxX0, boxY0, boxW0);
       }
     }
   };
@@ -356,7 +365,8 @@ export function CanvaSelectionBox({
         const dy = nextY - cur.y0;
 
         if (cur.targetNode) {
-          cur.targetNode.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${cur.rot0}deg)`;
+          const elRot = element.rotation ?? 0;
+          cur.targetNode.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${elRot}deg)`;
         }
         for (const sib of cur.groupSiblings) {
           sib.node.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${sib.rot}deg)`;
@@ -586,9 +596,10 @@ export function CanvaSelectionBox({
       const dx = finalX - g.x0;
       const dy = finalY - g.y0;
       if (g.targetNode) {
-        g.targetNode.style.transform = g.rot0 ? `rotate(${g.rot0}deg)` : "";
-        g.targetNode.style.left = `${finalX}px`;
-        g.targetNode.style.top = `${finalY}px`;
+        const elRot = element.rotation ?? 0;
+        g.targetNode.style.transform = elRot ? `rotate(${elRot}deg)` : "";
+        g.targetNode.style.left = `${Math.round(element.x + dx)}px`;
+        g.targetNode.style.top = `${Math.max(0, Math.round(element.y + dy))}px`;
       }
       for (const sib of g.groupSiblings) {
         sib.node.style.transform = sib.rot ? `rotate(${sib.rot}deg)` : "";
@@ -645,14 +656,20 @@ export function CanvaSelectionBox({
     }
   };
 
-  const screenW = element.w * zoom;
-  const screenH = element.h * zoom;
+  const boxX = groupBox ? groupBox.x : element.x;
+  const boxY = groupBox ? groupBox.y : element.y;
+  const boxW = groupBox ? groupBox.w : element.w;
+  const boxH = groupBox ? groupBox.h : element.h;
+  const boxRot = groupBox ? 0 : element.rotation ?? 0;
+
+  const screenW = boxW * zoom;
+  const screenH = boxH * zoom;
   const showSidePills = screenW >= 40 && screenH >= 24;
-  const showTopBottomPills = element.kind !== "text" && screenW >= 44 && screenH >= 44;
+  const showTopBottomPills = (Boolean(groupBox) || element.kind !== "text") && screenW >= 44 && screenH >= 44;
 
   const bottomTop = Math.min(
     Math.max(8, artboard.height * zoom - 44),
-    (element.y + element.h) * zoom + 16
+    (boxY + boxH) * zoom + 16
   );
 
   const renderCorner = (dir: "nw" | "ne" | "sw" | "se") => {
@@ -800,13 +817,13 @@ export function CanvaSelectionBox({
         onPointerCancel={endGesture}
         style={{
           position: "absolute",
-          left: element.x * zoom,
-          top: element.y * zoom,
+          left: boxX * zoom,
+          top: boxY * zoom,
           width: screenW,
           height: screenH,
-          transform: `rotate(${element.rotation ?? 0}deg)`,
+          transform: `rotate(${boxRot}deg)`,
           transformOrigin: "center center",
-          border: "2px solid #8B3DFF",
+          border: groupBox ? "2px dashed #38BDF8" : "2px solid #8B3DFF",
           boxSizing: "border-box",
           touchAction: "none",
           userSelect: "none",
@@ -815,6 +832,26 @@ export function CanvaSelectionBox({
           zIndex: 90,
         }}
       >
+        {groupBox?.name && (
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: -20,
+              backgroundColor: "#0EA5E9",
+              color: "#FFFFFF",
+              fontSize: 10,
+              fontWeight: 800,
+              padding: "2px 7px",
+              borderRadius: 6,
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+              boxShadow: "0 2px 6px rgba(0,0,0,0.35)",
+            }}
+          >
+            {groupBox.name}
+          </div>
+        )}
         {renderCorner("nw")}
         {renderCorner("ne")}
         {renderCorner("sw")}
@@ -831,7 +868,7 @@ export function CanvaSelectionBox({
         onClick={(e) => e.stopPropagation()}
         style={{
           position: "absolute",
-          left: (element.x + element.w / 2) * zoom,
+          left: (boxX + boxW / 2) * zoom,
           top: bottomTop,
           transform: "translateX(-50%)",
           zIndex: 96,

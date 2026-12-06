@@ -7,6 +7,7 @@ import {
   getPublicSitePage,
 } from "@/lib/api/siteEditorApi";
 import { buildDefaultHomeDocument } from "@/lib/siteEditor/defaultDocument";
+import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import { getBundledSiteDocFallback } from "@/lib/siteEditor/siteContentSync";
 import { SAMPLE_SITE_DOCUMENT } from "@/lib/siteEditor/__fixtures__/sampleDocument";
 import type { SiteDocument } from "@/lib/siteEditor/types";
@@ -68,18 +69,17 @@ export function useSiteDocument(
   hasCustomDoc: boolean;
 } {
   const profile = useAuthStore((s) => s.profile);
-  const canPreview =
-    Boolean(opts?.preview) &&
-    isSuperAdminRole(profile?.role_key) &&
-    profile?.is_active !== false;
+  const canPreview = Boolean(opts?.preview) && isSuperAdminRole(profile?.role_key);
   const useSample = isSampleQueryActive();
   const [hasRemoteDoc, setHasRemoteDoc] = useState(false);
 
   const [fallbackDoc] = useState<SiteDocument>(() => {
     if (useSample) return SAMPLE_SITE_DOCUMENT;
     const cached = readCachedSiteDoc(slug);
-    if (cached) return cached;
-    return getBundledSiteDocFallback(slug) ?? buildDefaultHomeDocument();
+    if (cached) return ensureDocumentChromeGroups(cached, slug);
+    const bundled = getBundledSiteDocFallback(slug);
+    if (bundled) return ensureDocumentChromeGroups(bundled, slug);
+    return ensureDocumentChromeGroups(buildDefaultHomeDocument(), slug);
   });
 
   const { data, isFetching } = useQuery({
@@ -103,7 +103,7 @@ export function useSiteDocument(
             const check = validateSiteDocument(draft.document);
             if (check.ok) {
               setHasRemoteDoc(true);
-              return check.doc;
+              return ensureDocumentChromeGroups(check.doc, slug);
             }
             console.warn(
               "[useSiteDocument] Invalid draft document, using defaults:",
@@ -116,11 +116,6 @@ export function useSiteDocument(
             err
           );
         }
-        const bundled = getBundledSiteDocFallback(slug);
-        if (bundled) {
-          setHasRemoteDoc(true);
-          return bundled;
-        }
         setHasRemoteDoc(false);
         return buildDefaultHomeDocument();
       }
@@ -131,10 +126,10 @@ export function useSiteDocument(
           const bundled = getBundledSiteDocFallback(slug);
           if (bundled) {
             setHasRemoteDoc(true);
-            return bundled;
+            return ensureDocumentChromeGroups(bundled, slug);
           }
           setHasRemoteDoc(false);
-          return buildDefaultHomeDocument();
+          return ensureDocumentChromeGroups(buildDefaultHomeDocument(), slug);
         }
         const check = validateSiteDocument(remote);
         if (!check.ok) {
@@ -143,15 +138,18 @@ export function useSiteDocument(
             check.errors
           );
           setHasRemoteDoc(false);
-          return buildDefaultHomeDocument();
+          return ensureDocumentChromeGroups(buildDefaultHomeDocument(), slug);
         }
         setHasRemoteDoc(true);
-        return check.doc;
+        return ensureDocumentChromeGroups(check.doc, slug);
       } catch {
         // Migration not applied yet or offline: silently fall back to defaults
         const cached = readCachedSiteDoc(slug);
         setHasRemoteDoc(Boolean(cached));
-        return cached ?? buildDefaultHomeDocument();
+        return ensureDocumentChromeGroups(
+          cached ?? buildDefaultHomeDocument(),
+          slug
+        );
       }
     },
   });

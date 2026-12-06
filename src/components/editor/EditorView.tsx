@@ -8,7 +8,6 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  ArrowLeft,
   Eye,
   Monitor,
   Redo2,
@@ -18,7 +17,6 @@ import {
   Undo2,
   ZoomIn,
 } from "@/components/ui/Icons";
-import { SuperAdminGateCard } from "@/components/auth/SuperAdminGateCard";
 import { EDITOR_THEME_VARS } from "@/components/editor/editorTheme";
 import { EditorStage } from "@/components/editor/EditorStage";
 import {
@@ -56,7 +54,12 @@ import {
 import {
   cloneElementWithOffset,
   createDefaultElement,
+  deleteGroupInDoc,
+  duplicateGroupInDoc,
   getActiveArtboard,
+  getActiveTargetIds,
+  isWholeGroupActive,
+  moveTargetElementsInDoc,
   resolveOrConvertEditableSection,
   updateArtboardInDoc,
   updateElementInDoc,
@@ -92,11 +95,7 @@ import {
   sanitizeElementProps,
   validateSiteDocument,
 } from "@/lib/siteEditor/validate";
-import {
-  isLocalDevHost,
-  isSuperAdminRole,
-  useAuthStore,
-} from "@/stores/useAuthStore";
+import { isSuperAdminRole, useAuthStore } from "@/stores/useAuthStore";
 
 const TAB_STORAGE_KEY = "fest-editor-active-tab";
 
@@ -127,7 +126,6 @@ function EditorWorkspace() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const profile = useAuthStore((s) => s.profile);
-  const isDevBypass = useAuthStore((s) => s.isDevBypass);
   const initialized = useAuthStore((s) => s.initialized);
   const homeData = useHomeData();
 
@@ -185,9 +183,6 @@ function EditorWorkspace() {
     const saved = sessionStorage.getItem(TAB_STORAGE_KEY) as EditorTab | null;
     return saved && TABS.some((t) => t.id === saved) ? saved : "pages";
   });
-  const [selectedChromeItemId, setSelectedChromeItemId] = useState<string | null>(
-    null
-  );
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
@@ -235,8 +230,7 @@ function EditorWorkspace() {
   const scrollInteractingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isWide = width >= 900;
-  const isSuperAdmin =
-    isSuperAdminRole(profile?.role_key) && profile?.is_active !== false;
+  const isSuperAdmin = isSuperAdminRole(profile?.role_key);
 
   const selectedSection = useMemo(
     () => doc.sections.find((s) => s.id === selectedSectionId),
@@ -579,26 +573,32 @@ function EditorWorkspace() {
       ) {
         e.preventDefault();
         if (el.locked) return;
+        const enteredGid = useEditorStore.getState().enteredGroupId;
+        const targetIds = new Set(getActiveTargetIds(ab, el, enteredGid));
+        const wholeGroup = isWholeGroupActive(ab, el, enteredGid);
         const step = e.shiftKey ? 10 : 1;
         const dx =
           e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
         const dy =
           e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
         commit(
-          "Nudge element",
-          (prev) =>
-            updateElementInDoc(prev, sec.id, breakpoint, el.id, (cur) => ({
-              ...cur,
-              x: cur.x + dx,
-              y: cur.y + dy,
-            })),
-          `nudge-${el.id}`
+          wholeGroup ? "Move group" : "Nudge element",
+          (prev) => moveTargetElementsInDoc(prev, sec.id, breakpoint, targetIds, dx, dy),
+          `nudge-${wholeGroup ? el.groupId : el.id}`
         );
         return;
       }
 
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
+        const enteredGid = useEditorStore.getState().enteredGroupId;
+        if (isWholeGroupActive(ab, el, enteredGid) && el.groupId) {
+          commit("Delete group", (prev) =>
+            deleteGroupInDoc(prev, sec.id, breakpoint, el.groupId!)
+          );
+          selectElement(sec.id, null);
+          return;
+        }
         commit("Delete element", (prev) =>
           updateArtboardInDoc(prev, sec.id, breakpoint, (curAb) => ({
             ...curAb,
@@ -611,6 +611,17 @@ function EditorWorkspace() {
 
       if (mod && e.key.toLowerCase() === "d") {
         e.preventDefault();
+        const enteredGid = useEditorStore.getState().enteredGroupId;
+        if (isWholeGroupActive(ab, el, enteredGid) && el.groupId) {
+          let firstId: string | null = null;
+          commit("Duplicate group", (prev) => {
+            const res = duplicateGroupInDoc(prev, sec.id, breakpoint, el.groupId!, 16);
+            firstId = res.firstElementId;
+            return res.doc;
+          });
+          if (firstId) selectElement(sec.id, firstId);
+          return;
+        }
         const maxZ = ab.elements.reduce((m, x) => Math.max(m, x.z), 0) + 1;
         const dup = cloneElementWithOffset(el, maxZ, 16);
         commit("Duplicate element", (prev) =>
@@ -751,7 +762,28 @@ function EditorWorkspace() {
   }
 
   if (initialized && !isSuperAdmin) {
-    return <SuperAdminGateCard />;
+    return (
+      <View className="flex-1 items-center justify-center bg-[#FFFDF7] p-6 gap-4">
+        <Text className="text-lg font-black text-[#0F172A]">Super Admin Only</Text>
+        <Text className="text-xs text-slate-600">
+          Only Super Admin accounts can access the Visual Site Editor.
+        </Text>
+        <Pressable
+          onPress={() =>
+            router.replace(
+              (profile?.role_key === "festival_admin" ||
+              profile?.role_key === "stage_manager" ||
+              profile?.role_key === "announcer"
+                ? "/admin"
+                : "/") as never
+            )
+          }
+          className="min-h-[44px] items-center justify-center rounded-xl bg-[#3B82F6] px-5"
+        >
+          <Text className="text-xs font-extrabold text-white">Back to Home</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   const handleAddElement = (
@@ -977,32 +1009,27 @@ function EditorWorkspace() {
     );
   };
 
-  const leaveEditorTo = (targetPath: "/" | "/admin", confirmLabel: string) => {
+  const handleBackToHome = () => {
     if (
       dirty &&
       typeof window !== "undefined" &&
-      !window.confirm(
-        `You have unsaved draft changes. Leave the editor and return to ${confirmLabel}?`
-      )
+      !window.confirm("You have unsaved draft changes. Leave the editor and return Home?")
     ) {
       return;
     }
     try {
-      router.replace(targetPath as never);
+      router.replace("/" as never);
     } catch {
       // Fallback handled below
     }
     if (typeof window !== "undefined") {
       setTimeout(() => {
         if (window.location.pathname.startsWith("/editor")) {
-          window.location.assign(targetPath);
+          window.location.assign("/");
         }
       }, 60);
     }
   };
-
-  const handleBackToAdmin = () => leaveEditorTo("/admin", "Admin Dashboard");
-  const handleBackToHome = () => leaveEditorTo("/", "Home");
 
   const handleOpenLiveSite = () => {
     const route = getPageRoute(currentSlug);
@@ -1087,7 +1114,14 @@ function EditorWorkspace() {
 
   const subTools = getToolsFor(activeTab, toolCtx);
   const activeTool = activeToolId ? getToolById(activeToolId) : undefined;
-  const layerCount = activeArtboard?.elements.length ?? 0;
+  const layerCount = useMemo(
+    () =>
+      doc.sections.reduce(
+        (acc, sec) => acc + (getActiveArtboard(sec, breakpoint)?.elements.length ?? 0),
+        0
+      ),
+    [doc.sections, breakpoint]
+  );
 
   return (
     <div
@@ -1134,7 +1168,7 @@ function EditorWorkspace() {
               zIndex: 60,
             }}
           >
-            {/* Row 1: Back to Admin | + | Save | Share/Publish | Quotes | More */}
+            {/* Row 1: + | Save | Share/Publish | Quotes | More */}
             <div
               style={{
                 height: 44,
@@ -1145,31 +1179,6 @@ function EditorWorkspace() {
                 paddingRight: 6,
               }}
             >
-              {/* 0. Back to Admin Dashboard */}
-              <Pressable
-                onPress={handleBackToAdmin}
-                accessibilityLabel="Back to Admin Dashboard"
-                style={{
-                  borderWidth: 1,
-                  borderColor: "rgba(255, 255, 255, 0.25)",
-                  backgroundColor: "#14161C",
-                  borderRadius: 999,
-                  paddingHorizontal: 10,
-                  height: 32,
-                }}
-                className="flex-row items-center gap-1 active:opacity-75"
-              >
-                <ArrowLeft size={14} color="#FFFFFF" />
-                <Text className="text-[11px] font-extrabold text-white">
-                  Admin
-                </Text>
-                {isDevBypass && isLocalDevHost() && (
-                  <Text className="text-[9px] font-black text-amber-300 ml-0.5">
-                    DEV
-                  </Text>
-                )}
-              </Pressable>
-
               {/* 1. + Add */}
               <Pressable
                 onPress={() => {
@@ -1523,17 +1532,6 @@ function EditorWorkspace() {
                 <Pressable
                   onPress={() => {
                     setMoreMenuOpen(false);
-                    handleBackToAdmin();
-                  }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
-                >
-                  <Text className="text-xs font-extrabold text-[#60A5FA]">
-                    Back to Admin Dashboard
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setMoreMenuOpen(false);
                     handleBackToHome();
                   }}
                   className="min-h-[40px] px-3 justify-center rounded-lg"
@@ -1732,25 +1730,15 @@ function EditorWorkspace() {
             <Text className="text-xs font-extrabold text-white">
               Preview Mode
             </Text>
-            <View className="flex-row items-center gap-2">
-              <Pressable
-                onPress={handleBackToAdmin}
-                accessibilityLabel="Back to Admin Dashboard"
-                className="min-h-[36px] px-3 rounded-lg border border-white/25 bg-[#14161C] flex-row items-center gap-1"
-              >
-                <ArrowLeft size={13} color="#FFFFFF" />
-                <Text className="text-xs font-bold text-white">Admin</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setPreviewMode(false)}
-                accessibilityLabel="Exit preview"
-                className="min-h-[36px] px-3 rounded-lg bg-[#3B82F6] items-center justify-center"
-              >
-                <Text className="text-xs font-extrabold text-white">
-                  Back to Edit
-                </Text>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={() => setPreviewMode(false)}
+              accessibilityLabel="Exit preview"
+              className="min-h-[36px] px-3 rounded-lg bg-[#3B82F6] items-center justify-center"
+            >
+              <Text className="text-xs font-extrabold text-white">
+                Back to Edit
+              </Text>
+            </Pressable>
           </div>
         )}
 
@@ -1864,11 +1852,6 @@ function EditorWorkspace() {
                   shiftHeld={shiftHeld}
                   editingElementId={editingElementId}
                   cropElementId={cropElementId}
-                  selectedChromeItemId={selectedChromeItemId}
-                  onSelectChromeItem={(region, itemId) => {
-                    setSelectedChromeItemId(itemId);
-                    openDrawer(region === "navbar" ? "chrome.navbar" : "chrome.footer");
-                  }}
                   onStartEditElement={(el: SiteElement) => {
                     if (el.kind === "text") setEditingElementId(el.id);
                     else if (el.kind === "image") setCropElementId(el.id);

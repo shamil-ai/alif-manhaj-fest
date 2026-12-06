@@ -79,6 +79,21 @@ const SHADOW_MAP: Record<string, string> = {
   glow: "0 0 24px rgba(0, 56, 255, 0.28)",
 };
 
+function scrollPageToTopWeb(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch {
+    // ignore
+  }
+  if (typeof document !== "undefined") {
+    const scroller = document.getElementById("public-home-scroll");
+    if (scroller && typeof scroller.scrollTo === "function") {
+      scroller.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+}
+
 function getPublicAssetUrl(path: string): string {
   return resolveUnifiedAssetUrl(path) ?? path;
 }
@@ -417,8 +432,24 @@ const SmartCtaButton = React.memo(function SmartCtaButton({
 
   const handlePress = () => {
     if (mode !== "live") return;
+    if (href === "#top") {
+      scrollPageToTopWeb();
+      return;
+    }
+    if (href.startsWith("#")) {
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        document.getElementById(href.slice(1))?.scrollIntoView({ behavior: "smooth" });
+      }
+      return;
+    }
     if (href.startsWith("/") && !href.startsWith("//")) {
       navigateWithCurtain(router, href, label);
+    } else if (/^(tel:|mailto:)/i.test(href)) {
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.location.href = href;
+      } else {
+        Linking.openURL(href).catch(() => {});
+      }
     } else if (Platform.OS === "web" && typeof window !== "undefined") {
       if (linkObj?.newTab !== false) {
         window.open(href, "_blank", "noopener,noreferrer");
@@ -1094,6 +1125,10 @@ const ArtboardElementItem = React.memo(function ArtboardElementItem({
       setPopupOpen(true);
       return;
     }
+    if (link.href === "#top") {
+      scrollPageToTopWeb();
+      return;
+    }
     if (actionType === "scroll" || link.href.startsWith("#")) {
       if (Platform.OS === "web" && typeof document !== "undefined") {
         const targetId = link.href.replace(/^#/, "");
@@ -1101,8 +1136,16 @@ const ArtboardElementItem = React.memo(function ArtboardElementItem({
       }
       return;
     }
-    if (link.href.startsWith("/")) {
+    if (link.href.startsWith("/") && !link.href.startsWith("//")) {
       navigateWithCurtain(router, link.href, element.name);
+      return;
+    }
+    if (/^(tel:|mailto:)/i.test(link.href)) {
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.location.href = link.href;
+      } else {
+        Linking.openURL(link.href).catch(() => {});
+      }
       return;
     }
     if (Platform.OS === "web" && typeof window !== "undefined") {

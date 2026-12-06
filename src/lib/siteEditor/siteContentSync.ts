@@ -17,11 +17,11 @@ export function readSyncedSiteContent(): SiteContentSnapshot {
   const fallback: SiteContentSnapshot = {
     schema: 1,
     updatedAt: null,
-    pages: ((siteContentSeed as { pages?: Record<string, SiteDocument> }).pages ?? {}) as Record<
+    pages: ((siteContentSeed as unknown as { pages?: Record<string, SiteDocument> }).pages ?? {}) as Record<
       string,
       SiteDocument
     >,
-    assetRegistry: ((siteContentSeed as { assetRegistry?: Record<string, UnifiedAssetEntry> })
+    assetRegistry: ((siteContentSeed as unknown as { assetRegistry?: Record<string, UnifiedAssetEntry> })
       .assetRegistry ?? {}) as Record<string, UnifiedAssetEntry>,
   };
 

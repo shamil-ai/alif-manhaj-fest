@@ -1,6 +1,14 @@
 import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { updateElementInDoc } from "@/components/editor/editorHelpers";
+import {
+  getActiveTargetIds,
+  isWholeGroupActive,
+  moveTargetElementsInDoc,
+  updateArtboardInDoc,
+  updateElementInDoc,
+} from "@/components/editor/editorHelpers";
+import { useEditorStore } from "@/components/editor/useEditorStore";
+import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import {
   DrawerPillButton,
@@ -11,9 +19,11 @@ import {
 export function PositionDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
-  if (!el || !sec) return null;
-
+  const ab = ctx.activeArtboard;
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
   const [step, setStep] = useState<1 | 10>(1);
+
+  if (!el || !sec || !ab) return null;
 
   if (el.locked) {
     return (
@@ -23,16 +33,17 @@ export function PositionDrawer({ ctx }: DrawerProps) {
     );
   }
 
+  const wholeGroup = isWholeGroupActive(ab, el, enteredGroupId);
+  const groupBounds = wholeGroup && el.groupId ? computeGroupBounds(ab.elements, el.groupId) : null;
+  const curX = groupBounds ? groupBounds.x : el.x;
+  const curY = groupBounds ? groupBounds.y : el.y;
+  const targetIds = new Set(getActiveTargetIds(ab, el, enteredGroupId));
+
   const nudge = (dx: number, dy: number) => {
     ctx.commit(
-      "Move element",
-      (d) =>
-        updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-          ...cur,
-          x: Math.round(cur.x + dx),
-          y: Math.round(cur.y + dy),
-        })),
-      `nudge_${el.id}`
+      wholeGroup ? "Move group" : "Move element",
+      (d) => moveTargetElementsInDoc(d, sec.id, ctx.breakpoint, targetIds, dx, dy),
+      `nudge_${wholeGroup ? el.groupId : el.id}`
     );
   };
 
@@ -91,41 +102,37 @@ export function PositionDrawer({ ctx }: DrawerProps) {
         <View className="flex-1">
           <DrawerStepper
             label="X"
-            value={Math.round(el.x)}
+            value={Math.round(curX)}
             min={-1000}
             max={2000}
             unit="px"
-            onChange={(x) =>
+            onChange={(x) => {
+              const dx = Math.round(x - curX);
+              if (dx === 0) return;
               ctx.commit(
                 "Set X",
-                (d) =>
-                  updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-                    ...cur,
-                    x,
-                  })),
-                `pos_x_${el.id}`
-              )
-            }
+                (d) => moveTargetElementsInDoc(d, sec.id, ctx.breakpoint, targetIds, dx, 0),
+                `pos_x_${wholeGroup ? el.groupId : el.id}`
+              );
+            }}
           />
         </View>
         <View className="flex-1">
           <DrawerStepper
             label="Y"
-            value={Math.round(el.y)}
-            min={-1000}
+            value={Math.round(curY)}
+            min={0}
             max={4000}
             unit="px"
-            onChange={(y) =>
+            onChange={(y) => {
+              const dy = Math.round(y - curY);
+              if (dy === 0) return;
               ctx.commit(
                 "Set Y",
-                (d) =>
-                  updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-                    ...cur,
-                    y,
-                  })),
-                `pos_y_${el.id}`
-              )
-            }
+                (d) => moveTargetElementsInDoc(d, sec.id, ctx.breakpoint, targetIds, 0, dy),
+                `pos_y_${wholeGroup ? el.groupId : el.id}`
+              );
+            }}
           />
         </View>
       </View>
@@ -137,6 +144,7 @@ export function RelativePositionDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
   const ab = ctx.activeArtboard;
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
   if (!el || !sec || !ab) return null;
 
   if (el.locked) {
@@ -149,8 +157,26 @@ export function RelativePositionDrawer({ ctx }: DrawerProps) {
 
   const pageW = ctx.breakpoint === "mobile" ? 390 : 1280;
   const pageH = ab.height;
+  const wholeGroup = isWholeGroupActive(ab, el, enteredGroupId);
+  const groupBounds = wholeGroup && el.groupId ? computeGroupBounds(ab.elements, el.groupId) : null;
 
   const align = (mode: "left" | "center" | "right" | "top" | "middle" | "bottom") => {
+    if (groupBounds) {
+      let dx = 0;
+      let dy = 0;
+      if (mode === "left") dx = -groupBounds.x;
+      else if (mode === "center") dx = Math.round((pageW - groupBounds.w) / 2) - groupBounds.x;
+      else if (mode === "right") dx = Math.round(pageW - groupBounds.w) - groupBounds.x;
+      else if (mode === "top") dy = -groupBounds.y;
+      else if (mode === "middle") dy = Math.round((pageH - groupBounds.h) / 2) - groupBounds.y;
+      else dy = Math.round(pageH - groupBounds.h) - groupBounds.y;
+      const ids = new Set(groupBounds.members.map((m) => m.id));
+      ctx.commit(`Align group ${mode}`, (d) =>
+        moveTargetElementsInDoc(d, sec.id, ctx.breakpoint, ids, dx, dy)
+      );
+      return;
+    }
+
     ctx.commit(`Align ${mode}`, (d) =>
       updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => {
         if (mode === "left") return { ...cur, x: 0 };
@@ -181,9 +207,26 @@ export function RelativePositionDrawer({ ctx }: DrawerProps) {
 export function OpacityDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
-  if (!el || !sec) return null;
+  const ab = ctx.activeArtboard;
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
+  if (!el || !sec || !ab) return null;
 
+  const targetIds = new Set(getActiveTargetIds(ab, el, enteredGroupId));
   const pct = Math.round((el.opacity ?? 1) * 100);
+
+  const setOpacityPct = (nextPct: number, coalesce?: string) => {
+    ctx.commit(
+      "Change opacity",
+      (d) =>
+        updateArtboardInDoc(d, sec.id, ctx.breakpoint, (curAb) => ({
+          ...curAb,
+          elements: curAb.elements.map((cur) =>
+            targetIds.has(cur.id) ? { ...cur, opacity: nextPct / 100 } : cur
+          ),
+        })),
+      coalesce
+    );
+  };
 
   return (
     <View className="gap-3">
@@ -195,15 +238,7 @@ export function OpacityDrawer({ ctx }: DrawerProps) {
         step={5}
         unit="%"
         onChange={(nextPct) =>
-          ctx.commit(
-            "Change opacity",
-            (d) =>
-              updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-                ...cur,
-                opacity: nextPct / 100,
-              })),
-            `opacity_${el.id}`
-          )
+          setOpacityPct(nextPct, `opacity_${el.groupId ?? el.id}`)
         }
       />
       <View className="flex-row flex-wrap gap-2">
@@ -212,14 +247,7 @@ export function OpacityDrawer({ ctx }: DrawerProps) {
             key={v}
             label={`${v}%`}
             active={pct === v}
-            onPress={() =>
-              ctx.commit("Change opacity", (d) =>
-                updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-                  ...cur,
-                  opacity: v / 100,
-                }))
-              )
-            }
+            onPress={() => setOpacityPct(v)}
           />
         ))}
       </View>
@@ -230,7 +258,9 @@ export function OpacityDrawer({ ctx }: DrawerProps) {
 export function RotateDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
-  if (!el || !sec) return null;
+  const ab = ctx.activeArtboard;
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
+  if (!el || !sec || !ab) return null;
 
   if (el.locked) {
     return (
@@ -240,7 +270,22 @@ export function RotateDrawer({ ctx }: DrawerProps) {
     );
   }
 
+  const targetIds = new Set(getActiveTargetIds(ab, el, enteredGroupId));
   const deg = Math.round(el.rotation ?? 0);
+
+  const setRotation = (rotation: number, coalesce?: string) => {
+    ctx.commit(
+      "Rotate",
+      (d) =>
+        updateArtboardInDoc(d, sec.id, ctx.breakpoint, (curAb) => ({
+          ...curAb,
+          elements: curAb.elements.map((cur) =>
+            targetIds.has(cur.id) ? { ...cur, rotation } : cur
+          ),
+        })),
+      coalesce
+    );
+  };
 
   return (
     <View className="gap-3">
@@ -251,17 +296,7 @@ export function RotateDrawer({ ctx }: DrawerProps) {
         max={180}
         step={5}
         unit="deg"
-        onChange={(rotation) =>
-          ctx.commit(
-            "Rotate element",
-            (d) =>
-              updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-                ...cur,
-                rotation,
-              })),
-            `rotate_${el.id}`
-          )
-        }
+        onChange={(rotation) => setRotation(rotation, `rotate_${el.id}`)}
       />
       <View className="flex-row flex-wrap gap-2">
         {[-90, -45, 0, 45, 90].map((v) => (
@@ -269,14 +304,7 @@ export function RotateDrawer({ ctx }: DrawerProps) {
             key={v}
             label={`${v}°`}
             active={deg === v}
-            onPress={() =>
-              ctx.commit("Rotate element", (d) =>
-                updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-                  ...cur,
-                  rotation: v,
-                }))
-              )
-            }
+            onPress={() => setRotation(v)}
           />
         ))}
       </View>

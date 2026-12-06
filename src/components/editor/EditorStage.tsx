@@ -1,14 +1,21 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Platform, View } from "react-native";
 import { CanvaSelectionBox } from "@/components/editor/CanvaSelectionBox";
 import { CropOverlay } from "@/components/editor/CropOverlay";
 import { BezierTool } from "@/components/editor/BezierTool";
 import { PixelRulers } from "@/components/editor/RulersAndGrid";
 import {
   cloneElementWithOffset,
+  deleteGroupInDoc,
+  duplicateGroupInDoc,
   getActiveArtboard,
+  getActiveTargetIds,
+  isWholeGroupActive,
+  moveTargetElementsInDoc,
+  ungroupInDoc,
   updateArtboardInDoc,
   updateElementInDoc,
+  withSyncedPct,
 } from "@/components/editor/editorHelpers";
 import { SelectionToolbar } from "@/components/editor/SelectionToolbar";
 import {
@@ -17,23 +24,19 @@ import {
 } from "@/components/editor/InlineTextEditor";
 import { canSplitTextElement, splitTextElement } from "@/components/editor/textSplitHelper";
 import { useEditorStore } from "@/components/editor/useEditorStore";
-import { Footer } from "@/components/layout/Footer";
-import { Navbar } from "@/components/layout/Navbar";
 import { useHomeData } from "@/components/home/HomeDataContext";
 import { SectionRenderer } from "@/components/site/SectionRenderer";
 import { ArtboardView } from "@/components/site/ArtboardView";
 import { PageBackgroundLayer } from "@/components/site/PageBackgroundLayer";
-import { resolveChromeConfig } from "@/lib/siteEditor/chromeDefaults";
+import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import { convertBuiltinSection } from "@/lib/siteEditor/convert";
-import type { ChromeRegion, SiteElement } from "@/lib/siteEditor/types";
+import type { SiteElement } from "@/lib/siteEditor/types";
 
 export const EditorStage = React.memo(function EditorStage({
   keepRatio,
   shiftHeld,
   editingElementId,
   cropElementId,
-  selectedChromeItemId,
-  onSelectChromeItem,
   onStartEditElement,
   onEndEditElement,
   onStartCropElement,
@@ -48,8 +51,6 @@ export const EditorStage = React.memo(function EditorStage({
   shiftHeld: boolean;
   editingElementId: string | null;
   cropElementId: string | null;
-  selectedChromeItemId?: string | null;
-  onSelectChromeItem?: (region: ChromeRegion, itemId: string | null) => void;
   onStartEditElement: (el: SiteElement) => void;
   onEndEditElement: () => void;
   onStartCropElement: (elementId: string) => void;
@@ -64,6 +65,8 @@ export const EditorStage = React.memo(function EditorStage({
   const currentSlug = useEditorStore((s) => s.currentSlug);
   const selectedSectionId = useEditorStore((s) => s.selectedSectionId);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
+  const enterGroup = useEditorStore((s) => s.enterGroup);
   const breakpoint = useEditorStore((s) => s.breakpoint);
   const previewViewport = useEditorStore((s) => s.previewViewport);
   const zoom = useEditorStore((s) => s.zoom);
@@ -88,6 +91,25 @@ export const EditorStage = React.memo(function EditorStage({
   const selectedElement = activeArtboard?.elements.find(
     (e) => e.id === selectedElementId
   );
+  const wholeGroupActive = isWholeGroupActive(
+    activeArtboard,
+    selectedElement,
+    enteredGroupId
+  );
+  const groupBounds =
+    wholeGroupActive && selectedElement?.groupId && activeArtboard
+      ? computeGroupBounds(activeArtboard.elements, selectedElement.groupId)
+      : null;
+  const activeGroupBox =
+    groupBounds && selectedElement?.groupId && activeArtboard
+      ? {
+          x: groupBounds.x,
+          y: groupBounds.y,
+          w: groupBounds.w,
+          h: groupBounds.h,
+          name: activeArtboard.groups?.[selectedElement.groupId]?.name || "Group",
+        }
+      : null;
 
   useEffect(() => {
     if (gestureActive || sliderDragging) {
@@ -101,7 +123,6 @@ export const EditorStage = React.memo(function EditorStage({
   const stageLogicalW =
     previewViewport === "desktop" ? 1280 : previewViewport === "tablet" ? 768 : 390;
 
-  const chrome = useMemo(() => resolveChromeConfig(doc), [doc]);
   const pageBg = doc.pageBackground;
 
   return (
@@ -115,7 +136,7 @@ export const EditorStage = React.memo(function EditorStage({
         maxWidth: Math.max(320, Math.round(stageLogicalW * zoom)),
         margin: "0 auto",
         paddingTop: 0,
-        paddingBottom: 96,
+        paddingBottom: 24,
         backgroundColor: currentSlug === "home" ? "#062C2B" : "#F8FAFC",
         display: "flex",
         flexDirection: "column",
@@ -146,42 +167,6 @@ export const EditorStage = React.memo(function EditorStage({
         fallbackImageUrl={currentSlug === "home" ? "/images/alif-botanical-bg.webp" : undefined}
         isEditorStage
       />
-
-      {/* Interactive Navbar Layer Frame */}
-      <div
-        style={{
-          position: "relative",
-          zIndex: 20,
-          width: "100%",
-          maxWidth:
-            previewViewport === "desktop"
-              ? 1160
-              : Math.max(320, Math.round(stageLogicalW * zoom)),
-        }}
-      >
-        <View className="mb-1 flex-row items-center justify-between px-2 pt-1">
-          <Text className="text-[10px] font-black uppercase tracking-wider text-[#60A5FA]">
-            Header / Navbar
-          </Text>
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              onSelectChromeItem?.("navbar", null);
-            }}
-            className="rounded-lg bg-white/90 border border-slate-200 px-2 py-0.5"
-          >
-            <Text className="text-[10px] font-bold text-slate-700">
-              Edit Navbar
-            </Text>
-          </Pressable>
-        </View>
-        <Navbar
-          chromeOverride={chrome.navbar}
-          editable
-          selectedItemId={selectedChromeItemId}
-          onSelectChromeItem={(id) => onSelectChromeItem?.("navbar", id)}
-        />
-      </div>
 
       {doc.sections.map((section) => {
         const isSelectedSec = selectedSectionId === section.id;
@@ -385,6 +370,7 @@ export const EditorStage = React.memo(function EditorStage({
                       keepRatio={keepRatio}
                       shiftHeld={shiftHeld}
                       sectionEl={sectionRefs.current[section.id] ?? null}
+                      groupBox={activeGroupBox}
                       onGestureStart={() => {
                         setGestureActive(true);
                         onGestureStateChange?.(true);
@@ -398,6 +384,33 @@ export const EditorStage = React.memo(function EditorStage({
                       }}
                       onTapInside={(clientX, clientY) => {
                         const now = Date.now();
+                        const hitIdsFromPoint: string[] = [];
+                        if (typeof document !== "undefined") {
+                          const hitNodes = document.elementsFromPoint(clientX, clientY);
+                          for (const node of hitNodes) {
+                            const host = (node as HTMLElement).closest?.(
+                              "[data-element-id]"
+                            ) as HTMLElement | null;
+                            const hitId = host?.getAttribute("data-element-id");
+                            if (hitId && !hitIdsFromPoint.includes(hitId)) {
+                              hitIdsFromPoint.push(hitId);
+                            }
+                          }
+                        }
+
+                        if (wholeGroupActive && selectedElement.groupId) {
+                          const gid = selectedElement.groupId;
+                          const hitInGroup = hitIdsFromPoint
+                            .map((id) => activeArtboard.elements.find((x) => x.id === id))
+                            .find((x) => x && !x.hidden && x.groupId === gid);
+                          enterGroup(gid);
+                          if (hitInGroup) {
+                            selectElement(section.id, hitInGroup.id);
+                          }
+                          lastTapInsideRef.current = { id: hitInGroup?.id ?? selectedElement.id, ts: now };
+                          return;
+                        }
+
                         if (
                           lastTapInsideRef.current.id === selectedElement.id &&
                           now - lastTapInsideRef.current.ts < 350
@@ -408,48 +421,36 @@ export const EditorStage = React.memo(function EditorStage({
                         }
                         lastTapInsideRef.current = { id: selectedElement.id, ts: now };
 
-                        // Allow tapping an overlapping higher-z element cleanly
-                        if (typeof document !== "undefined") {
-                          const hitNodes = document.elementsFromPoint(clientX, clientY);
-                          for (const node of hitNodes) {
-                            const host = (node as HTMLElement).closest?.(
-                              "[data-element-id]"
-                            ) as HTMLElement | null;
-                            const hitId = host?.getAttribute("data-element-id");
-                            if (hitId && hitId !== selectedElement.id) {
-                              const other = activeArtboard.elements.find((x) => x.id === hitId);
-                              if (other && !other.hidden && other.z > selectedElement.z) {
-                                selectElement(section.id, other.id);
-                                return;
-                              }
+                        // Allow tapping an overlapping higher-z or sibling child element cleanly
+                        for (const hitId of hitIdsFromPoint) {
+                          if (hitId !== selectedElement.id) {
+                            const other = activeArtboard.elements.find((x) => x.id === hitId);
+                            if (
+                              other &&
+                              !other.hidden &&
+                              (other.z > selectedElement.z ||
+                                (enteredGroupId && other.groupId === enteredGroupId))
+                            ) {
+                              selectElement(section.id, other.id);
+                              return;
                             }
                           }
                         }
                       }}
-                      onCommitMove={(x, y, dx, dy) => {
-                        const gid = selectedElement.groupId;
-                        if (gid) {
-                          commit("Move group", (prev) =>
-                            updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
-                              ...ab,
-                              elements: ab.elements.map((cur) =>
-                                cur.groupId === gid && !cur.locked
-                                  ? { ...cur, x: cur.x + dx, y: cur.y + dy }
-                                  : cur
-                              ),
-                            }))
-                          );
-                        } else {
-                          commit("Move element", (prev) =>
-                            updateElementInDoc(
-                              prev,
-                              section.id,
-                              breakpoint,
-                              selectedElement.id,
-                              (cur) => ({ ...cur, x, y })
-                            )
-                          );
-                        }
+                      onCommitMove={(_x, _y, dx, dy) => {
+                        const targetIds = new Set(
+                          getActiveTargetIds(activeArtboard, selectedElement, enteredGroupId)
+                        );
+                        commit(wholeGroupActive ? "Move group" : "Move element", (prev) =>
+                          moveTargetElementsInDoc(
+                            prev,
+                            section.id,
+                            breakpoint,
+                            targetIds,
+                            dx,
+                            dy
+                          )
+                        );
                       }}
                       onCommitResize={({
                         x,
@@ -462,33 +463,38 @@ export const EditorStage = React.memo(function EditorStage({
                         focusY,
                       }) => {
                         const gid = selectedElement.groupId;
-                        const groupCollapsed = gid
-                          ? Boolean(activeArtboard.groups?.[gid]?.collapsed)
-                          : false;
-                        if (gid && groupCollapsed) {
-                          const sx = w / Math.max(1, selectedElement.w);
-                          const sy = h / Math.max(1, selectedElement.h);
-                          const ox = selectedElement.x;
-                          const oy = selectedElement.y;
+                        if (wholeGroupActive && gid && activeGroupBox) {
+                          const sx = w / Math.max(1, activeGroupBox.w);
+                          const sy = h / Math.max(1, activeGroupBox.h);
+                          const ox = activeGroupBox.x;
+                          const oy = activeGroupBox.y;
                           commit("Scale group", (prev) =>
-                            updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
-                              ...ab,
-                              elements: ab.elements.map((cur) => {
-                                if (cur.id === selectedElement.id) {
-                                  return { ...cur, x, y, w, h };
-                                }
+                            updateArtboardInDoc(prev, section.id, breakpoint, (ab) => {
+                              const scaled = ab.elements.map((cur) => {
                                 if (cur.groupId === gid && !cur.locked) {
                                   return {
                                     ...cur,
                                     x: Math.round(x + (cur.x - ox) * sx),
-                                    y: Math.round(y + (cur.y - oy) * sy),
+                                    y: Math.max(0, Math.round(y + (cur.y - oy) * sy)),
                                     w: Math.max(4, Math.round(cur.w * sx)),
                                     h: Math.max(4, Math.round(cur.h * sy)),
                                   };
                                 }
                                 return cur;
-                              }),
-                            }))
+                              });
+                              const maxBottom = scaled.reduce(
+                                (m, e) => Math.max(m, e.y + e.h),
+                                ab.height
+                              );
+                              const nextH = Math.max(ab.height, Math.round(maxBottom + 16));
+                              return {
+                                ...ab,
+                                height: nextH,
+                                elements: scaled.map((e) =>
+                                  withSyncedPct(e, ab.width, nextH)
+                                ),
+                              };
+                            })
                           );
                           return;
                         }
@@ -541,11 +547,7 @@ export const EditorStage = React.memo(function EditorStage({
                       }}
                       onCommitRotate={(rotation) => {
                         const gid = selectedElement.groupId;
-                        const groupCollapsed = gid
-                          ? Boolean(activeArtboard.groups?.[gid]?.collapsed)
-                          : false;
-                        if (gid && groupCollapsed) {
-                          const dRot = rotation - (selectedElement.rotation ?? 0);
+                        if (wholeGroupActive && gid) {
                           commit("Rotate group", (prev) =>
                             updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
                               ...ab,
@@ -554,7 +556,7 @@ export const EditorStage = React.memo(function EditorStage({
                                   ? {
                                       ...cur,
                                       rotation:
-                                        Math.round(((cur.rotation ?? 0) + dRot) * 10) / 10,
+                                        Math.round(((cur.rotation ?? 0) + rotation) * 10) / 10,
                                     }
                                   : cur
                               ),
@@ -589,10 +591,27 @@ export const EditorStage = React.memo(function EditorStage({
                       zoom={zoom}
                       artboardWidth={activeArtboard.width}
                       artboardHeight={activeArtboard.height}
+                      groupBox={activeGroupBox}
                       openOptionsNonce={optionsOpenNonce}
+                      onEnterGroup={
+                        wholeGroupActive && selectedElement.groupId
+                          ? () => enterGroup(selectedElement.groupId!)
+                          : undefined
+                      }
+                      onUngroup={
+                        selectedElement.groupId
+                          ? () => {
+                              const gid = selectedElement.groupId!;
+                              commit("Ungroup", (prev) =>
+                                ungroupInDoc(prev, section.id, breakpoint, gid)
+                              );
+                              enterGroup(null);
+                            }
+                          : undefined
+                      }
                       onEditText={() => onStartEditElement(selectedElement)}
                       onSplitText={
-                        canSplitTextElement(selectedElement)
+                        !wholeGroupActive && canSplitTextElement(selectedElement)
                           ? () => {
                               const mode = canSplitTextElement(
                                 selectedElement,
@@ -636,6 +655,21 @@ export const EditorStage = React.memo(function EditorStage({
                       onReplaceImage={onOpenReplaceImage}
                       onCopyStyle={() => copyElementStyle(selectedElement)}
                       onDuplicate={() => {
+                        if (wholeGroupActive && selectedElement.groupId) {
+                          let createdId: string | null = null;
+                          commit("Duplicate group", (prev) => {
+                            const res = duplicateGroupInDoc(
+                              prev,
+                              section.id,
+                              breakpoint,
+                              selectedElement.groupId!
+                            );
+                            createdId = res.firstElementId;
+                            return res.doc;
+                          });
+                          if (createdId) selectElement(section.id, createdId);
+                          return;
+                        }
                         const maxZ =
                           activeArtboard.elements.reduce(
                             (m, e) => Math.max(m, e.z),
@@ -651,6 +685,18 @@ export const EditorStage = React.memo(function EditorStage({
                         selectElement(section.id, dup.id);
                       }}
                       onDelete={() => {
+                        if (wholeGroupActive && selectedElement.groupId) {
+                          commit("Delete group", (prev) =>
+                            deleteGroupInDoc(
+                              prev,
+                              section.id,
+                              breakpoint,
+                              selectedElement.groupId!
+                            )
+                          );
+                          selectElement(section.id, null);
+                          return;
+                        }
                         commit("Delete element", (prev) =>
                           updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
                             ...ab,
@@ -661,40 +707,82 @@ export const EditorStage = React.memo(function EditorStage({
                         );
                         selectElement(section.id, null);
                       }}
-                      onToggleLock={() =>
-                        commit("Toggle lock", (prev) =>
-                          updateElementInDoc(
-                            prev,
-                            section.id,
-                            breakpoint,
-                            selectedElement.id,
-                            (c) => ({ ...c, locked: !c.locked })
-                          )
-                        )
-                      }
-                      onForward={() =>
+                      onToggleLock={() => {
+                        const targetIds = new Set(
+                          getActiveTargetIds(activeArtboard, selectedElement, enteredGroupId)
+                        );
+                        const nextLocked = !selectedElement.locked;
+                        commit(nextLocked ? "Lock" : "Unlock", (prev) =>
+                          updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
+                            ...ab,
+                            elements: ab.elements.map((c) =>
+                              targetIds.has(c.id) ? { ...c, locked: nextLocked } : c
+                            ),
+                          }))
+                        );
+                      }}
+                      onToggleHidden={() => {
+                        const targetIds = new Set(
+                          getActiveTargetIds(activeArtboard, selectedElement, enteredGroupId)
+                        );
+                        commit("Hide layer", (prev) =>
+                          updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
+                            ...ab,
+                            elements: ab.elements.map((c) =>
+                              targetIds.has(c.id) ? { ...c, hidden: !c.hidden } : c
+                            ),
+                          }))
+                        );
+                        selectElement(section.id, null);
+                      }}
+                      onForward={() => {
+                        const targetIds = new Set(
+                          getActiveTargetIds(activeArtboard, selectedElement, enteredGroupId)
+                        );
                         commit("Bring forward", (prev) =>
-                          updateElementInDoc(
-                            prev,
-                            section.id,
-                            breakpoint,
-                            selectedElement.id,
-                            (c) => ({ ...c, z: c.z + 1 })
-                          )
-                        )
-                      }
-                      onBackward={() =>
+                          updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
+                            ...ab,
+                            elements: ab.elements.map((c) =>
+                              targetIds.has(c.id) ? { ...c, z: c.z + 1 } : c
+                            ),
+                          }))
+                        );
+                      }}
+                      onBackward={() => {
+                        const targetIds = new Set(
+                          getActiveTargetIds(activeArtboard, selectedElement, enteredGroupId)
+                        );
                         commit("Send backward", (prev) =>
-                          updateElementInDoc(
-                            prev,
-                            section.id,
-                            breakpoint,
-                            selectedElement.id,
-                            (c) => ({ ...c, z: Math.max(1, c.z - 1) })
-                          )
-                        )
-                      }
-                      onAlignCenter={() =>
+                          updateArtboardInDoc(prev, section.id, breakpoint, (ab) => ({
+                            ...ab,
+                            elements: ab.elements.map((c) =>
+                              targetIds.has(c.id)
+                                ? { ...c, z: Math.max(1, c.z - 1) }
+                                : c
+                            ),
+                          }))
+                        );
+                      }}
+                      onAlignCenter={() => {
+                        if (activeGroupBox && wholeGroupActive && selectedElement.groupId) {
+                          const dx =
+                            Math.round((activeArtboard.width - activeGroupBox.w) / 2) -
+                            activeGroupBox.x;
+                          const targetIds = new Set(
+                            getActiveTargetIds(activeArtboard, selectedElement, enteredGroupId)
+                          );
+                          commit("Align group center", (prev) =>
+                            moveTargetElementsInDoc(
+                              prev,
+                              section.id,
+                              breakpoint,
+                              targetIds,
+                              dx,
+                              0
+                            )
+                          );
+                          return;
+                        }
                         commit("Align center", (prev) =>
                           updateElementInDoc(
                             prev,
@@ -706,8 +794,8 @@ export const EditorStage = React.memo(function EditorStage({
                               x: Math.round((activeArtboard.width - c.w) / 2),
                             })
                           )
-                        )
-                      }
+                        );
+                      }}
                     />
                   )}
 
@@ -812,43 +900,6 @@ export const EditorStage = React.memo(function EditorStage({
 
         return null;
       })}
-
-      {/* Interactive Footer Layer Frame */}
-      <div
-        style={{
-          position: "relative",
-          zIndex: 20,
-          width: "100%",
-          maxWidth:
-            breakpoint === "mobile"
-              ? Math.max(320, Math.round(390 * zoom))
-              : 1160,
-        }}
-      >
-        <View className="mb-1 flex-row items-center justify-between px-2 pt-2">
-          <Text className="text-[10px] font-black uppercase tracking-wider text-[#F472B6]">
-            Footer
-          </Text>
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              onSelectChromeItem?.("footer", null);
-            }}
-            className="rounded-lg bg-white/90 border border-slate-200 px-2 py-0.5"
-          >
-            <Text className="text-[10px] font-bold text-slate-700">
-              Edit Footer
-            </Text>
-          </Pressable>
-        </View>
-        <Footer
-          embedded
-          chromeOverride={chrome.footer}
-          editable
-          selectedItemId={selectedChromeItemId}
-          onSelectChromeItem={(id) => onSelectChromeItem?.("footer", id)}
-        />
-      </div>
     </div>
   );
 });

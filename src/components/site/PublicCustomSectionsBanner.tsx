@@ -50,6 +50,9 @@ export function PublicPageCustomizer({
         siteDoc.pageBackground.overlay)
   );
 
+  const topSections = siteDoc.sections.filter((sec) => sec.visible && sec.id !== "footer");
+  const bottomSections = siteDoc.sections.filter((sec) => sec.visible && sec.id === "footer");
+
   return (
     <HomeDataLoader>
       <View
@@ -71,20 +74,27 @@ export function PublicPageCustomizer({
             scopeId={`public-bg-${slug}`}
           />
         )}
-        {siteDoc.sections.length > 0 && (
+        {topSections.length > 0 && (
           <View style={{ position: "relative", zIndex: 5 }}>
-            {siteDoc.sections.map((sec) =>
-              sec.visible ? (
-                <SectionErrorBoundary key={sec.id} sectionId={sec.id}>
-                  <SectionRenderer section={sec} />
-                </SectionErrorBoundary>
-              ) : null
-            )}
+            {topSections.map((sec) => (
+              <SectionErrorBoundary key={sec.id} sectionId={sec.id}>
+                <SectionRenderer section={sec} />
+              </SectionErrorBoundary>
+            ))}
           </View>
         )}
         <View className="flex-1" style={{ position: "relative", zIndex: 10 }}>
           {children}
         </View>
+        {bottomSections.length > 0 && (
+          <View style={{ position: "relative", zIndex: 10 }}>
+            {bottomSections.map((sec) => (
+              <SectionErrorBoundary key={sec.id} sectionId={sec.id}>
+                <SectionRenderer section={sec} />
+              </SectionErrorBoundary>
+            ))}
+          </View>
+        )}
       </View>
     </HomeDataLoader>
   );

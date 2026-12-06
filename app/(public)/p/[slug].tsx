@@ -8,6 +8,7 @@ import {
   SectionErrorBoundary,
   SectionRenderer,
 } from "@/components/site/SectionRenderer";
+import { hasCanvasChromeGroup } from "@/lib/siteEditor/chromeGroups";
 import { useSiteDocument } from "@/lib/siteEditor/useSiteDocument";
 
 export default function CustomPublicSitePage() {
@@ -22,10 +23,15 @@ export default function CustomPublicSitePage() {
   const { document: siteDoc, hasCustomDoc, isFetching } = useSiteDocument(slug, {
     preview: isPreview,
   });
+  const hasCanvasFooter = hasCanvasChromeGroup(siteDoc, "footer");
 
   return (
     <HomeDataLoader>
-      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView
+        nativeID="public-home-scroll"
+        className="flex-1"
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
         <View className="flex-1 relative" style={{ minHeight: "100%" }}>
           {Platform.OS === "web" && (
             <PageBackgroundLayer
@@ -54,9 +60,11 @@ export default function CustomPublicSitePage() {
               )
             )}
           </View>
-          <View style={{ position: "relative", zIndex: 10 }}>
-            <Footer />
-          </View>
+          {!hasCanvasFooter && (
+            <View style={{ position: "relative", zIndex: 10 }}>
+              <Footer />
+            </View>
+          )}
         </View>
       </ScrollView>
     </HomeDataLoader>

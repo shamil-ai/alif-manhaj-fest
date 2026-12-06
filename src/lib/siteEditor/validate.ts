@@ -1968,6 +1968,10 @@ export function validateSiteDocument(
     sections,
   };
 
+  if (doc.chromeMigrated === true) {
+    sanitizedDoc.chromeMigrated = true;
+  }
+
   if (doc.pageBackground !== undefined) {
     const bg = sanitizeBackground(doc.pageBackground);
     if (bg) {

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-06T09:58:45.700Z",
+  "updatedAt": "2026-12-06T11:55:37.071Z",
   "pages": {
     "home": {
       "schema": 1,
@@ -13,41 +13,21 @@
           "artboards": {
             "mobile": {
               "width": 390,
-              "height": 532,
+              "height": 1794,
               "background": {},
+              "groups": {
+                "grp_el_osnsl7o65j": {
+                  "name": "Group 1",
+                  "collapsed": true
+                }
+              },
               "elements": [
-                {
-                  "id": "el_hero_badge_bg",
-                  "kind": "shape",
-                  "name": "Edition Badge Background",
-                  "x": 55,
-                  "y": 96,
-                  "w": 280,
-                  "h": 34,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 1,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "shape": "rect",
-                    "fill": "#FFD100",
-                    "strokeWidth": 0,
-                    "strokeOpacity": 100,
-                    "radius": 999,
-                    "borderRadius": 999,
-                    "sides": 6,
-                    "points": 5,
-                    "innerRadius": 45,
-                    "shadow": "none"
-                  }
-                },
                 {
                   "id": "el_hero_badge_txt",
                   "kind": "text",
                   "name": "Edition Badge Text",
-                  "x": 60,
-                  "y": 103,
+                  "x": 62,
+                  "y": 114,
                   "w": 270,
                   "h": 20,
                   "rotation": 0,
@@ -55,6 +35,13 @@
                   "z": 2,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 15.9,
+                    "y": 6.4,
+                    "w": 69.2,
+                    "h": 1.1
+                  },
+                  "aspectRatio": 13.5,
                   "props": {
                     "text": "ARTS & LITERATURE FEST • 2026",
                     "fontFamily": "default",
@@ -79,24 +66,24 @@
                   "id": "el_hero_title",
                   "kind": "text",
                   "name": "Hero Title",
-                  "x": 88,
-                  "y": 141,
-                  "w": 247,
-                  "h": 118,
+                  "x": 59,
+                  "y": 177,
+                  "w": 273,
+                  "h": 81,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 3,
                   "locked": false,
                   "hidden": false,
                   "pct": {
-                    "x": 22.6,
-                    "y": 26.5,
-                    "w": 63.3,
-                    "h": 22.2
+                    "x": 15.1,
+                    "y": 9.9,
+                    "w": 70,
+                    "h": 4.5
                   },
                   "aspectRatio": 3.975,
                   "props": {
-                    "text": "ALIF 2K26 — Manhaj Art Fiesta",
+                    "text": "ALIF 2K26 Manhaj Art Fiesta",
                     "fontFamily": "default",
                     "fontSize": 32,
                     "fontWeight": "900",
@@ -116,95 +103,11 @@
                   }
                 },
                 {
-                  "id": "el_hero_date_txt",
-                  "kind": "text",
-                  "name": "Date & Venue Text",
-                  "x": 43,
-                  "y": 242,
-                  "w": 314,
-                  "h": 48,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 5,
-                  "locked": false,
-                  "hidden": false,
-                  "pct": {
-                    "x": 11,
-                    "y": 45.5,
-                    "w": 80.5,
-                    "h": 9
-                  },
-                  "aspectRatio": 7.938,
-                  "props": {
-                    "text": "20 – 22 Dec 2026 • Al Manhajul Hidaya Da'wa Campus, Nediyiruppu",
-                    "fontFamily": "default",
-                    "fontSize": 16,
-                    "fontWeight": "600",
-                    "color": "#1E293B",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.3,
-                    "letterSpacing": 0,
-                    "italic": false,
-                    "uppercase": false,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "p",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                },
-                {
-                  "id": "el_hero_live_chip",
-                  "kind": "smart",
-                  "name": "Live Status Chip",
-                  "x": 105,
-                  "y": 304,
-                  "w": 180,
-                  "h": 24,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 6,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "type": "live-status",
-                    "fontFamily": "default",
-                    "fontSize": 11,
-                    "fontWeight": "800",
-                    "color": "#00A878",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "teams",
-                    "showPlus": false,
-                    "labelText": "",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
                   "id": "el_hero_cd_days",
                   "kind": "smart",
                   "name": "Countdown days",
-                  "x": 24,
-                  "y": 352,
+                  "x": 66,
+                  "y": 978,
                   "w": 78,
                   "h": 82,
                   "rotation": 0,
@@ -212,6 +115,13 @@
                   "z": 7,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 16.9,
+                    "y": 54.5,
+                    "w": 20,
+                    "h": 4.6
+                  },
+                  "aspectRatio": 0.951,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -247,8 +157,8 @@
                   "id": "el_hero_cd_hours",
                   "kind": "smart",
                   "name": "Countdown hours",
-                  "x": 112,
-                  "y": 352,
+                  "x": 66,
+                  "y": 888,
                   "w": 78,
                   "h": 82,
                   "rotation": 0,
@@ -256,12 +166,19 @@
                   "z": 8,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 16.9,
+                    "y": 49.5,
+                    "w": 20,
+                    "h": 4.6
+                  },
+                  "aspectRatio": 0.951,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
                     "fontSize": 26,
                     "fontWeight": "800",
-                    "color": "#FFD100",
+                    "color": "rgba(255, 209, 0, 0.72)",
                     "textColor": "#FFFFFF",
                     "fillColor": "#0038FF",
                     "borderColor": "#0038FF",
@@ -285,14 +202,19 @@
                     "link": {
                       "href": "/results"
                     }
+                  },
+                  "fx": {
+                    "blend": {
+                      "mode": "hard-light"
+                    }
                   }
                 },
                 {
                   "id": "el_hero_cd_minutes",
                   "kind": "smart",
                   "name": "Countdown minutes",
-                  "x": 200,
-                  "y": 352,
+                  "x": 66,
+                  "y": 801,
                   "w": 78,
                   "h": 82,
                   "rotation": 0,
@@ -300,6 +222,13 @@
                   "z": 9,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 16.9,
+                    "y": 44.6,
+                    "w": 20,
+                    "h": 4.6
+                  },
+                  "aspectRatio": 0.951,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -335,8 +264,8 @@
                   "id": "el_hero_cd_seconds",
                   "kind": "smart",
                   "name": "Countdown seconds",
-                  "x": 288,
-                  "y": 352,
+                  "x": 66,
+                  "y": 713,
                   "w": 78,
                   "h": 82,
                   "rotation": 0,
@@ -344,6 +273,13 @@
                   "z": 10,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 16.9,
+                    "y": 39.7,
+                    "w": 20,
+                    "h": 4.6
+                  },
+                  "aspectRatio": 0.951,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -379,8 +315,8 @@
                   "id": "el_hero_cta_1",
                   "kind": "smart",
                   "name": "Check Live Results",
-                  "x": 20,
-                  "y": 456,
+                  "x": 25,
+                  "y": 337,
                   "w": 190,
                   "h": 48,
                   "rotation": 0,
@@ -388,6 +324,14 @@
                   "z": 11,
                   "locked": false,
                   "hidden": false,
+                  "groupId": "grp_el_osnsl7o65j",
+                  "pct": {
+                    "x": 6.4,
+                    "y": 18.8,
+                    "w": 48.7,
+                    "h": 2.7
+                  },
+                  "aspectRatio": 3.958,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -477,7 +421,7 @@
                   "kind": "smart",
                   "name": "Find Me",
                   "x": 222,
-                  "y": 456,
+                  "y": 337,
                   "w": 148,
                   "h": 48,
                   "rotation": 0,
@@ -485,6 +429,14 @@
                   "z": 12,
                   "locked": false,
                   "hidden": false,
+                  "groupId": "grp_el_osnsl7o65j",
+                  "pct": {
+                    "x": 56.9,
+                    "y": 18.8,
+                    "w": 37.9,
+                    "h": 2.7
+                  },
+                  "aspectRatio": 3.083,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -569,24 +521,31 @@
                   }
                 },
                 {
-                  "id": "el_6m0divy8bq",
+                  "id": "el_7h97uy3znh",
                   "kind": "text",
-                  "name": "Caption",
-                  "x": 75,
-                  "y": 336,
-                  "w": 300,
-                  "h": 28,
+                  "name": "Date & Venue Text Copy",
+                  "x": 44,
+                  "y": 270,
+                  "w": 304,
+                  "h": 58,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 13,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 11.3,
+                    "y": 15.1,
+                    "w": 77.9,
+                    "h": 3.2
+                  },
+                  "aspectRatio": 7.938,
                   "props": {
-                    "text": "CAPTION LABEL",
+                    "text": "20 – 22 Dec 2026 • Al Manhajul Hidaya Da'wa Campus, NediyiruppuManhaj Art Fiesta — the annual arts and literary confluence of Al Manhajul Hidaya Da'wa Campus, celebrating eloquence, calligraphy, creative arts, and stage excellence.",
                     "fontFamily": "default",
-                    "fontSize": 12,
-                    "fontWeight": "800",
-                    "color": "#0F172A",
+                    "fontSize": 10,
+                    "fontWeight": "600",
+                    "color": "#1E293B",
                     "align": "center",
                     "verticalAlign": "top",
                     "lineHeight": 1.3,
@@ -600,6 +559,637 @@
                     "overflow": "visible",
                     "autoHeight": false
                   }
+                },
+                {
+                  "id": "nav_logo_m",
+                  "kind": "smart",
+                  "name": "Brand Logo",
+                  "x": 20,
+                  "y": 20,
+                  "w": 32,
+                  "h": 32,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 21,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 5.1,
+                    "y": 1.1,
+                    "w": 8.2,
+                    "h": 1.8
+                  },
+                  "aspectRatio": 1,
+                  "props": {
+                    "type": "festival-badge",
+                    "fontFamily": "default",
+                    "fontSize": 15,
+                    "fontWeight": "800",
+                    "color": "#0038FF",
+                    "textColor": "#FFFFFF",
+                    "fillColor": "#0038FF",
+                    "borderColor": "#0038FF",
+                    "backgroundColor": "#0038FF",
+                    "radius": 20,
+                    "label": "Action",
+                    "href": "/results",
+                    "variant": "filled",
+                    "field": "teams",
+                    "showPlus": false,
+                    "labelText": "",
+                    "labelSize": 11,
+                    "labelColor": "#0F172A",
+                    "showLabel": true,
+                    "style": "bubble",
+                    "speed": 28,
+                    "direction": "left",
+                    "letterSpacing": 2,
+                    "icons": "teams",
+                    "team": "crest",
+                    "dividerStyle": "solid",
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_title_m",
+                  "kind": "text",
+                  "name": "Brand Title",
+                  "x": 58,
+                  "y": 20,
+                  "w": 98,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 22,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 14.9,
+                    "y": 1.1,
+                    "w": 25.1,
+                    "h": 1
+                  },
+                  "aspectRatio": 5.444,
+                  "props": {
+                    "text": "ALIF 2K26",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "900",
+                    "color": "#0038FF",
+                    "align": "left",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_subtitle_m",
+                  "kind": "text",
+                  "name": "Brand Subtitle",
+                  "x": 58,
+                  "y": 38,
+                  "w": 110,
+                  "h": 12,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 23,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 14.9,
+                    "y": 2.1,
+                    "w": 28.2,
+                    "h": 1
+                  },
+                  "aspectRatio": 9.167,
+                  "props": {
+                    "text": "Manhaj Art Fiesta",
+                    "fontFamily": "default",
+                    "fontSize": 7.5,
+                    "fontWeight": "800",
+                    "color": "#E6007E",
+                    "align": "left",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": true,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_findme_m",
+                  "kind": "smart",
+                  "name": "Find Me Button",
+                  "x": 184,
+                  "y": 20,
+                  "w": 84,
+                  "h": 32,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 32,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 47.2,
+                    "y": 1.1,
+                    "w": 21.5,
+                    "h": 1.8
+                  },
+                  "aspectRatio": 2.625,
+                  "proStyle": {
+                    "padding": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "margin": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "borderRadius": {
+                      "tl": 0,
+                      "tr": 0,
+                      "br": 0,
+                      "bl": 0,
+                      "linked": true
+                    },
+                    "blendMode": "normal",
+                    "clipMask": "none",
+                    "flipX": false,
+                    "flipY": false,
+                    "rotate3d": {
+                      "x": 0,
+                      "y": 0,
+                      "perspective": 800
+                    },
+                    "adjustments": {
+                      "brightness": 100,
+                      "contrast": 100,
+                      "saturation": 100,
+                      "hue": 0,
+                      "warmth": 0,
+                      "blur": 0,
+                      "vignette": 0
+                    },
+                    "visibility": {
+                      "mobile": true,
+                      "desktop": true
+                    }
+                  },
+                  "props": {
+                    "type": "cta-button",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "800",
+                    "color": "#0038FF",
+                    "textColor": "#0F172A",
+                    "fillColor": "#FFFFFF",
+                    "borderColor": "#0038FF",
+                    "backgroundColor": "#0038FF",
+                    "radius": 14,
+                    "label": "Find Me",
+                    "href": "/candidate-search",
+                    "variant": "outline",
+                    "field": "teams",
+                    "showPlus": false,
+                    "labelText": "",
+                    "labelSize": 11,
+                    "labelColor": "#0F172A",
+                    "showLabel": true,
+                    "style": "bubble",
+                    "speed": 28,
+                    "direction": "left",
+                    "letterSpacing": 2,
+                    "icons": "teams",
+                    "dividerStyle": "solid",
+                    "link": {
+                      "href": "/candidate-search"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_results_m",
+                  "kind": "smart",
+                  "name": "Check Results Button",
+                  "x": 272,
+                  "y": 20,
+                  "w": 98,
+                  "h": 32,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 33,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 69.7,
+                    "y": 1.1,
+                    "w": 25.1,
+                    "h": 1.8
+                  },
+                  "aspectRatio": 3.063,
+                  "proStyle": {
+                    "padding": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "margin": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "borderRadius": {
+                      "tl": 0,
+                      "tr": 0,
+                      "br": 0,
+                      "bl": 0,
+                      "linked": true
+                    },
+                    "blendMode": "normal",
+                    "clipMask": "none",
+                    "flipX": false,
+                    "flipY": false,
+                    "rotate3d": {
+                      "x": 0,
+                      "y": 0,
+                      "perspective": 800
+                    },
+                    "adjustments": {
+                      "brightness": 100,
+                      "contrast": 100,
+                      "saturation": 100,
+                      "hue": 0,
+                      "warmth": 0,
+                      "blur": 0,
+                      "vignette": 0
+                    },
+                    "visibility": {
+                      "mobile": true,
+                      "desktop": true
+                    }
+                  },
+                  "props": {
+                    "type": "cta-button",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "800",
+                    "color": "#0038FF",
+                    "textColor": "#FFFFFF",
+                    "fillColor": "#0038FF",
+                    "borderColor": "#0038FF",
+                    "backgroundColor": "#0038FF",
+                    "radius": 14,
+                    "label": "Check Results",
+                    "href": "/results",
+                    "variant": "filled",
+                    "field": "teams",
+                    "showPlus": false,
+                    "labelText": "",
+                    "labelSize": 11,
+                    "labelColor": "#0F172A",
+                    "showLabel": true,
+                    "style": "bubble",
+                    "speed": 28,
+                    "direction": "left",
+                    "letterSpacing": 2,
+                    "icons": "teams",
+                    "dividerStyle": "solid",
+                    "link": {
+                      "href": "/results"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_home_m",
+                  "kind": "text",
+                  "name": "Home Link",
+                  "x": 18,
+                  "y": 59,
+                  "w": 86,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 24,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 4.6,
+                    "y": 3.3,
+                    "w": 22.1,
+                    "h": 1
+                  },
+                  "aspectRatio": 4.778,
+                  "props": {
+                    "text": "Home",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_leaderboard_m",
+                  "kind": "text",
+                  "name": "Scoreboard Link",
+                  "x": 106,
+                  "y": 59,
+                  "w": 86,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 25,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 27.2,
+                    "y": 3.3,
+                    "w": 22.1,
+                    "h": 1
+                  },
+                  "aspectRatio": 4.778,
+                  "props": {
+                    "text": "Scoreboard",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/leaderboard"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_programs_m",
+                  "kind": "text",
+                  "name": "Programs Link",
+                  "x": 194,
+                  "y": 59,
+                  "w": 86,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 26,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 49.7,
+                    "y": 3.3,
+                    "w": 22.1,
+                    "h": 1
+                  },
+                  "aspectRatio": 4.778,
+                  "props": {
+                    "text": "Programs",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/programs"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_schedule_m",
+                  "kind": "text",
+                  "name": "Schedule Link",
+                  "x": 282,
+                  "y": 59,
+                  "w": 86,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 27,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 72.3,
+                    "y": 3.3,
+                    "w": 22.1,
+                    "h": 1
+                  },
+                  "aspectRatio": 4.778,
+                  "props": {
+                    "text": "Schedule",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/schedule"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_results_m",
+                  "kind": "text",
+                  "name": "Results Link",
+                  "x": 40,
+                  "y": 79,
+                  "w": 101,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 28,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 10.3,
+                    "y": 4.4,
+                    "w": 25.9,
+                    "h": 1
+                  },
+                  "aspectRatio": 5.611,
+                  "props": {
+                    "text": "Results",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/results"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_downloads_m",
+                  "kind": "text",
+                  "name": "Downloads Link",
+                  "x": 143,
+                  "y": 79,
+                  "w": 101,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 29,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 36.7,
+                    "y": 4.4,
+                    "w": 25.9,
+                    "h": 1
+                  },
+                  "aspectRatio": 5.611,
+                  "props": {
+                    "text": "Downloads",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/downloads"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_gallery_m",
+                  "kind": "text",
+                  "name": "Gallery Link",
+                  "x": 246,
+                  "y": 79,
+                  "w": 101,
+                  "h": 18,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 30,
+                  "locked": false,
+                  "hidden": false,
+                  "pct": {
+                    "x": 63.1,
+                    "y": 4.4,
+                    "w": 25.9,
+                    "h": 1
+                  },
+                  "aspectRatio": 5.611,
+                  "props": {
+                    "text": "Gallery",
+                    "fontFamily": "default",
+                    "fontSize": 10.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/gallery"
+                    }
+                  }
                 }
               ]
             },
@@ -607,6 +1197,12 @@
               "width": 1280,
               "height": 540,
               "background": {},
+              "groups": {
+                "grp_navbar": {
+                  "name": "Navbar Group",
+                  "collapsed": true
+                }
+              },
               "elements": [
                 {
                   "id": "el_hero_badge_bg",
@@ -621,6 +1217,13 @@
                   "z": 1,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 39.1,
+                    "y": 17.8,
+                    "w": 21.9,
+                    "h": 6.3
+                  },
+                  "aspectRatio": 8.235,
                   "props": {
                     "shape": "rect",
                     "fill": "#FFD100",
@@ -647,6 +1250,13 @@
                   "z": 2,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 39.5,
+                    "y": 19.1,
+                    "w": 21.1,
+                    "h": 3.7
+                  },
+                  "aspectRatio": 13.5,
                   "props": {
                     "text": "ARTS & LITERATURE FEST • 2026",
                     "fontFamily": "default",
@@ -680,6 +1290,13 @@
                   "z": 3,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 20.3,
+                    "y": 26.3,
+                    "w": 59.4,
+                    "h": 15.9
+                  },
+                  "aspectRatio": 8.837,
                   "props": {
                     "text": "ALIF 2K26 — Manhaj Art Fiesta",
                     "fontFamily": "default",
@@ -713,6 +1330,13 @@
                   "z": 4,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 25.8,
+                    "y": 44.8,
+                    "w": 48.4,
+                    "h": 13.3
+                  },
+                  "aspectRatio": 8.611,
                   "props": {
                     "shape": "rect",
                     "fill": "rgba(255, 255, 255, 0.86)",
@@ -740,6 +1364,13 @@
                   "z": 5,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 27,
+                    "y": 46.7,
+                    "w": 45.9,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 24.5,
                   "props": {
                     "text": "20 – 22 Dec 2026 • Al Manhajul Hidaya Da'wa Campus, Nediyiruppu",
                     "fontFamily": "default",
@@ -773,6 +1404,13 @@
                   "z": 6,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 43,
+                    "y": 52.2,
+                    "w": 14.1,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 7.5,
                   "props": {
                     "type": "live-status",
                     "fontFamily": "default",
@@ -817,6 +1455,13 @@
                   "z": 7,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 33.4,
+                    "y": 62.2,
+                    "w": 7.5,
+                    "h": 17.8
+                  },
+                  "aspectRatio": 1,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -861,6 +1506,13 @@
                   "z": 8,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 42,
+                    "y": 62.2,
+                    "w": 7.5,
+                    "h": 17.8
+                  },
+                  "aspectRatio": 1,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -905,6 +1557,13 @@
                   "z": 9,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 50.5,
+                    "y": 62.2,
+                    "w": 7.5,
+                    "h": 17.8
+                  },
+                  "aspectRatio": 1,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -949,6 +1608,13 @@
                   "z": 10,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 59.1,
+                    "y": 62.2,
+                    "w": 7.5,
+                    "h": 17.8
+                  },
+                  "aspectRatio": 1,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -993,6 +1659,13 @@
                   "z": 11,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 27.3,
+                    "y": 84.8,
+                    "w": 15.6,
+                    "h": 9.3
+                  },
+                  "aspectRatio": 4,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -1090,6 +1763,13 @@
                   "z": 12,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 44.1,
+                    "y": 84.8,
+                    "w": 11.9,
+                    "h": 9.3
+                  },
+                  "aspectRatio": 3.04,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -1186,6 +1866,13 @@
                   "z": 13,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 57,
+                    "y": 84.8,
+                    "w": 13.3,
+                    "h": 9.3
+                  },
+                  "aspectRatio": 3.4,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -1268,6 +1955,684 @@
                       "href": "/admin"
                     }
                   }
+                },
+                {
+                  "id": "nav_bg_d",
+                  "kind": "shape",
+                  "name": "Navbar Container",
+                  "x": 60,
+                  "y": 14,
+                  "w": 1160,
+                  "h": 64,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 20,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 4.7,
+                    "y": 2.6,
+                    "w": 90.6,
+                    "h": 11.9
+                  },
+                  "aspectRatio": 18.125,
+                  "props": {
+                    "shape": "rect",
+                    "fill": "#FFFFFF",
+                    "stroke": "rgba(0, 56, 255, 0.14)",
+                    "strokeWidth": 1,
+                    "strokeOpacity": 100,
+                    "radius": 24,
+                    "borderRadius": 24,
+                    "sides": 6,
+                    "points": 5,
+                    "innerRadius": 45,
+                    "shadow": "soft"
+                  }
+                },
+                {
+                  "id": "nav_logo_d",
+                  "kind": "smart",
+                  "name": "Brand Logo",
+                  "x": 78,
+                  "y": 28,
+                  "w": 36,
+                  "h": 36,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 21,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 6.1,
+                    "y": 5.2,
+                    "w": 2.8,
+                    "h": 6.7
+                  },
+                  "aspectRatio": 1,
+                  "props": {
+                    "type": "festival-badge",
+                    "fontFamily": "default",
+                    "fontSize": 15,
+                    "fontWeight": "800",
+                    "color": "#0038FF",
+                    "textColor": "#FFFFFF",
+                    "fillColor": "#0038FF",
+                    "borderColor": "#0038FF",
+                    "backgroundColor": "#0038FF",
+                    "radius": 20,
+                    "label": "Action",
+                    "href": "/results",
+                    "variant": "filled",
+                    "field": "teams",
+                    "showPlus": false,
+                    "labelText": "",
+                    "labelSize": 11,
+                    "labelColor": "#0F172A",
+                    "showLabel": true,
+                    "style": "bubble",
+                    "speed": 28,
+                    "direction": "left",
+                    "letterSpacing": 2,
+                    "icons": "teams",
+                    "team": "crest",
+                    "dividerStyle": "solid",
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_title_d",
+                  "kind": "text",
+                  "name": "Brand Title",
+                  "x": 122,
+                  "y": 28,
+                  "w": 118,
+                  "h": 22,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 22,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 9.5,
+                    "y": 5.2,
+                    "w": 9.2,
+                    "h": 4.1
+                  },
+                  "aspectRatio": 5.364,
+                  "props": {
+                    "text": "ALIF 2K26",
+                    "fontFamily": "default",
+                    "fontSize": 16,
+                    "fontWeight": "900",
+                    "color": "#0038FF",
+                    "align": "left",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_subtitle_d",
+                  "kind": "text",
+                  "name": "Brand Subtitle",
+                  "x": 122,
+                  "y": 50,
+                  "w": 132,
+                  "h": 14,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 23,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 9.5,
+                    "y": 9.3,
+                    "w": 10.3,
+                    "h": 2.6
+                  },
+                  "aspectRatio": 9.429,
+                  "props": {
+                    "text": "Manhaj Art Fiesta",
+                    "fontFamily": "default",
+                    "fontSize": 9,
+                    "fontWeight": "800",
+                    "color": "#E6007E",
+                    "align": "left",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 1,
+                    "italic": false,
+                    "uppercase": true,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_home_d",
+                  "kind": "text",
+                  "name": "Home Link",
+                  "x": 266,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 24,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 20.8,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Home",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_leaderboard_d",
+                  "kind": "text",
+                  "name": "Scoreboard Link",
+                  "x": 364,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 25,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 28.4,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Scoreboard",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/leaderboard"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_programs_d",
+                  "kind": "text",
+                  "name": "Programs Link",
+                  "x": 462,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 26,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 36.1,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Programs",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/programs"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_schedule_d",
+                  "kind": "text",
+                  "name": "Schedule Link",
+                  "x": 560,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 27,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 43.8,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Schedule",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/schedule"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_results_d",
+                  "kind": "text",
+                  "name": "Results Link",
+                  "x": 658,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 28,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 51.4,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Results",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/results"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_downloads_d",
+                  "kind": "text",
+                  "name": "Downloads Link",
+                  "x": 756,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 29,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 59.1,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Downloads",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/downloads"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_link_gallery_d",
+                  "kind": "text",
+                  "name": "Gallery Link",
+                  "x": 854,
+                  "y": 35,
+                  "w": 94,
+                  "h": 24,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 30,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 66.7,
+                    "y": 6.5,
+                    "w": 7.3,
+                    "h": 4.4
+                  },
+                  "aspectRatio": 3.917,
+                  "props": {
+                    "text": "Gallery",
+                    "fontFamily": "default",
+                    "fontSize": 13.5,
+                    "fontWeight": "700",
+                    "color": "#1E293B",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false,
+                    "link": {
+                      "href": "/gallery"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_findme_d",
+                  "kind": "smart",
+                  "name": "Find Me Button",
+                  "x": 968,
+                  "y": 27,
+                  "w": 102,
+                  "h": 38,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 32,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 75.6,
+                    "y": 5,
+                    "w": 8,
+                    "h": 7
+                  },
+                  "aspectRatio": 2.684,
+                  "proStyle": {
+                    "padding": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "margin": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "borderRadius": {
+                      "tl": 0,
+                      "tr": 0,
+                      "br": 0,
+                      "bl": 0,
+                      "linked": true
+                    },
+                    "blendMode": "normal",
+                    "clipMask": "none",
+                    "flipX": false,
+                    "flipY": false,
+                    "rotate3d": {
+                      "x": 0,
+                      "y": 0,
+                      "perspective": 800
+                    },
+                    "adjustments": {
+                      "brightness": 100,
+                      "contrast": 100,
+                      "saturation": 100,
+                      "hue": 0,
+                      "warmth": 0,
+                      "blur": 0,
+                      "vignette": 0
+                    },
+                    "visibility": {
+                      "mobile": true,
+                      "desktop": true
+                    }
+                  },
+                  "props": {
+                    "type": "cta-button",
+                    "fontFamily": "default",
+                    "fontSize": 12,
+                    "fontWeight": "800",
+                    "color": "#0038FF",
+                    "textColor": "#0F172A",
+                    "fillColor": "#FFFFFF",
+                    "borderColor": "#0038FF",
+                    "backgroundColor": "#0038FF",
+                    "radius": 16,
+                    "label": "Find Me",
+                    "href": "/candidate-search",
+                    "variant": "outline",
+                    "field": "teams",
+                    "showPlus": false,
+                    "labelText": "",
+                    "labelSize": 11,
+                    "labelColor": "#0F172A",
+                    "showLabel": true,
+                    "style": "bubble",
+                    "speed": 28,
+                    "direction": "left",
+                    "letterSpacing": 2,
+                    "icons": "teams",
+                    "dividerStyle": "solid",
+                    "link": {
+                      "href": "/candidate-search"
+                    }
+                  }
+                },
+                {
+                  "id": "nav_results_d",
+                  "kind": "smart",
+                  "name": "Check Results Button",
+                  "x": 1078,
+                  "y": 27,
+                  "w": 126,
+                  "h": 38,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 33,
+                  "locked": false,
+                  "hidden": false,
+                  "groupId": "grp_navbar",
+                  "pct": {
+                    "x": 84.2,
+                    "y": 5,
+                    "w": 9.8,
+                    "h": 7
+                  },
+                  "aspectRatio": 3.316,
+                  "proStyle": {
+                    "padding": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "margin": {
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "linked": true
+                    },
+                    "borderRadius": {
+                      "tl": 0,
+                      "tr": 0,
+                      "br": 0,
+                      "bl": 0,
+                      "linked": true
+                    },
+                    "blendMode": "normal",
+                    "clipMask": "none",
+                    "flipX": false,
+                    "flipY": false,
+                    "rotate3d": {
+                      "x": 0,
+                      "y": 0,
+                      "perspective": 800
+                    },
+                    "adjustments": {
+                      "brightness": 100,
+                      "contrast": 100,
+                      "saturation": 100,
+                      "hue": 0,
+                      "warmth": 0,
+                      "blur": 0,
+                      "vignette": 0
+                    },
+                    "visibility": {
+                      "mobile": true,
+                      "desktop": true
+                    }
+                  },
+                  "props": {
+                    "type": "cta-button",
+                    "fontFamily": "default",
+                    "fontSize": 12,
+                    "fontWeight": "800",
+                    "color": "#0038FF",
+                    "textColor": "#FFFFFF",
+                    "fillColor": "#0038FF",
+                    "borderColor": "#0038FF",
+                    "backgroundColor": "#0038FF",
+                    "radius": 16,
+                    "label": "Check Results",
+                    "href": "/results",
+                    "variant": "filled",
+                    "field": "teams",
+                    "showPlus": false,
+                    "labelText": "",
+                    "labelSize": 11,
+                    "labelColor": "#0F172A",
+                    "showLabel": true,
+                    "style": "bubble",
+                    "speed": 28,
+                    "direction": "left",
+                    "letterSpacing": 2,
+                    "icons": "teams",
+                    "dividerStyle": "solid",
+                    "link": {
+                      "href": "/results"
+                    }
+                  }
                 }
               ]
             }
@@ -1275,1276 +2640,400 @@
           "origin": {
             "builtinType": "hero"
           }
-        },
-        {
-          "id": "stats",
-          "name": "Botanical Stats",
-          "visible": true,
-          "kind": "artboard",
-          "artboards": {
-            "mobile": {
-              "width": 390,
-              "height": 400,
-              "background": {},
-              "elements": [
-                {
-                  "id": "el_stat_m_1",
-                  "kind": "smart",
-                  "name": "Events Counter",
-                  "x": 7,
-                  "y": 12,
-                  "w": 72,
-                  "h": 97,
-                  "rotation": -4,
-                  "opacity": 1,
-                  "z": 1,
-                  "locked": false,
-                  "hidden": false,
-                  "pct": {
-                    "x": 1.8,
-                    "y": 3,
-                    "w": 18.5,
-                    "h": 24.3
-                  },
-                  "aspectRatio": 1.072,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "list-checks",
-                      "position": "top",
-                      "size": 16,
-                      "color": "#0038FF",
-                      "badgeBg": "rgba(0, 56, 255, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 28,
-                    "fontWeight": "800",
-                    "color": "#0038FF",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "programs",
-                    "showPlus": true,
-                    "labelText": "Events",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
-                  "id": "el_stat_m_2",
-                  "kind": "smart",
-                  "name": "Teams Counter",
-                  "x": 205,
-                  "y": 20,
-                  "w": 65,
-                  "h": 90,
-                  "rotation": 4,
-                  "opacity": 1,
-                  "z": 2,
-                  "locked": false,
-                  "hidden": false,
-                  "pct": {
-                    "x": 52.6,
-                    "y": 5,
-                    "w": 16.7,
-                    "h": 22.5
-                  },
-                  "aspectRatio": 1.06,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "users",
-                      "position": "top",
-                      "size": 16,
-                      "color": "#E6007E",
-                      "badgeBg": "rgba(230, 0, 126, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 26,
-                    "fontWeight": "800",
-                    "color": "#E6007E",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "teams",
-                    "showPlus": true,
-                    "labelText": "Teams",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
-                  "id": "el_stat_m_3",
-                  "kind": "smart",
-                  "name": "Artists Counter",
-                  "x": 8,
-                  "y": 195,
-                  "w": 67,
-                  "h": 94,
-                  "rotation": -3,
-                  "opacity": 1,
-                  "z": 3,
-                  "locked": false,
-                  "hidden": false,
-                  "pct": {
-                    "x": 2.1,
-                    "y": 48.8,
-                    "w": 17.2,
-                    "h": 23.5
-                  },
-                  "aspectRatio": 0.983,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "sparkles",
-                      "position": "top",
-                      "size": 16,
-                      "color": "#00A878",
-                      "badgeBg": "rgba(0, 168, 120, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 26,
-                    "fontWeight": "800",
-                    "color": "#00A878",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "candidates",
-                    "showPlus": true,
-                    "labelText": "Artists",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
-                  "id": "el_stat_m_4",
-                  "kind": "smart",
-                  "name": "Days Counter",
-                  "x": 219,
-                  "y": 158,
-                  "w": 56,
-                  "h": 96,
-                  "rotation": 3,
-                  "opacity": 1,
-                  "z": 4,
-                  "locked": false,
-                  "hidden": false,
-                  "pct": {
-                    "x": 56.2,
-                    "y": 39.5,
-                    "w": 14.4,
-                    "h": 24
-                  },
-                  "aspectRatio": 1.06,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "calendar",
-                      "position": "top",
-                      "size": 16,
-                      "color": "#FF5500",
-                      "badgeBg": "rgba(255, 85, 0, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 26,
-                    "fontWeight": "800",
-                    "color": "#FF5500",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "days",
-                    "showPlus": false,
-                    "labelText": "Days",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                }
-              ]
-            },
-            "desktop": {
-              "width": 1280,
-              "height": 490,
-              "background": {},
-              "elements": [
-                {
-                  "id": "el_stat_d_1",
-                  "kind": "smart",
-                  "name": "Events Counter",
-                  "x": 74,
-                  "y": 12,
-                  "w": 225,
-                  "h": 245,
-                  "rotation": -7,
-                  "opacity": 1,
-                  "z": 1,
-                  "locked": false,
-                  "hidden": false,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "list-checks",
-                      "position": "top",
-                      "size": 18,
-                      "color": "#0038FF",
-                      "badgeBg": "rgba(0, 56, 255, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 34,
-                    "fontWeight": "800",
-                    "color": "#0038FF",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "programs",
-                    "showPlus": true,
-                    "labelText": "Events",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
-                  "id": "el_stat_d_2",
-                  "kind": "smart",
-                  "name": "Teams Counter",
-                  "x": 981,
-                  "y": 30,
-                  "w": 220,
-                  "h": 238,
-                  "rotation": 8,
-                  "opacity": 1,
-                  "z": 2,
-                  "locked": false,
-                  "hidden": false,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "users",
-                      "position": "top",
-                      "size": 18,
-                      "color": "#E6007E",
-                      "badgeBg": "rgba(230, 0, 126, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 34,
-                    "fontWeight": "800",
-                    "color": "#E6007E",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "teams",
-                    "showPlus": true,
-                    "labelText": "Teams",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
-                  "id": "el_stat_d_3",
-                  "kind": "smart",
-                  "name": "Artists Counter",
-                  "x": 110,
-                  "y": 195,
-                  "w": 225,
-                  "h": 242,
-                  "rotation": -5,
-                  "opacity": 1,
-                  "z": 3,
-                  "locked": false,
-                  "hidden": false,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "sparkles",
-                      "position": "top",
-                      "size": 18,
-                      "color": "#00A878",
-                      "badgeBg": "rgba(0, 168, 120, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 34,
-                    "fontWeight": "800",
-                    "color": "#00A878",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "candidates",
-                    "showPlus": true,
-                    "labelText": "Artists",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                },
-                {
-                  "id": "el_stat_d_4",
-                  "kind": "smart",
-                  "name": "Days Counter",
-                  "x": 945,
-                  "y": 230,
-                  "w": 225,
-                  "h": 242,
-                  "rotation": 6,
-                  "opacity": 1,
-                  "z": 4,
-                  "locked": false,
-                  "hidden": false,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "calendar",
-                      "position": "top",
-                      "size": 18,
-                      "color": "#FF5500",
-                      "badgeBg": "rgba(255, 85, 0, 0.12)"
-                    }
-                  },
-                  "props": {
-                    "type": "stat-counter",
-                    "fontFamily": "default",
-                    "fontSize": 34,
-                    "fontWeight": "800",
-                    "color": "#FF5500",
-                    "textColor": "#FFFFFF",
-                    "fillColor": "#0038FF",
-                    "borderColor": "#0038FF",
-                    "backgroundColor": "#0038FF",
-                    "radius": 20,
-                    "label": "Action",
-                    "href": "/results",
-                    "variant": "filled",
-                    "field": "days",
-                    "showPlus": false,
-                    "labelText": "Days",
-                    "labelSize": 11,
-                    "labelColor": "#0F172A",
-                    "showLabel": true,
-                    "style": "bubble",
-                    "speed": 28,
-                    "direction": "left",
-                    "letterSpacing": 2,
-                    "icons": "teams",
-                    "dividerStyle": "solid",
-                    "link": {
-                      "href": "/results"
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "origin": {
-            "builtinType": "stats"
-          }
-        },
-        {
-          "id": "theme",
-          "name": "Festive Theme",
-          "visible": true,
-          "kind": "artboard",
-          "artboards": {
-            "mobile": {
-              "width": 390,
-              "height": 370,
-              "background": {},
-              "elements": [
-                {
-                  "id": "el_theme_card_bg",
-                  "kind": "shape",
-                  "name": "Theme Card Background",
-                  "x": 20,
-                  "y": 20,
-                  "w": 350,
-                  "h": 330,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 1,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "shape": "rect",
-                    "fill": "rgba(255, 255, 255, 0.88)",
-                    "stroke": "rgba(255, 255, 255, 0.9)",
-                    "strokeWidth": 1,
-                    "strokeOpacity": 100,
-                    "radius": 28,
-                    "borderRadius": 28,
-                    "sides": 6,
-                    "points": 5,
-                    "innerRadius": 45,
-                    "shadow": "soft"
-                  }
-                },
-                {
-                  "id": "el_theme_badge_bg",
-                  "kind": "shape",
-                  "name": "Theme Badge Pill",
-                  "x": 113,
-                  "y": 42,
-                  "w": 164,
-                  "h": 26,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 2,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "shape": "rect",
-                    "fill": "rgba(230, 0, 126, 0.12)",
-                    "strokeWidth": 0,
-                    "strokeOpacity": 100,
-                    "radius": 999,
-                    "borderRadius": 999,
-                    "sides": 6,
-                    "points": 5,
-                    "innerRadius": 45,
-                    "shadow": "none"
-                  }
-                },
-                {
-                  "id": "el_theme_badge_txt",
-                  "kind": "text",
-                  "name": "Theme Badge",
-                  "x": 113,
-                  "y": 46,
-                  "w": 164,
-                  "h": 18,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 3,
-                  "locked": false,
-                  "hidden": false,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "sparkles",
-                      "position": "left",
-                      "size": 12,
-                      "color": "#E6007E"
-                    }
-                  },
-                  "props": {
-                    "text": "ALIF 2K26 THEME",
-                    "fontFamily": "default",
-                    "fontSize": 11,
-                    "fontWeight": "900",
-                    "color": "#E6007E",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.3,
-                    "letterSpacing": 2,
-                    "italic": false,
-                    "uppercase": true,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "p",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                },
-                {
-                  "id": "el_theme_title",
-                  "kind": "text",
-                  "name": "Theme Title",
-                  "x": 42,
-                  "y": 78,
-                  "w": 306,
-                  "h": 40,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 4,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "text": "Rooted in Expression",
-                    "fontFamily": "default",
-                    "fontSize": 24,
-                    "fontWeight": "900",
-                    "color": "#0038FF",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.2,
-                    "letterSpacing": 0,
-                    "italic": false,
-                    "uppercase": false,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "h2",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                },
-                {
-                  "id": "el_theme_body",
-                  "kind": "text",
-                  "name": "Theme Description",
-                  "x": 42,
-                  "y": 126,
-                  "w": 306,
-                  "h": 196,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 5,
-                  "locked": false,
-                  "hidden": false,
-                  "pct": {
-                    "x": 10.8,
-                    "y": 34.1,
-                    "w": 78.5,
-                    "h": 53
-                  },
-                  "aspectRatio": 1.561,
-                  "anim": {
-                    "type": "typewriter",
-                    "delay": 650,
-                    "duration": 2500,
-                    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
-                    "loop": false,
-                    "trigger": "on-scroll",
-                    "once": true
-                  },
-                  "props": {
-                    "text": "Rising like an evergreen stem from shared heritage, Alif 2K26 celebrates voices of rhyme, calligraphy, debate, and melody. Across three sunlit days along Manhaj's campus stream, young creators gather as bridges of thought, turning tradition into living art, courage into craft, and every stage into shared wonder.",
-                    "fontFamily": "default",
-                    "fontSize": 14,
-                    "fontWeight": "500",
-                    "color": "#1E293B",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.6,
-                    "letterSpacing": 0,
-                    "italic": false,
-                    "uppercase": false,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "p",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                }
-              ]
-            },
-            "desktop": {
-              "width": 1280,
-              "height": 300,
-              "background": {},
-              "elements": [
-                {
-                  "id": "el_theme_card_bg",
-                  "kind": "shape",
-                  "name": "Theme Card Background",
-                  "x": 300,
-                  "y": 20,
-                  "w": 680,
-                  "h": 260,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 1,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "shape": "rect",
-                    "fill": "rgba(255, 255, 255, 0.88)",
-                    "stroke": "rgba(255, 255, 255, 0.9)",
-                    "strokeWidth": 1,
-                    "strokeOpacity": 100,
-                    "radius": 28,
-                    "borderRadius": 28,
-                    "sides": 6,
-                    "points": 5,
-                    "innerRadius": 45,
-                    "shadow": "soft"
-                  }
-                },
-                {
-                  "id": "el_theme_badge_bg",
-                  "kind": "shape",
-                  "name": "Theme Badge Pill",
-                  "x": 558,
-                  "y": 42,
-                  "w": 164,
-                  "h": 26,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 2,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "shape": "rect",
-                    "fill": "rgba(230, 0, 126, 0.12)",
-                    "strokeWidth": 0,
-                    "strokeOpacity": 100,
-                    "radius": 999,
-                    "borderRadius": 999,
-                    "sides": 6,
-                    "points": 5,
-                    "innerRadius": 45,
-                    "shadow": "none"
-                  }
-                },
-                {
-                  "id": "el_theme_badge_txt",
-                  "kind": "text",
-                  "name": "Theme Badge",
-                  "x": 558,
-                  "y": 46,
-                  "w": 164,
-                  "h": 18,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 3,
-                  "locked": false,
-                  "hidden": false,
-                  "proStyle": {
-                    "padding": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "margin": {
-                      "top": 0,
-                      "right": 0,
-                      "bottom": 0,
-                      "left": 0,
-                      "linked": true
-                    },
-                    "borderRadius": {
-                      "tl": 0,
-                      "tr": 0,
-                      "br": 0,
-                      "bl": 0,
-                      "linked": true
-                    },
-                    "blendMode": "normal",
-                    "clipMask": "none",
-                    "flipX": false,
-                    "flipY": false,
-                    "rotate3d": {
-                      "x": 0,
-                      "y": 0,
-                      "perspective": 800
-                    },
-                    "adjustments": {
-                      "brightness": 100,
-                      "contrast": 100,
-                      "saturation": 100,
-                      "hue": 0,
-                      "warmth": 0,
-                      "blur": 0,
-                      "vignette": 0
-                    },
-                    "visibility": {
-                      "mobile": true,
-                      "desktop": true
-                    },
-                    "icon": {
-                      "name": "sparkles",
-                      "position": "left",
-                      "size": 12,
-                      "color": "#E6007E"
-                    }
-                  },
-                  "props": {
-                    "text": "ALIF 2K26 THEME",
-                    "fontFamily": "default",
-                    "fontSize": 11,
-                    "fontWeight": "900",
-                    "color": "#E6007E",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.3,
-                    "letterSpacing": 2,
-                    "italic": false,
-                    "uppercase": true,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "p",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                },
-                {
-                  "id": "el_theme_title",
-                  "kind": "text",
-                  "name": "Theme Title",
-                  "x": 322,
-                  "y": 78,
-                  "w": 636,
-                  "h": 42,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 4,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "text": "Rooted in Expression",
-                    "fontFamily": "default",
-                    "fontSize": 30,
-                    "fontWeight": "900",
-                    "color": "#0038FF",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.2,
-                    "letterSpacing": 0,
-                    "italic": false,
-                    "uppercase": false,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "h2",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                },
-                {
-                  "id": "el_theme_body",
-                  "kind": "text",
-                  "name": "Theme Description",
-                  "x": 360,
-                  "y": 128,
-                  "w": 560,
-                  "h": 130,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 5,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "text": "Rising like an evergreen stem from shared heritage, Alif 2K26 celebrates voices of rhyme, calligraphy, debate, and melody. Across three sunlit days along Manhaj's campus stream, young creators gather as bridges of thought, turning tradition into living art, courage into craft, and every stage into shared wonder.",
-                    "fontFamily": "default",
-                    "fontSize": 15,
-                    "fontWeight": "500",
-                    "color": "#1E293B",
-                    "align": "center",
-                    "verticalAlign": "top",
-                    "lineHeight": 1.6,
-                    "letterSpacing": 0,
-                    "italic": false,
-                    "uppercase": false,
-                    "underline": false,
-                    "strikethrough": false,
-                    "shadow": "none",
-                    "tag": "p",
-                    "overflow": "visible",
-                    "autoHeight": false
-                  }
-                }
-              ]
-            }
-          },
-          "origin": {
-            "builtinType": "theme"
-          }
         }
-      ]
+      ],
+      "chromeMigrated": true,
+      "chrome": {
+        "navbar": {
+          "visible": true,
+          "backgroundColor": "#FFFFFF",
+          "frosted": true,
+          "blurPx": 18,
+          "opacity": 1,
+          "accentColor": "#0038FF",
+          "items": [
+            {
+              "id": "nav_logo",
+              "kind": "logo",
+              "label": "Brand Emblem",
+              "visible": true,
+              "locked": false,
+              "order": 1
+            },
+            {
+              "id": "nav_title",
+              "kind": "title",
+              "label": "ALIF 2K26",
+              "visible": true,
+              "locked": false,
+              "order": 2,
+              "href": "/",
+              "color": "#0038FF",
+              "fontSize": 16,
+              "fontWeight": "900"
+            },
+            {
+              "id": "nav_subtitle",
+              "kind": "subtitle",
+              "label": "Manhaj Art Fiesta",
+              "visible": true,
+              "locked": false,
+              "order": 3,
+              "color": "#E6007E",
+              "fontSize": 9,
+              "fontWeight": "800"
+            },
+            {
+              "id": "nav_link_home",
+              "kind": "link",
+              "label": "Home",
+              "visible": true,
+              "locked": false,
+              "order": 4,
+              "href": "/",
+              "sectionId": "hero-section",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_link_leaderboard",
+              "kind": "link",
+              "label": "Scoreboard",
+              "visible": true,
+              "locked": false,
+              "order": 5,
+              "href": "/leaderboard",
+              "sectionId": "scoreboard-section",
+              "moduleKey": "leaderboard",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_link_programs",
+              "kind": "link",
+              "label": "Programs",
+              "visible": true,
+              "locked": false,
+              "order": 6,
+              "href": "/programs",
+              "sectionId": "programs-section",
+              "moduleKey": "programs",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_link_schedule",
+              "kind": "link",
+              "label": "Schedule",
+              "visible": true,
+              "locked": false,
+              "order": 7,
+              "href": "/schedule",
+              "sectionId": "programs-section",
+              "moduleKey": "schedule",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_link_results",
+              "kind": "link",
+              "label": "Results",
+              "visible": true,
+              "locked": false,
+              "order": 8,
+              "href": "/results",
+              "sectionId": "results-section",
+              "moduleKey": "results",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_link_downloads",
+              "kind": "link",
+              "label": "Downloads",
+              "visible": true,
+              "locked": false,
+              "order": 9,
+              "href": "/downloads",
+              "sectionId": "downloads-section",
+              "moduleKey": "downloads",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_link_gallery",
+              "kind": "link",
+              "label": "Gallery",
+              "visible": true,
+              "locked": false,
+              "order": 10,
+              "href": "/gallery",
+              "sectionId": "gallery-section",
+              "moduleKey": "gallery",
+              "color": "#1E293B",
+              "fontSize": 14.5
+            },
+            {
+              "id": "nav_findme",
+              "kind": "find-me",
+              "label": "Find Me",
+              "visible": true,
+              "locked": false,
+              "order": 11,
+              "href": "/candidate-search",
+              "sectionId": "find-me-section",
+              "moduleKey": "candidate_search",
+              "color": "#0F172A",
+              "bgColor": "#FFFFFF",
+              "fontSize": 12
+            },
+            {
+              "id": "nav_portal",
+              "kind": "portal-cta",
+              "label": "Portal Login",
+              "visible": true,
+              "locked": false,
+              "order": 12,
+              "color": "#FFFFFF",
+              "bgColor": "#0038FF",
+              "fontSize": 12
+            }
+          ]
+        },
+        "footer": {
+          "visible": true,
+          "backgroundColor": "#FFFFFF",
+          "backToTopVisible": false,
+          "frosted": true,
+          "blurPx": 20,
+          "opacity": 0.9,
+          "accentColor": "#0038FF",
+          "items": [
+            {
+              "id": "ftr_logo",
+              "kind": "logo",
+              "label": "Footer Crest Emblem",
+              "visible": true,
+              "locked": false,
+              "order": 1
+            },
+            {
+              "id": "ftr_title",
+              "kind": "title",
+              "label": "Alif 2k26 — Manhaj Art Fiesta",
+              "visible": true,
+              "locked": false,
+              "order": 2,
+              "color": "#0038FF",
+              "fontSize": 20,
+              "fontWeight": "900"
+            },
+            {
+              "id": "ftr_badge",
+              "kind": "badge",
+              "label": "20 – 22 Dec 2026 • Official Edition",
+              "visible": true,
+              "locked": false,
+              "order": 3,
+              "color": "#0038FF",
+              "bgColor": "#FFD100",
+              "fontSize": 10
+            },
+            {
+              "id": "ftr_organizer",
+              "kind": "organizer",
+              "label": "Al Manhajul Hidaya Da'wa Campus",
+              "visible": true,
+              "locked": false,
+              "order": 5,
+              "sublabel": "Organized By",
+              "color": "#0F172A",
+              "bgColor": "#ECFDF5",
+              "fontSize": 12
+            },
+            {
+              "id": "ftr_link_home",
+              "kind": "link",
+              "label": "Home",
+              "visible": true,
+              "locked": false,
+              "order": 6,
+              "href": "/"
+            },
+            {
+              "id": "ftr_link_leaderboard",
+              "kind": "link",
+              "label": "Scoreboard",
+              "visible": true,
+              "locked": false,
+              "order": 7,
+              "href": "/leaderboard"
+            },
+            {
+              "id": "ftr_link_programs",
+              "kind": "link",
+              "label": "Programs",
+              "visible": true,
+              "locked": false,
+              "order": 8,
+              "href": "/programs"
+            },
+            {
+              "id": "ftr_link_schedule",
+              "kind": "link",
+              "label": "Schedule",
+              "visible": true,
+              "locked": false,
+              "order": 9,
+              "href": "/schedule"
+            },
+            {
+              "id": "ftr_link_results",
+              "kind": "link",
+              "label": "Results",
+              "visible": true,
+              "locked": false,
+              "order": 10,
+              "href": "/results"
+            },
+            {
+              "id": "ftr_link_findme",
+              "kind": "link",
+              "label": "Find Me",
+              "visible": true,
+              "locked": false,
+              "order": 11,
+              "href": "/candidate-search"
+            },
+            {
+              "id": "ftr_link_downloads",
+              "kind": "link",
+              "label": "Downloads",
+              "visible": true,
+              "locked": false,
+              "order": 12,
+              "href": "/downloads"
+            },
+            {
+              "id": "ftr_link_gallery",
+              "kind": "link",
+              "label": "Gallery",
+              "visible": true,
+              "locked": false,
+              "order": 13,
+              "href": "/gallery"
+            },
+            {
+              "id": "ftr_link_login",
+              "kind": "link",
+              "label": "Staff & Portals",
+              "visible": true,
+              "locked": false,
+              "order": 14,
+              "href": "/login"
+            },
+            {
+              "id": "ftr_address",
+              "kind": "address",
+              "label": "Al Manhajul Hidaya, Nediyiruppu, Malappuram DT, Kerala, India – 673638",
+              "visible": true,
+              "locked": false,
+              "order": 15,
+              "color": "#334155",
+              "fontSize": 12
+            },
+            {
+              "id": "ftr_phone",
+              "kind": "contact-phone",
+              "label": "+91 9895580156",
+              "visible": true,
+              "locked": false,
+              "order": 16,
+              "color": "#0F172A",
+              "fontSize": 12
+            },
+            {
+              "id": "ftr_email",
+              "kind": "contact-email",
+              "label": "manhajulhidayacm@gmail.com",
+              "visible": true,
+              "locked": false,
+              "order": 17,
+              "color": "#475569",
+              "fontSize": 12
+            },
+            {
+              "id": "ftr_social_whatsapp",
+              "kind": "social",
+              "label": "WhatsApp",
+              "visible": true,
+              "locked": false,
+              "order": 18,
+              "href": "https://wa.me/919895580156",
+              "socialKey": "whatsapp",
+              "color": "#FFFFFF",
+              "bgColor": "#00A878"
+            },
+            {
+              "id": "ftr_social_mail",
+              "kind": "social",
+              "label": "Email",
+              "visible": true,
+              "locked": false,
+              "order": 19,
+              "href": "mailto:manhajulhidayacm@gmail.com",
+              "socialKey": "mail",
+              "color": "#FFFFFF",
+              "bgColor": "#0038FF"
+            },
+            {
+              "id": "ftr_social_phone",
+              "kind": "social",
+              "label": "Phone",
+              "visible": true,
+              "locked": false,
+              "order": 20,
+              "href": "tel:+91 9895580156",
+              "socialKey": "phone",
+              "color": "#FFFFFF",
+              "bgColor": "#FF5500"
+            },
+            {
+              "id": "ftr_social_maps",
+              "kind": "social",
+              "label": "Campus Location",
+              "visible": true,
+              "locked": false,
+              "order": 21,
+              "href": "https://maps.google.com/?q=Al+Manhajul+Hidaya+Nediyiruppu+Malappuram+Kerala+673638",
+              "socialKey": "maps",
+              "color": "#FFFFFF",
+              "bgColor": "#E6007E"
+            },
+            {
+              "id": "ftr_copyright",
+              "kind": "copyright",
+              "label": "© 2026 Alif 2k26 • Al Manhajul Hidaya Da'wa Campus",
+              "visible": true,
+              "locked": false,
+              "order": 22,
+              "color": "#475569",
+              "fontSize": 12
+            },
+            {
+              "id": "ftr_backtop",
+              "kind": "back-to-top",
+              "label": "Back to top",
+              "visible": true,
+              "locked": false,
+              "order": 23,
+              "color": "#0038FF",
+              "bgColor": "#FFFFFF",
+              "fontSize": 12
+            }
+          ]
+        }
+      }
     }
   },
   "assetRegistry": {

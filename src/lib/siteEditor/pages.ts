@@ -1,4 +1,5 @@
 import { buildDefaultHomeDocument } from "@/lib/siteEditor/defaultDocument";
+import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import type { Artboard, SiteDocument, SiteElement } from "@/lib/siteEditor/types";
 import { sanitizeElementProps } from "@/lib/siteEditor/validate";
 import { makeDefaultProStyle } from "@/lib/siteEditor/elementIcons";
@@ -262,39 +263,42 @@ export function buildDefaultDocumentForSlug(
     icon: "sparkles",
   };
 
-  return {
-    schema: 1,
-    pageBackground:
-      slug in PAGE_COPY
-        ? { color: "#FFFDF7" }
-        : { builtinId: "alif-botanical-bg", fit: "cover" },
-    sections: [
-      {
-        id: `sec_${slug.replace(/[^a-zA-Z0-9_-]/g, "_")}_main`,
-        name: copy.title,
-        visible: true,
-        kind: "artboard",
-        artboards: {
-          mobile: buildHeaderArtboard(
-            slug,
-            copy.badge,
-            copy.title,
-            copy.subtitle,
-            copy.accent,
-            copy.icon,
-            390
-          ),
-          desktop: buildHeaderArtboard(
-            slug,
-            copy.badge,
-            copy.title,
-            copy.subtitle,
-            copy.accent,
-            copy.icon,
-            1280
-          ),
+  return ensureDocumentChromeGroups(
+    {
+      schema: 1,
+      pageBackground:
+        slug in PAGE_COPY
+          ? { color: "#FFFDF7" }
+          : { builtinId: "alif-botanical-bg", fit: "cover" },
+      sections: [
+        {
+          id: `sec_${slug.replace(/[^a-zA-Z0-9_-]/g, "_")}_main`,
+          name: copy.title,
+          visible: true,
+          kind: "artboard",
+          artboards: {
+            mobile: buildHeaderArtboard(
+              slug,
+              copy.badge,
+              copy.title,
+              copy.subtitle,
+              copy.accent,
+              copy.icon,
+              390
+            ),
+            desktop: buildHeaderArtboard(
+              slug,
+              copy.badge,
+              copy.title,
+              copy.subtitle,
+              copy.accent,
+              copy.icon,
+              1280
+            ),
+          },
         },
-      },
-    ],
-  };
+      ],
+    },
+    slug
+  );
 }

@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { getEditorIcon } from "@/components/editor/editorIcons";
-import { updateArtboardInDoc } from "@/components/editor/editorHelpers";
+import {
+  isWholeGroupActive,
+  moveTargetElementsInDoc,
+  updateArtboardInDoc,
+} from "@/components/editor/editorHelpers";
+import { useEditorStore } from "@/components/editor/useEditorStore";
+import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import type { SiteElement } from "@/lib/siteEditor/types";
 import { DrawerPillButton, DrawerSectionLabel } from "./DrawerPrimitives";
@@ -11,6 +17,7 @@ export function AlignmentDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
   const ab = ctx.activeArtboard;
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
 
   const [extraIds, setExtraIds] = useState<string[]>([]);
 
@@ -19,19 +26,42 @@ export function AlignmentDrawer({ ctx }: DrawerProps) {
     if (extraIds.length > 0) {
       return Array.from(new Set([el.id, ...extraIds]));
     }
-    if (el.groupId) {
+    if (isWholeGroupActive(ab, el, enteredGroupId)) {
       return ab.elements
         .filter((x) => x.groupId === el.groupId)
         .map((x) => x.id);
     }
     return [el.id];
-  }, [ab, el, extraIds]);
+  }, [ab, el, extraIds, enteredGroupId]);
 
   if (!el || !sec || !ab) return null;
 
   const alignToCanvas = (
     axis: "left" | "centerH" | "right" | "top" | "middleV" | "bottom" | "centerCanvas"
   ) => {
+    if (extraIds.length === 0 && isWholeGroupActive(ab, el, enteredGroupId)) {
+      const bounds = computeGroupBounds(ab.elements, el.groupId);
+      if (bounds) {
+        let dx = 0;
+        let dy = 0;
+        if (axis === "left") dx = -bounds.x;
+        else if (axis === "centerH") dx = Math.round((ab.width - bounds.w) / 2) - bounds.x;
+        else if (axis === "right") dx = Math.round(ab.width - bounds.w) - bounds.x;
+        else if (axis === "top") dy = -bounds.y;
+        else if (axis === "middleV") dy = Math.round((ab.height - bounds.h) / 2) - bounds.y;
+        else if (axis === "bottom") dy = Math.round(ab.height - bounds.h) - bounds.y;
+        else {
+          dx = Math.round((ab.width - bounds.w) / 2) - bounds.x;
+          dy = Math.round((ab.height - bounds.h) / 2) - bounds.y;
+        }
+        const ids = new Set(bounds.members.map((m) => m.id));
+        ctx.commit(`Align group ${axis}`, (d) =>
+          moveTargetElementsInDoc(d, sec.id, ctx.breakpoint, ids, dx, dy)
+        );
+        return;
+      }
+    }
+
     const ids = new Set(targetIds);
     ctx.commit(`Align ${axis}`, (d) =>
       updateArtboardInDoc(d, sec.id, ctx.breakpoint, (curAb) => ({

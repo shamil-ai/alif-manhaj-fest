@@ -12,6 +12,7 @@ import {
   Unlock,
 } from "@/components/editor/icons";
 import {
+  deleteGroupInDoc,
   getActiveArtboard,
   updateArtboardInDoc,
   updateElementInDoc,
@@ -316,9 +317,39 @@ export function LayersDrawer() {
   const selectedSectionId = useEditorStore((s) => s.selectedSectionId);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const breakpoint = useEditorStore((s) => s.breakpoint);
+  const selectSection = useEditorStore((s) => s.selectSection);
   const selectElement = useEditorStore((s) => s.selectElement);
+  const enterGroup = useEditorStore((s) => s.enterGroup);
   const commit = useEditorStore((s) => s.commit);
   const homeData = useHomeData();
+
+  const allGlobalGroups = useMemo(() => {
+    const list: Array<{
+      sectionId: string;
+      sectionName: string;
+      groupId: string;
+      name: string;
+      members: SiteElement[];
+    }> = [];
+    for (const sec of doc.sections) {
+      const ab = getActiveArtboard(sec, breakpoint);
+      if (!ab) continue;
+      const seen = new Set<string>();
+      for (const el of ab.elements) {
+        if (!el.groupId || seen.has(el.groupId)) continue;
+        seen.add(el.groupId);
+        const members = ab.elements.filter((m) => m.groupId === el.groupId);
+        list.push({
+          sectionId: sec.id,
+          sectionName: sec.name,
+          groupId: el.groupId,
+          name: ab.groups?.[el.groupId]?.name || el.groupId,
+          members,
+        });
+      }
+    }
+    return list;
+  }, [doc.sections, breakpoint]);
 
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [multiSelect, setMultiSelect] = useState(false);
@@ -648,6 +679,209 @@ export function LayersDrawer() {
         className="flex-1"
         contentContainerStyle={{ padding: 8, gap: 4 }}
       >
+        {doc.sections.length > 1 && (
+          <View className="mb-2 gap-1.5 rounded-xl border border-[#1F2937] bg-[#0B1120] p-2">
+            <Text className="text-[10px] font-black uppercase tracking-wider text-[#64748B]">
+              Page Sections &amp; Groups
+            </Text>
+            <View className="flex-row flex-wrap gap-1.5">
+              {doc.sections.map((sec) => {
+                const activeSec = sec.id === section.id;
+                return (
+                  <Pressable
+                    key={`sec_chip_${sec.id}`}
+                    onPress={() => {
+                      enterGroup(null);
+                      selectSection(sec.id);
+                    }}
+                    className={`rounded-lg px-2 py-1 border ${
+                      activeSec
+                        ? "bg-[#3B82F6]/20 border-[#3B82F6]"
+                        : "bg-[#111827] border-[#1F2937]"
+                    }`}
+                  >
+                    <Text
+                      className={`text-[10px] font-extrabold ${
+                        activeSec ? "text-[#60A5FA]" : "text-[#CBD5E1]"
+                      }`}
+                    >
+                      {sec.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {allGlobalGroups.length > 0 && (
+              <View className="mt-1 gap-1">
+                {allGlobalGroups.map((grp) => {
+                  const firstId = grp.members[0]?.id;
+                  const isActiveGroup =
+                    selectedSectionId === grp.sectionId &&
+                    grp.members.some((m) => m.id === selectedElementId);
+                  const allLocked = grp.members.every((m) => Boolean(m.locked));
+                  const allHidden = grp.members.every((m) => Boolean(m.hidden));
+                  return (
+                    <div
+                      key={`g_${grp.sectionId}_${grp.groupId}`}
+                      style={{
+                        display: "flex",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "5px 8px",
+                        borderRadius: 8,
+                        backgroundColor: isActiveGroup ? "#1E293B" : "#111827",
+                        border: isActiveGroup
+                          ? "1px solid #3B82F6"
+                          : "1px solid #1F2937",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          enterGroup(null);
+                          if (firstId) selectElement(grp.sectionId, firstId);
+                          else selectSection(grp.sectionId);
+                        }}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          textAlign: "left",
+                          background: "transparent",
+                          border: "none",
+                          padding: 0,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 900,
+                            padding: "1px 4px",
+                            borderRadius: 4,
+                            backgroundColor: "#1E293B",
+                            color: "#FBBF24",
+                          }}
+                        >
+                          GRP
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            color: "#F8FAFC",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {grp.name}
+                        </span>
+                        <span style={{ fontSize: 10, color: "#64748B", marginLeft: "auto" }}>
+                          {grp.members.length}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commit("Toggle group lock", (prev) =>
+                            updateArtboardInDoc(prev, grp.sectionId, breakpoint, (ab) => ({
+                              ...ab,
+                              elements: ab.elements.map((m) =>
+                                m.groupId === grp.groupId
+                                  ? { ...m, locked: !allLocked }
+                                  : m
+                              ),
+                            }))
+                          )
+                        }
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 6,
+                          border: "1px solid #1F2937",
+                          backgroundColor: "#0F172A",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                        title={allLocked ? "Unlock group" : "Lock group"}
+                      >
+                        {allLocked ? (
+                          <Lock size={11} color="#F59E0B" />
+                        ) : (
+                          <Unlock size={11} color="#94A3B8" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commit("Toggle group visibility", (prev) =>
+                            updateArtboardInDoc(prev, grp.sectionId, breakpoint, (ab) => ({
+                              ...ab,
+                              elements: ab.elements.map((m) =>
+                                m.groupId === grp.groupId
+                                  ? { ...m, hidden: !allHidden }
+                                  : m
+                              ),
+                            }))
+                          )
+                        }
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 6,
+                          border: "1px solid #1F2937",
+                          backgroundColor: "#0F172A",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                        title={allHidden ? "Show group" : "Hide group"}
+                      >
+                        {allHidden ? (
+                          <EyeOff size={11} color="#64748B" />
+                        ) : (
+                          <Eye size={11} color="#E2E8F0" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          commit("Delete group", (prev) =>
+                            deleteGroupInDoc(prev, grp.sectionId, breakpoint, grp.groupId)
+                          );
+                          if (selectedSectionId === grp.sectionId) {
+                            selectElement(grp.sectionId, null);
+                          }
+                        }}
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 6,
+                          border: "1px solid rgba(239,68,68,0.35)",
+                          backgroundColor: "rgba(239,68,68,0.12)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                        title="Delete group"
+                      >
+                        <Trash2 size={11} color="#EF4444" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        )}
         {displayItems.length === 0 ? (
           <View className="p-4 items-center">
             <Text className="text-xs text-[#9AA3B2]">
@@ -755,6 +989,7 @@ export function LayersDrawer() {
                   <div
                     onClick={() => {
                       const first = item.members[0];
+                      enterGroup(null);
                       if (first) selectElement(section.id, first.id);
                     }}
                     style={{
@@ -1035,11 +1270,15 @@ export function LayersDrawer() {
                 )}
 
                 <div
-                  onClick={() =>
-                    multiSelect
-                      ? toggleCheck(el.id)
-                      : selectElement(section.id, el.id)
-                  }
+                  onClick={() => {
+                    if (multiSelect) {
+                      toggleCheck(el.id);
+                    } else {
+                      if (el.groupId) enterGroup(el.groupId);
+                      else enterGroup(null);
+                      selectElement(section.id, el.id);
+                    }
+                  }}
                   style={{
                     display: "flex",
                     flexDirection: "row",

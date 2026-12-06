@@ -19,6 +19,7 @@ import {
   SectionRenderer,
 } from "@/components/site/SectionRenderer";
 import { PageBackgroundLayer } from "@/components/site/PageBackgroundLayer";
+import { hasCanvasChromeGroup } from "@/lib/siteEditor/chromeGroups";
 import { useSiteDocument } from "@/lib/siteEditor/useSiteDocument";
 
 const MAIN_BG_URI = "/images/alif-botanical-bg.webp";
@@ -109,14 +110,7 @@ function PublicHomeContent() {
   }, []);
 
   const pageBg = siteDoc.pageBackground;
-  const hasExplicitPageBg = Boolean(
-    pageBg &&
-      (pageBg.path ||
-        pageBg.builtinId ||
-        (pageBg.color && pageBg.color !== "transparent") ||
-        pageBg.fx ||
-        pageBg.overlay)
-  );
+  const hasCanvasFooter = hasCanvasChromeGroup(siteDoc, "footer");
 
   return (
     <>
@@ -155,6 +149,7 @@ function PublicHomeContent() {
       )}
 
       <ScrollView
+        nativeID="public-home-scroll"
         ref={scrollRef}
         onScroll={handleScroll}
         scrollEventThrottle={16}
@@ -226,16 +221,18 @@ function PublicHomeContent() {
             );
           })}
 
-          <Footer
-            onBackToTop={() => {
-              if (Platform.OS === "web" && typeof window !== "undefined") {
+          {!hasCanvasFooter && (
+            <Footer
+              onBackToTop={() => {
+                if (Platform.OS === "web" && typeof window !== "undefined") {
+                  scrollRef.current?.scrollTo({ y: 0, animated: true });
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  return;
+                }
                 scrollRef.current?.scrollTo({ y: 0, animated: true });
-                window.scrollTo({ top: 0, behavior: "smooth" });
-                return;
-              }
-              scrollRef.current?.scrollTo({ y: 0, animated: true });
-            }}
-          />
+              }}
+            />
+          )}
         </View>
       </ScrollView>
     </>

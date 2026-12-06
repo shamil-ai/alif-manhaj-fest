@@ -496,3 +496,130 @@ export function createDefaultElement(
     }),
   };
 }
+
+export function isWholeGroupActive(
+  artboard: Artboard | undefined,
+  element: SiteElement | undefined,
+  enteredGroupId: string | null
+): element is SiteElement & { groupId: string } {
+  if (!artboard || !element?.groupId) return false;
+  return enteredGroupId !== element.groupId;
+}
+
+export function getActiveTargetIds(
+  artboard: Artboard | undefined,
+  element: SiteElement | undefined,
+  enteredGroupId: string | null
+): string[] {
+  if (!element) return [];
+  if (isWholeGroupActive(artboard, element, enteredGroupId)) {
+    return artboard!.elements
+      .filter((e) => e.groupId === element.groupId)
+      .map((e) => e.id);
+  }
+  return [element.id];
+}
+
+export function moveTargetElementsInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  breakpoint: EditorBreakpoint,
+  targetIds: Set<string>,
+  dx: number,
+  dy: number
+): SiteDocument {
+  return updateArtboardInDoc(doc, sectionId, breakpoint, (ab) => {
+    const moved = ab.elements.map((cur) => {
+      if (!targetIds.has(cur.id) || cur.locked) return cur;
+      return {
+        ...cur,
+        x: Math.round(cur.x + dx),
+        y: Math.max(0, Math.round(cur.y + dy)),
+      };
+    });
+    const maxBottom = moved.reduce((m, e) => Math.max(m, e.y + e.h), ab.height);
+    const nextH = Math.max(ab.height, Math.round(maxBottom + 16));
+    return {
+      ...ab,
+      height: nextH,
+      elements: moved.map((el) => withSyncedPct(el, ab.width, nextH)),
+    };
+  });
+}
+
+export function duplicateGroupInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  breakpoint: EditorBreakpoint,
+  groupId: string,
+  offset = 20
+): { doc: SiteDocument; nextGroupId: string; firstElementId: string | null } {
+  const nextGroupId = `grp_${makeEditorId("el")}`;
+  let firstElementId: string | null = null;
+  const nextDoc = updateArtboardInDoc(doc, sectionId, breakpoint, (ab) => {
+    const members = ab.elements.filter((e) => e.groupId === groupId);
+    if (members.length === 0) return ab;
+    let nextZ = ab.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
+    const baseName = ab.groups?.[groupId]?.name || "Group";
+    const clones = members.map((m) => {
+      const cloned = cloneElementWithOffset(m, nextZ++, offset);
+      cloned.groupId = nextGroupId;
+      cloned.name = m.name;
+      if (!firstElementId) firstElementId = cloned.id;
+      return cloned;
+    });
+    const maxBottom = [...ab.elements, ...clones].reduce(
+      (maxB, e) => Math.max(maxB, e.y + e.h),
+      ab.height
+    );
+    const nextH = Math.max(ab.height, Math.round(maxBottom + 20));
+    return {
+      ...ab,
+      height: nextH,
+      groups: {
+        ...(ab.groups ?? {}),
+        [nextGroupId]: { name: `${baseName} Copy`, collapsed: true },
+      },
+      elements: [...ab.elements, ...clones].map((el) =>
+        withSyncedPct(el, ab.width, nextH)
+      ),
+    };
+  });
+  return { doc: nextDoc, nextGroupId, firstElementId };
+}
+
+export function deleteGroupInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  breakpoint: EditorBreakpoint,
+  groupId: string
+): SiteDocument {
+  return updateArtboardInDoc(doc, sectionId, breakpoint, (ab) => {
+    const nextGroups = { ...(ab.groups ?? {}) };
+    delete nextGroups[groupId];
+    return {
+      ...ab,
+      groups: nextGroups,
+      elements: ab.elements.filter((e) => e.groupId !== groupId),
+    };
+  });
+}
+
+export function ungroupInDoc(
+  doc: SiteDocument,
+  sectionId: string,
+  breakpoint: EditorBreakpoint,
+  groupId: string
+): SiteDocument {
+  return updateArtboardInDoc(doc, sectionId, breakpoint, (ab) => {
+    const nextGroups = { ...(ab.groups ?? {}) };
+    delete nextGroups[groupId];
+    return {
+      ...ab,
+      groups: nextGroups,
+      elements: ab.elements.map((e) =>
+        e.groupId === groupId ? { ...e, groupId: undefined } : e
+      ),
+    };
+  });
+}

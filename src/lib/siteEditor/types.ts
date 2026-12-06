@@ -487,6 +487,7 @@ export interface SiteDocument {
   sections: SiteSection[];
   pageBackground?: ArtboardBackground & { scroll?: "normal" | "fixed" };
   chrome?: SiteChromeConfig;
+  chromeMigrated?: boolean;
   brandKit?: {
     colors: string[];
     fonts: string[];

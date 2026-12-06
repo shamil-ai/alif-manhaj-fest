@@ -15,7 +15,11 @@ import {
   buildDefaultDocumentForSlug,
   isBuiltinPageSlug,
 } from "@/lib/siteEditor/pages";
-import { syncEditorStateToDevCode } from "@/lib/siteEditor/siteContentSync";
+import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
+import {
+  getBundledSiteDocFallback,
+  syncEditorStateToDevCode,
+} from "@/lib/siteEditor/siteContentSync";
 import type {
   ElementLayout,
   Fx,
@@ -112,6 +116,7 @@ export interface EditorState {
   savedDocJson: string;
   selectedSectionId: string | null;
   selectedElementId: string | null;
+  enteredGroupId: string | null;
   breakpoint: EditorBreakpoint;
   zoom: number;
   dirty: boolean;
@@ -176,6 +181,7 @@ export interface EditorState {
   clearHistory: () => void;
   selectSection: (sectionId: string | null) => void;
   selectElement: (sectionId: string | null, elementId: string | null) => void;
+  enterGroup: (groupId: string | null) => void;
   setBreakpoint: (bp: EditorBreakpoint) => void;
   previewViewport: EditorViewport;
   setPreviewViewport: (vp: EditorViewport) => void;
@@ -242,6 +248,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   savedDocJson: "",
   selectedSectionId: null,
   selectedElementId: null,
+  enteredGroupId: null,
   breakpoint: "mobile",
   previewViewport: "mobile",
   autoSnapshots: [],
@@ -390,12 +397,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         draft.document.sections.length > 0;
       const initialDoc = hasSections
         ? draft.document
-        : buildDefaultDocumentForSlug(slug, page.title);
+        : getBundledSiteDocFallback(slug) ?? buildDefaultDocumentForSlug(slug, page.title);
 
       const valid = validateSiteDocument(initialDoc);
-      const doc = valid.ok
+      const baseDoc = valid.ok
         ? valid.doc
         : buildDefaultDocumentForSlug(slug, page.title);
+      const doc = ensureDocumentChromeGroups(baseDoc, slug);
       const firstSectionId = doc.sections[0]?.id ?? null;
 
       const storedSnapshots = readStoredSnapshots(slug);
@@ -409,6 +417,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         savedDocJson: JSON.stringify(doc),
         selectedSectionId: firstSectionId,
         selectedElementId: null,
+        enteredGroupId: null,
         dirty: false,
         saveStatus: "saved",
         saveError: null,
@@ -765,10 +774,25 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
 
   selectSection: (sectionId) =>
-    set({ selectedSectionId: sectionId, selectedElementId: null }),
+    set({ selectedSectionId: sectionId, selectedElementId: null, enteredGroupId: null }),
 
   selectElement: (sectionId, elementId) =>
-    set({ selectedSectionId: sectionId, selectedElementId: elementId }),
+    set((state) => {
+      if (!sectionId || !elementId || !state.enteredGroupId) {
+        return { selectedSectionId: sectionId, selectedElementId: elementId, enteredGroupId: null };
+      }
+      const sec = state.doc.sections.find((s) => s.id === sectionId);
+      const ab = sec?.kind === "artboard" ? (state.breakpoint === "desktop" && sec.artboards?.desktop ? sec.artboards.desktop : sec.artboards?.mobile) : undefined;
+      const el = ab?.elements.find((e) => e.id === elementId);
+      const keepEntered = Boolean(el?.groupId && el.groupId === state.enteredGroupId);
+      return {
+        selectedSectionId: sectionId,
+        selectedElementId: elementId,
+        enteredGroupId: keepEntered ? state.enteredGroupId : null,
+      };
+    }),
+
+  enterGroup: (groupId) => set({ enteredGroupId: groupId }),
 
   setBreakpoint: (breakpoint) =>
     set({

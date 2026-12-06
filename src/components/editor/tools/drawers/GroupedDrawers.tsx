@@ -13,9 +13,15 @@ import {
   cloneElementWithOffset,
   cloneSectionWithFreshIds,
   createDefaultElement,
+  deleteGroupInDoc,
+  duplicateGroupInDoc,
+  getActiveTargetIds,
+  isWholeGroupActive,
+  ungroupInDoc,
   updateArtboardInDoc,
   updateElementInDoc,
 } from "@/components/editor/editorHelpers";
+import { useEditorStore } from "@/components/editor/useEditorStore";
 import {
   DrawerPillButton,
   DrawerSectionLabel,
@@ -669,32 +675,49 @@ export function ElementEffectsHubDrawer({ ctx }: DrawerProps) {
 }
 
 export function ElementArrangeHubDrawer({ ctx }: DrawerProps) {
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
+  const enterGroup = useEditorStore((s) => s.enterGroup);
+  const wholeGroup = isWholeGroupActive(ctx.activeArtboard, ctx.selectedElement, enteredGroupId);
+  const groupId = ctx.selectedElement?.groupId;
+
   const bringFront = () => {
-    if (!ctx.selectedElement || !ctx.selectedSection) return;
-    const id = ctx.selectedElement.id;
+    if (!ctx.selectedElement || !ctx.selectedSection || !ctx.activeArtboard) return;
+    const targetIds = new Set(getActiveTargetIds(ctx.activeArtboard, ctx.selectedElement, enteredGroupId));
     ctx.commit("Bring to front", (d) =>
       updateArtboardInDoc(d, ctx.selectedSection!.id, ctx.breakpoint, (ab) => {
-        const target = ab.elements.find((e) => e.id === id);
-        if (!target) return ab;
-        return { ...ab, elements: [...ab.elements.filter((e) => e.id !== id), target] };
+        const rest = ab.elements.filter((e) => !targetIds.has(e.id));
+        const targets = ab.elements.filter((e) => targetIds.has(e.id));
+        const merged = [...rest, ...targets];
+        return { ...ab, elements: merged.map((el, i) => ({ ...el, z: i + 1 })) };
       })
     );
   };
 
   const sendBack = () => {
-    if (!ctx.selectedElement || !ctx.selectedSection) return;
-    const id = ctx.selectedElement.id;
+    if (!ctx.selectedElement || !ctx.selectedSection || !ctx.activeArtboard) return;
+    const targetIds = new Set(getActiveTargetIds(ctx.activeArtboard, ctx.selectedElement, enteredGroupId));
     ctx.commit("Send to back", (d) =>
       updateArtboardInDoc(d, ctx.selectedSection!.id, ctx.breakpoint, (ab) => {
-        const target = ab.elements.find((e) => e.id === id);
-        if (!target) return ab;
-        return { ...ab, elements: [target, ...ab.elements.filter((e) => e.id !== id)] };
+        const targets = ab.elements.filter((e) => targetIds.has(e.id));
+        const rest = ab.elements.filter((e) => !targetIds.has(e.id));
+        const merged = [...targets, ...rest];
+        return { ...ab, elements: merged.map((el, i) => ({ ...el, z: i + 1 })) };
       })
     );
   };
 
   const duplicateEl = () => {
     if (!ctx.selectedElement || !ctx.selectedSection || !ctx.activeArtboard) return;
+    if (wholeGroup && groupId) {
+      let createdElId: string | null = null;
+      ctx.commit("Duplicate group", (d) => {
+        const res = duplicateGroupInDoc(d, ctx.selectedSection!.id, ctx.breakpoint, groupId);
+        createdElId = res.firstElementId;
+        return res.doc;
+      });
+      if (createdElId) ctx.selectElement(ctx.selectedSection.id, createdElId);
+      return;
+    }
     const maxZ = ctx.activeArtboard.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
     const clone = cloneElementWithOffset(ctx.selectedElement, maxZ);
     ctx.commit("Duplicate element", (d) =>
@@ -706,10 +729,56 @@ export function ElementArrangeHubDrawer({ ctx }: DrawerProps) {
     ctx.selectElement(ctx.selectedSection.id, clone.id);
   };
 
+  const toggleLock = () => {
+    if (!ctx.selectedElement || !ctx.selectedSection || !ctx.activeArtboard) return;
+    const targetIds = new Set(getActiveTargetIds(ctx.activeArtboard, ctx.selectedElement, enteredGroupId));
+    const nextLocked = !ctx.selectedElement.locked;
+    ctx.commit(nextLocked ? "Lock" : "Unlock", (d) =>
+      updateArtboardInDoc(d, ctx.selectedSection!.id, ctx.breakpoint, (ab) => ({
+        ...ab,
+        elements: ab.elements.map((e) =>
+          targetIds.has(e.id) ? { ...e, locked: nextLocked } : e
+        ),
+      }))
+    );
+  };
+
+  const toggleVisibility = () => {
+    if (!ctx.selectedElement || !ctx.selectedSection || !ctx.activeArtboard) return;
+    const targetIds = new Set(getActiveTargetIds(ctx.activeArtboard, ctx.selectedElement, enteredGroupId));
+    const nextHidden = !ctx.selectedElement.hidden;
+    ctx.commit(nextHidden ? "Hide layer" : "Show layer", (d) =>
+      updateArtboardInDoc(d, ctx.selectedSection!.id, ctx.breakpoint, (ab) => ({
+        ...ab,
+        elements: ab.elements.map((e) =>
+          targetIds.has(e.id) ? { ...e, hidden: nextHidden } : e
+        ),
+      }))
+    );
+    if (nextHidden) ctx.selectElement(ctx.selectedSection.id, null);
+  };
+
+  const handleUngroup = () => {
+    if (!groupId || !ctx.selectedSection) return;
+    ctx.commit("Ungroup", (d) =>
+      ungroupInDoc(d, ctx.selectedSection!.id, ctx.breakpoint, groupId)
+    );
+    enterGroup(null);
+    ctx.onShowToast("Group ungrouped into editable elements");
+  };
+
   const deleteEl = () => {
     if (!ctx.selectedElement || !ctx.selectedSection) return;
-    const id = ctx.selectedElement.id;
     const secId = ctx.selectedSection.id;
+    if (wholeGroup && groupId) {
+      ctx.commit("Delete group", (d) =>
+        deleteGroupInDoc(d, secId, ctx.breakpoint, groupId)
+      );
+      ctx.selectElement(secId, null);
+      ctx.closeDrawer(true);
+      return;
+    }
+    const id = ctx.selectedElement.id;
     ctx.commit("Delete element", (d) =>
       updateArtboardInDoc(d, secId, ctx.breakpoint, (ab) => ({
         ...ab,
@@ -730,9 +799,30 @@ export function ElementArrangeHubDrawer({ ctx }: DrawerProps) {
           render: (c) => (
             <View className="gap-3">
               <View className="flex-row flex-wrap gap-2">
+                {wholeGroup && groupId && (
+                  <DrawerPillButton
+                    label="Edit Children"
+                    active
+                    onPress={() => {
+                      enterGroup(groupId);
+                      c.closeDrawer(true);
+                    }}
+                  />
+                )}
+                {groupId && (
+                  <DrawerPillButton label="Ungroup" onPress={handleUngroup} />
+                )}
                 <DrawerPillButton label="To Front" onPress={bringFront} />
                 <DrawerPillButton label="To Back" onPress={sendBack} />
                 <DrawerPillButton label="Duplicate" onPress={duplicateEl} />
+                <DrawerPillButton
+                  label={ctx.selectedElement?.locked ? "Unlock" : "Lock"}
+                  onPress={toggleLock}
+                />
+                <DrawerPillButton
+                  label={ctx.selectedElement?.hidden ? "Show" : "Hide"}
+                  onPress={toggleVisibility}
+                />
                 <DrawerPillButton danger label="Delete" onPress={deleteEl} />
               </View>
               <LazyWrap Comp={RelativePositionDrawer} ctx={c} />

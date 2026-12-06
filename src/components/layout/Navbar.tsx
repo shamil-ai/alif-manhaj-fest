@@ -175,12 +175,12 @@ export const Navbar = React.memo(function Navbar({
           ? { position: "relative", width: "100%", zIndex: 50 }
           : Platform.OS === "web"
           ? ({
-              position: "fixed",
-              top: 14,
-              left: "50%",
-              transform: "translateX(-50%)",
-              width: "min(92%, 1160px)",
+              position: "relative",
               zIndex: 1000,
+              width: "min(92%, 1160px)",
+              alignSelf: "center",
+              marginTop: 14,
+              marginBottom: 8,
             } as unknown as ViewStyle)
           : {
               position: "relative",

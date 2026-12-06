@@ -1,11 +1,38 @@
 import React from "react";
 import { View, Platform, ViewStyle } from "react-native";
-import { Slot, usePathname } from "expo-router";
+import { Slot, useLocalSearchParams, usePathname } from "expo-router";
 import { Navbar } from "@/components/layout/Navbar";
+import { hasCanvasChromeGroup } from "@/lib/siteEditor/chromeGroups";
+import { isBuiltinPageSlug } from "@/lib/siteEditor/pages";
+import { useSiteDocument } from "@/lib/siteEditor/useSiteDocument";
+
+function resolveSlugFromPathname(pathname: string): string | null {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/") return "home";
+  if (clean.startsWith("/p/")) return clean.slice(3);
+  const seg = clean.slice(1);
+  return isBuiltinPageSlug(seg) ? seg : null;
+}
 
 export default function PublicLayout() {
   const pathname = usePathname();
-  const isHome = pathname === "/" || pathname === "";
+  const params = useLocalSearchParams<{ preview?: string }>();
+  const isPreview =
+    Platform.OS === "web" &&
+    (params.preview === "1" ||
+      (typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("preview") === "1"));
+
+  const activeSlug = resolveSlugFromPathname(pathname);
+  const { document: siteDoc, hasCustomDoc } = useSiteDocument(activeSlug ?? "home", {
+    preview: isPreview,
+  });
+
+  const hideLayoutNavbar = Boolean(
+    activeSlug &&
+      (activeSlug === "home" || hasCustomDoc) &&
+      hasCanvasChromeGroup(siteDoc, "navbar")
+  );
 
   return (
     <View
@@ -19,11 +46,8 @@ export default function PublicLayout() {
           : { backgroundColor: "#FFFDF7" }
       }
     >
-      <Navbar />
-      <View
-        className="flex-1"
-        style={!isHome && Platform.OS === "web" ? { paddingTop: 84 } : undefined}
-      >
+      {!hideLayoutNavbar && <Navbar />}
+      <View className="flex-1">
         <Slot />
       </View>
     </View>

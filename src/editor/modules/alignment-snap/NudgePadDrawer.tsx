@@ -1,7 +1,13 @@
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { DrawerProps } from "@/components/editor/tools/registry";
-import { updateElementInDoc } from "@/components/editor/editorHelpers";
+import {
+  getActiveArtboard,
+  getActiveTargetIds,
+  isWholeGroupActive,
+  moveTargetElementsInDoc,
+} from "@/components/editor/editorHelpers";
+import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 import { getEditorIconMeta } from "@/components/editor/editorIcons";
 import {
@@ -16,25 +22,27 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
   const [stepPx, setStepPx] = useState<number>(1);
   const snapEnabled = useEditorStore((s) => s.snapEnabled);
   const setSnapEnabled = useEditorStore((s) => s.setSnapEnabled);
+  const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
 
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
-  if (!el || !sec) return null;
+  const ab = getActiveArtboard(sec, ctx.breakpoint);
+  if (!el || !sec || !ab) return null;
 
   const snapMeta = getEditorIconMeta("action.snap");
   const SnapIcon = snapMeta.icon;
+  const wholeGroup = isWholeGroupActive(ab, el, enteredGroupId);
+  const groupBounds = wholeGroup && el.groupId ? computeGroupBounds(ab.elements, el.groupId) : null;
+  const displayX = groupBounds ? groupBounds.x : el.x;
+  const displayY = groupBounds ? groupBounds.y : el.y;
 
   const nudge = (dx: number, dy: number) => {
     if (el.locked) return;
+    const targetIds = new Set(getActiveTargetIds(ab, el, enteredGroupId));
     ctx.commit(
       `Nudge (${dx > 0 ? `+${dx}` : dx}, ${dy > 0 ? `+${dy}` : dy})`,
-      (d) =>
-        updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-          ...cur,
-          x: Math.round(cur.x + dx),
-          y: Math.round(cur.y + dy),
-        })),
-      `nudge_${el.id}`
+      (d) => moveTargetElementsInDoc(d, sec.id, ctx.breakpoint, targetIds, dx, dy),
+      `nudge_${wholeGroup ? el.groupId : el.id}`
     );
   };
 
@@ -67,7 +75,7 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
 
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-xs font-bold text-[#9AA3B2] tabular-nums">
-          Pos: {Math.round(el.x)}px, {Math.round(el.y)}px
+          Pos: {Math.round(displayX)}px, {Math.round(displayY)}px
         </Text>
         <View className="flex-row gap-1.5">
           {STEP_OPTIONS.map((s) => (
