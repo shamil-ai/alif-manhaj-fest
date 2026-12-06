@@ -68,7 +68,10 @@ export function useSiteDocument(
   hasCustomDoc: boolean;
 } {
   const profile = useAuthStore((s) => s.profile);
-  const canPreview = Boolean(opts?.preview) && isSuperAdminRole(profile?.role_key);
+  const canPreview =
+    Boolean(opts?.preview) &&
+    isSuperAdminRole(profile?.role_key) &&
+    profile?.is_active !== false;
   const useSample = isSampleQueryActive();
   const [hasRemoteDoc, setHasRemoteDoc] = useState(false);
 
@@ -112,6 +115,11 @@ export function useSiteDocument(
             "[useSiteDocument] Draft preview load failed, using defaults:",
             err
           );
+        }
+        const bundled = getBundledSiteDocFallback(slug);
+        if (bundled) {
+          setHasRemoteDoc(true);
+          return bundled;
         }
         setHasRemoteDoc(false);
         return buildDefaultHomeDocument();

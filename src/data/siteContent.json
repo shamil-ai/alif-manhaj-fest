@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-05T16:10:35.127Z",
+  "updatedAt": "2026-12-06T09:58:45.700Z",
   "pages": {
     "home": {
       "schema": 1,
@@ -48,20 +48,13 @@
                   "name": "Edition Badge Text",
                   "x": 60,
                   "y": 103,
-                  "w": 267,
-                  "h": 24,
+                  "w": 270,
+                  "h": 20,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 2,
                   "locked": false,
                   "hidden": false,
-                  "pct": {
-                    "x": 15.4,
-                    "y": 19.4,
-                    "w": 68.5,
-                    "h": 4.5
-                  },
-                  "aspectRatio": 11.125,
                   "props": {
                     "text": "ARTS & LITERATURE FEST • 2026",
                     "fontFamily": "default",
@@ -86,22 +79,22 @@
                   "id": "el_hero_title",
                   "kind": "text",
                   "name": "Hero Title",
-                  "x": 429,
-                  "y": 145,
-                  "w": 350,
-                  "h": 81,
+                  "x": 88,
+                  "y": 141,
+                  "w": 247,
+                  "h": 118,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 3,
                   "locked": false,
                   "hidden": false,
                   "pct": {
-                    "x": 110,
-                    "y": 27.3,
-                    "w": 89.7,
-                    "h": 15.2
+                    "x": 22.6,
+                    "y": 26.5,
+                    "w": 63.3,
+                    "h": 22.2
                   },
-                  "aspectRatio": 4.309,
+                  "aspectRatio": 3.975,
                   "props": {
                     "text": "ALIF 2K26 — Manhaj Art Fiesta",
                     "fontFamily": "default",
@@ -123,74 +116,34 @@
                   }
                 },
                 {
-                  "id": "el_hero_pill_bg",
-                  "kind": "shape",
-                  "name": "Date Venue Pill",
-                  "x": 17,
-                  "y": 264,
-                  "w": 356,
-                  "h": 72,
-                  "rotation": 0,
-                  "opacity": 1,
-                  "z": 4,
-                  "locked": false,
-                  "hidden": false,
-                  "props": {
-                    "shape": "rect",
-                    "fill": "rgba(255, 255, 255, 0.86)",
-                    "stroke": "#FFFFFF",
-                    "strokeWidth": 1,
-                    "strokeOpacity": 100,
-                    "radius": 20,
-                    "borderRadius": 20,
-                    "sides": 6,
-                    "points": 5,
-                    "innerRadius": 45,
-                    "shadow": "soft"
-                  }
-                },
-                {
                   "id": "el_hero_date_txt",
                   "kind": "text",
                   "name": "Date & Venue Text",
-                  "x": 24,
-                  "y": 140,
-                  "w": 255,
-                  "h": 141,
+                  "x": 43,
+                  "y": 242,
+                  "w": 314,
+                  "h": 48,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 5,
                   "locked": false,
                   "hidden": false,
                   "pct": {
-                    "x": 6.2,
-                    "y": 26.3,
-                    "w": 65.4,
-                    "h": 26.5
+                    "x": 11,
+                    "y": 45.5,
+                    "w": 80.5,
+                    "h": 9
                   },
-                  "aspectRatio": 10.267,
-                  "typography": {
-                    "align": "center",
-                    "textTransform": "none",
-                    "letterSpacing": 0,
-                    "lineHeight": 2.1,
-                    "wordSpacing": 0,
-                    "fontWeight": 600,
-                    "italic": false,
-                    "underline": false,
-                    "strikethrough": false,
-                    "scriptMode": "sup",
-                    "listStyle": "none"
-                  },
+                  "aspectRatio": 7.938,
                   "props": {
                     "text": "20 – 22 Dec 2026 • Al Manhajul Hidaya Da'wa Campus, Nediyiruppu",
                     "fontFamily": "default",
-                    "fontSize": 21,
+                    "fontSize": 16,
                     "fontWeight": "600",
                     "color": "#1E293B",
                     "align": "center",
                     "verticalAlign": "top",
-                    "lineHeight": 2.1,
+                    "lineHeight": 1.3,
                     "letterSpacing": 0,
                     "italic": false,
                     "uppercase": false,
@@ -340,20 +293,13 @@
                   "name": "Countdown minutes",
                   "x": 200,
                   "y": 352,
-                  "w": 70,
+                  "w": 78,
                   "h": 82,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 9,
                   "locked": false,
                   "hidden": false,
-                  "pct": {
-                    "x": 51.3,
-                    "y": 66.2,
-                    "w": 17.9,
-                    "h": 15.4
-                  },
-                  "aspectRatio": 0.854,
                   "props": {
                     "type": "countdown-unit",
                     "fontFamily": "default",
@@ -620,6 +566,39 @@
                     "link": {
                       "href": "/candidate-search"
                     }
+                  }
+                },
+                {
+                  "id": "el_6m0divy8bq",
+                  "kind": "text",
+                  "name": "Caption",
+                  "x": 75,
+                  "y": 336,
+                  "w": 300,
+                  "h": 28,
+                  "rotation": 0,
+                  "opacity": 1,
+                  "z": 13,
+                  "locked": false,
+                  "hidden": false,
+                  "props": {
+                    "text": "CAPTION LABEL",
+                    "fontFamily": "default",
+                    "fontSize": 12,
+                    "fontWeight": "800",
+                    "color": "#0F172A",
+                    "align": "center",
+                    "verticalAlign": "top",
+                    "lineHeight": 1.3,
+                    "letterSpacing": 0,
+                    "italic": false,
+                    "uppercase": false,
+                    "underline": false,
+                    "strikethrough": false,
+                    "shadow": "none",
+                    "tag": "p",
+                    "overflow": "visible",
+                    "autoHeight": false
                   }
                 }
               ]
@@ -1312,15 +1291,22 @@
                   "id": "el_stat_m_1",
                   "kind": "smart",
                   "name": "Events Counter",
-                  "x": 10,
-                  "y": 8,
-                  "w": 178,
-                  "h": 175,
+                  "x": 7,
+                  "y": 12,
+                  "w": 72,
+                  "h": 97,
                   "rotation": -4,
                   "opacity": 1,
                   "z": 1,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 1.8,
+                    "y": 3,
+                    "w": 18.5,
+                    "h": 24.3
+                  },
+                  "aspectRatio": 1.072,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -1408,20 +1394,20 @@
                   "id": "el_stat_m_2",
                   "kind": "smart",
                   "name": "Teams Counter",
-                  "x": 196,
-                  "y": 8,
-                  "w": 148,
-                  "h": 139,
+                  "x": 205,
+                  "y": 20,
+                  "w": 65,
+                  "h": 90,
                   "rotation": 4,
                   "opacity": 1,
                   "z": 2,
                   "locked": false,
                   "hidden": false,
                   "pct": {
-                    "x": 50.3,
-                    "y": 2,
-                    "w": 37.9,
-                    "h": 34.8
+                    "x": 52.6,
+                    "y": 5,
+                    "w": 16.7,
+                    "h": 22.5
                   },
                   "aspectRatio": 1.06,
                   "proStyle": {
@@ -1511,15 +1497,22 @@
                   "id": "el_stat_m_3",
                   "kind": "smart",
                   "name": "Artists Counter",
-                  "x": 10,
-                  "y": 192,
-                  "w": 178,
-                  "h": 168,
+                  "x": 8,
+                  "y": 195,
+                  "w": 67,
+                  "h": 94,
                   "rotation": -3,
                   "opacity": 1,
                   "z": 3,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 2.1,
+                    "y": 48.8,
+                    "w": 17.2,
+                    "h": 23.5
+                  },
+                  "aspectRatio": 0.983,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -1607,15 +1600,22 @@
                   "id": "el_stat_m_4",
                   "kind": "smart",
                   "name": "Days Counter",
-                  "x": 202,
-                  "y": 218,
-                  "w": 178,
-                  "h": 168,
+                  "x": 219,
+                  "y": 158,
+                  "w": 56,
+                  "h": 96,
                   "rotation": 3,
                   "opacity": 1,
                   "z": 4,
                   "locked": false,
                   "hidden": false,
+                  "pct": {
+                    "x": 56.2,
+                    "y": 39.5,
+                    "w": 14.4,
+                    "h": 24
+                  },
+                  "aspectRatio": 1.06,
                   "proStyle": {
                     "padding": {
                       "top": 0,
@@ -2121,13 +2121,6 @@
                   "z": 1,
                   "locked": false,
                   "hidden": false,
-                  "pct": {
-                    "x": 5.1,
-                    "y": 5.4,
-                    "w": 89.7,
-                    "h": 89.2
-                  },
-                  "aspectRatio": 1.061,
                   "props": {
                     "shape": "rect",
                     "fill": "rgba(255, 255, 255, 0.88)",
@@ -2140,11 +2133,6 @@
                     "points": 5,
                     "innerRadius": 45,
                     "shadow": "soft"
-                  },
-                  "fx": {
-                    "adjust": {
-                      "clarity": 0
-                    }
                   }
                 },
                 {
@@ -2295,9 +2283,9 @@
                   "kind": "text",
                   "name": "Theme Description",
                   "x": 42,
-                  "y": 114,
-                  "w": 287,
-                  "h": 185,
+                  "y": 126,
+                  "w": 306,
+                  "h": 196,
                   "rotation": 0,
                   "opacity": 1,
                   "z": 5,
@@ -2305,11 +2293,20 @@
                   "hidden": false,
                   "pct": {
                     "x": 10.8,
-                    "y": 30.8,
-                    "w": 73.6,
-                    "h": 50
+                    "y": 34.1,
+                    "w": 78.5,
+                    "h": 53
                   },
                   "aspectRatio": 1.561,
+                  "anim": {
+                    "type": "typewriter",
+                    "delay": 650,
+                    "duration": 2500,
+                    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+                    "loop": false,
+                    "trigger": "on-scroll",
+                    "once": true
+                  },
                   "props": {
                     "text": "Rising like an evergreen stem from shared heritage, Alif 2K26 celebrates voices of rhyme, calligraphy, debate, and melody. Across three sunlit days along Manhaj's campus stream, young creators gather as bridges of thought, turning tradition into living art, courage into craft, and every stage into shared wonder.",
                     "fontFamily": "default",

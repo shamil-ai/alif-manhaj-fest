@@ -12,6 +12,7 @@ import type { SiteAssetRow, SiteDocument } from "@/lib/siteEditor/types";
 import { syncEditorStateToDevCode } from "@/lib/siteEditor/siteContentSync";
 import { getSiteDocQueryKey } from "@/lib/siteEditor/useSiteDocument";
 import { validateSiteDocument } from "@/lib/siteEditor/validate";
+import { isLocalDevHost, useAuthStore } from "@/stores/useAuthStore";
 
 function collectReferencedImages(doc: SiteDocument): Array<{
   path?: string;
@@ -134,6 +135,12 @@ export function PublishDialog({
     if (!visible) return;
     setError(null);
     setAssetsError(null);
+    const st = useAuthStore.getState();
+    if (isLocalDevHost() && st.isDevBypass && !st.session) {
+      setAssets(null);
+      setAssetsError("Local Dev Mode: remote Supabase asset verification skipped.");
+      return;
+    }
     adminListAssets()
       .then((list) => {
         setAssets(list);

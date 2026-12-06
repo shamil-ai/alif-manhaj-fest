@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Menu, User, X } from "@/components/ui/Icons";
+import { Medal, Menu, X } from "@/components/ui/Icons";
 import { getRouteUniqueIcon } from "@/components/ui/sectionIcons";
 import { AlifCrestEmblem, FindMeRingBadge } from "@/components/ui/AlifEmblems";
 import { hexToRgba } from "@/components/site/fx/buildFxStyle";
@@ -20,15 +20,6 @@ import { navigateWithCurtain } from "@/lib/curtain";
 import { resolveChromeConfig } from "@/lib/siteEditor/chromeDefaults";
 import type { ChromeBarConfig, ChromeLayerItem } from "@/lib/siteEditor/types";
 import { useSiteDocument } from "@/lib/siteEditor/useSiteDocument";
-import { isStageOpsRole, useAuthStore } from "@/stores/useAuthStore";
-
-function getPortalTarget(roleKey?: string | null): { href: string; label: string } {
-  if (!roleKey) return { href: "/login", label: "Portal Login" };
-  if (isStageOpsRole(roleKey as never)) return { href: "/admin", label: "Admin Portal" };
-  if (roleKey === "team_leader") return { href: "/team", label: "Team Portal" };
-  if (roleKey === "judge") return { href: "/judge", label: "Judge Portal" };
-  return { href: "/candidate", label: "My Portal" };
-}
 
 export interface NavbarProps {
   chromeOverride?: ChromeBarConfig;
@@ -47,7 +38,6 @@ export const Navbar = React.memo(function Navbar({
   const router = useRouter();
   const params = useLocalSearchParams<{ preview?: string }>();
   const queryClient = useQueryClient();
-  const profile = useAuthStore((s) => s.profile);
   const { width } = useWindowDimensions();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -96,22 +86,45 @@ export const Navbar = React.memo(function Navbar({
   );
   const findMeItem = visibleItems.find((i) => i.kind === "find-me");
   const portalItem = visibleItems.find((i) => i.kind === "portal-cta");
-  const portalTarget = getPortalTarget(profile?.role_key);
 
   const handleNav = (item: ChromeLayerItem) => {
     if (editable) {
       onSelectChromeItem?.(item.id);
       return;
     }
-    const href = item.href || "/";
+    const isHomeItem =
+      item.id === "nav_link_home" ||
+      item.id === "nav_logo" ||
+      item.id === "nav_title" ||
+      item.href === "/" ||
+      item.label?.trim().toLowerCase() === "home";
+    const href = isHomeItem ? "/" : item.href || "/";
     setMobileOpen(false);
+
+    if (isHomeItem) {
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (
+          (pathname === "/" || pathname === "" || pathname === "/index") &&
+          window.location.pathname === "/" &&
+          !window.location.search &&
+          !window.location.hash
+        ) {
+          return;
+        }
+      } else if (pathname === "/" || pathname === "" || pathname === "/index") {
+        return;
+      }
+
+      navigateWithCurtain(router, "/", item.label || "Home");
+      return;
+    }
 
     if (
       Platform.OS === "web" &&
       typeof document !== "undefined" &&
       (pathname === "/" || pathname === "") &&
-      item.sectionId &&
-      href !== "/"
+      item.sectionId
     ) {
       const targetEl = document.getElementById(item.sectionId);
       if (targetEl) {
@@ -337,14 +350,17 @@ export const Navbar = React.memo(function Navbar({
             </Pressable>
           )}
 
-          {portalItem && (
+          {(portalItem || !editable) && (
             <Pressable
-              onPress={() =>
-                editable
-                  ? onSelectChromeItem?.(portalItem.id)
-                  : navigateWithCurtain(router, portalTarget.href, portalTarget.label)
-              }
-              accessibilityLabel={portalTarget.label}
+              onPress={() => {
+                if (editable && portalItem) {
+                  onSelectChromeItem?.(portalItem.id);
+                  return;
+                }
+                setMobileOpen(false);
+                navigateWithCurtain(router, "/results", "Check Results");
+              }}
+              accessibilityLabel="Check Results"
               className="hidden sm:flex flex-row items-center justify-center gap-1.5 active:scale-[0.98]"
               style={[
                 Platform.OS === "web"
@@ -352,9 +368,9 @@ export const Navbar = React.memo(function Navbar({
                       height: 38,
                       paddingHorizontal: 18,
                       borderRadius: 16,
-                      backgroundColor: portalItem.bgColor || undefined,
+                      backgroundColor: portalItem?.bgColor || undefined,
                       backgroundImage:
-                        portalItem.bgColor && portalItem.bgColor !== "#0038FF"
+                        portalItem?.bgColor && portalItem.bgColor !== "#0038FF"
                           ? undefined
                           : "linear-gradient(135deg, #0038FF 0%, #E6007E 100%)",
                       boxShadow: "0 6px 16px rgba(0, 56, 255, 0.22)",
@@ -363,20 +379,20 @@ export const Navbar = React.memo(function Navbar({
                       height: 38,
                       paddingHorizontal: 16,
                       borderRadius: 16,
-                      backgroundColor: portalItem.bgColor || "#0038FF",
+                      backgroundColor: portalItem?.bgColor || "#0038FF",
                     },
-                selectRing(portalItem.id),
+                portalItem ? selectRing(portalItem.id) : undefined,
               ]}
             >
-              <User size={13} color={portalItem.color || "#FFFFFF"} />
+              <Medal size={13} color={portalItem?.color || "#FFFFFF"} />
               <Text
                 style={{
-                  color: portalItem.color || "#FFFFFF",
-                  fontSize: portalItem.fontSize ?? 12,
+                  color: portalItem?.color || "#FFFFFF",
+                  fontSize: portalItem?.fontSize ?? 12,
                 }}
                 className="font-extrabold"
               >
-                {profile?.role_key ? portalTarget.label : portalItem.label}
+                Check Results
               </Text>
             </Pressable>
           )}
@@ -468,12 +484,13 @@ export const Navbar = React.memo(function Navbar({
                     </Text>
                   </Pressable>
                 )}
-                {portalItem && (
+                {(portalItem || !editable) && (
                   <Pressable
                     onPress={() => {
                       setMobileOpen(false);
-                      navigateWithCurtain(router, portalTarget.href, portalTarget.label);
+                      navigateWithCurtain(router, "/results", "Check Results");
                     }}
+                    accessibilityLabel="Check Results"
                     className="flex-1 rounded-[16px] px-4 py-2.5 flex-row items-center justify-center gap-1.5"
                     style={
                       Platform.OS === "web"
@@ -484,9 +501,9 @@ export const Navbar = React.memo(function Navbar({
                         : { backgroundColor: "#0038FF" }
                     }
                   >
-                    <User size={13} color="#FFFFFF" />
+                    <Medal size={13} color="#FFFFFF" />
                     <Text className="text-xs font-extrabold text-white">
-                      {profile?.role_key ? portalTarget.label : portalItem.label}
+                      Check Results
                     </Text>
                   </Pressable>
                 )}
