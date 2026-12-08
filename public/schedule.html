@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Schedule — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div id="custom-published-sections"></div>
+
+    <div class="fest-container">
+      <section class="fest-glass-section">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow" style="color:#00A878;">• OFFICIAL FESTIVAL UPDATES</div>
+            <h1 class="section-title">Schedule</h1>
+          </div>
+          <button type="button" id="sched-refresh-btn" class="btn btn-outline btn-sm">↻ Refresh</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;">
+          <div class="search-input-box" style="width:100%;">
+            <span style="color:#0038FF;">🔍</span>
+            <input type="text" id="sched-search" placeholder="Search program, category, or stage..." />
+          </div>
+          <div id="day-pills" class="filter-pills-row"></div>
+          <div id="stage-pills" class="filter-pills-row"></div>
+        </div>
+
+        <div id="sched-grid" class="grid-cards-2">
+          <div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;">Loading stage schedules...</div>
+        </div>
+
+        <div style="text-align:center;margin-top:20px;">
+          <button type="button" id="sched-more-btn" class="btn btn-outline hidden">Show More</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const esc = AlifAPI.escapeHtml;
+      let stages = [], schedules = [];
+      let selectedDay = "all", selectedStage = "all", query = "", visibleLimit = 20;
+
+      function statusBadge(status) {
+        if (status === "live") return { bg: "rgba(0,168,120,0.14)", color: "#00A878", label: "ONGOING" };
+        if (status === "completed") return { bg: "rgba(0,56,255,0.12)", color: "#0038FF", label: "COMPLETED" };
+        if (status === "postponed") return { bg: "rgba(230,0,126,0.12)", color: "#E6007E", label: "POSTPONED" };
+        return { bg: "rgba(255,85,0,0.12)", color: "#FF5500", label: "UPCOMING" };
+      }
+
+      function render() {
+        const days = Array.from(new Set(schedules.map((s) => s.day_label).filter(Boolean)));
+        const dayPills = document.getElementById("day-pills");
+        dayPills.innerHTML = [
+          `<button type="button" class="filter-pill ${selectedDay === "all" ? "is-active" : ""}" data-day="all">All Days</button>`,
+          ...days.map((d) => `<button type="button" class="filter-pill ${selectedDay === d ? "is-active" : ""}" data-day="${esc(d)}">${esc(d)}</button>`),
+        ].join("");
+        dayPills.querySelectorAll("[data-day]").forEach((btn) => {
+          btn.addEventListener("click", () => { selectedDay = btn.getAttribute("data-day"); render(); });
+        });
+
+        const stagePills = document.getElementById("stage-pills");
+        stagePills.innerHTML = stages.length
+          ? [
+              `<button type="button" class="filter-pill ${selectedStage === "all" ? "is-active-green" : ""}" data-st="all">All Stages</button>`,
+              ...stages.map((st) => `<button type="button" class="filter-pill ${selectedStage === st.id ? "is-active-green" : ""}" data-st="${esc(st.id)}">${esc(st.name)}</button>`),
+            ].join("")
+          : "";
+        stagePills.querySelectorAll("[data-st]").forEach((btn) => {
+          btn.addEventListener("click", () => { selectedStage = btn.getAttribute("data-st"); render(); });
+        });
+
+        const q = query.trim().toLowerCase();
+        const filtered = schedules.filter((s) => {
+          if (selectedDay !== "all" && s.day_label !== selectedDay) return false;
+          if (selectedStage !== "all" && s.stage_id !== selectedStage) return false;
+          if (q && !`${s.item_name} ${s.category_name} ${s.stage_name} ${s.day_label}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const grid = document.getElementById("sched-grid");
+        if (!filtered.length) {
+          grid.innerHTML = `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;">No scheduled sessions match your filter.</div>`;
+        } else {
+          grid.innerHTML = filtered.slice(0, visibleLimit).map((item) => {
+            const b = statusBadge(item.status);
+            return `
+              <div class="fest-squircle-card" style="padding:20px;border-left:5px solid ${b.color};display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="tabular-nums" style="font-size:12px;font-weight:800;color:#0038FF;">${esc(item.day_label)} • ${esc(AlifAPI.formatTimeRange(item.start_time, item.end_time))}</span>
+                  <span class="badge-pill" style="background:${b.bg};color:${b.color};">${b.label}</span>
+                </div>
+                <div style="font-size:17.5px;font-weight:800;color:#0F172A;">${esc(item.item_name)}</div>
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#64748B;">${esc(item.category_name)} • ${esc(item.stage_name)}</div>
+              </div>`;
+          }).join("");
+        }
+
+        const moreBtn = document.getElementById("sched-more-btn");
+        if (filtered.length > visibleLimit) {
+          moreBtn.classList.remove("hidden");
+          moreBtn.textContent = `Show More (${filtered.length - visibleLimit} remaining)`;
+        } else {
+          moreBtn.classList.add("hidden");
+        }
+      }
+
+      async function load() {
+        try {
+          [stages, schedules] = await Promise.all([AlifAPI.getStages(), AlifAPI.getSchedule()]);
+          render();
+        } catch (err) {
+          document.getElementById("sched-grid").innerHTML = `<div style="color:#E11D48;padding:20px;">${esc(err.message)}</div>`;
+        }
+      }
+
+      document.getElementById("sched-search").addEventListener("input", (e) => { query = e.target.value; render(); });
+      document.getElementById("sched-more-btn").addEventListener("click", () => { visibleLimit += 20; render(); });
+      document.getElementById("sched-refresh-btn").addEventListener("click", load);
+
+      load();
+      AlifLayout.renderPublishedSiteCustomizations("schedule");
+      AlifAPI.subscribeRealtime("sched-rt", ["schedules"], load);
+    });
+  </script>
+</body>
+</html>

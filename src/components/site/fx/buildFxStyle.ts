@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import {
   buildVisualEffectOutput,
   VISUAL_EFFECT_PRESETS,
+  type Glass3dSvgDef,
+  type ObjectGlassComputed,
 } from "@/components/site/fx/VisualEffectsEngine";
 import { resolveUnifiedAssetUrl } from "@/lib/siteEditor/assetRegistry";
 import { getBuiltinAsset } from "@/lib/siteEditor/builtinAssets";
@@ -84,7 +86,31 @@ export type FxSvgDef =
       bTable: string;
     }
   | { kind: "sharpen"; id: string; amount: number }
-  | { kind: "refraction"; id: string; scale: number };
+  | { kind: "refraction"; id: string; scale: number }
+  | {
+      kind: "outline";
+      id: string;
+      radius: number;
+      color: string;
+      opacity: number;
+    }
+  | {
+      kind: "emboss3d";
+      id: string;
+      stdDev: number;
+      surfaceScale: number;
+      specular: number;
+      angle: number;
+    }
+  | {
+      kind: "innershadow3d";
+      id: string;
+      dx: number;
+      dy: number;
+      stdDev: number;
+      color: string;
+    }
+  | Glass3dSvgDef;
 
 export interface FxOverlay {
   key: string;
@@ -94,7 +120,10 @@ export interface FxOverlay {
 export interface FxOutput {
   wrapperStyle: CSSProperties;
   glassStyle?: CSSProperties;
+  objectGlass?: ObjectGlassComputed;
   filterChain: string[];
+  objectFilterChain: string[];
+  textStrokeCss?: string;
   overlays: FxOverlay[];
   glassOverlays: FxOverlay[];
   underlays: FxOverlay[];
@@ -106,6 +135,7 @@ export interface FxOutput {
 const EMPTY_FX: FxOutput = {
   wrapperStyle: {},
   filterChain: [],
+  objectFilterChain: [],
   overlays: [],
   glassOverlays: [],
   underlays: [],
@@ -575,12 +605,17 @@ export function buildFxStyle(element: SiteElement): FxOutput {
 
   const wrapperStyle: CSSProperties = {};
   const filterChain: string[] = [];
+  const objectFilterChain: string[] = [];
   const overlays: FxOverlay[] = [];
   const glassOverlays: FxOverlay[] = [];
   const underlays: FxOverlay[] = [];
   const svgDefs: FxSvgDef[] = [];
   let rotate3dTransform: string | undefined;
+  let textStrokeCss: string | undefined;
   let weight = 0;
+
+  const safeElId = element.id.replace(/[^a-zA-Z0-9_-]/g, "");
+  const isObjectLevelKind = element.kind !== "smart";
 
   const presetDef = fx.preset3dId
     ? VISUAL_EFFECT_PRESETS.find((p) => p.id === fx.preset3dId)
@@ -598,6 +633,9 @@ export function buildFxStyle(element: SiteElement): FxOutput {
   if (vfx.filterChain.length > 0) {
     filterChain.push(...vfx.filterChain);
   }
+  if (vfx.objectFilterChain.length > 0) {
+    objectFilterChain.push(...vfx.objectFilterChain);
+  }
   if (vfx.overlays.length > 0) {
     overlays.push(...vfx.overlays);
   }
@@ -606,6 +644,10 @@ export function buildFxStyle(element: SiteElement): FxOutput {
   }
   if (vfx.svgRefractionDef) {
     svgDefs.push(vfx.svgRefractionDef);
+  }
+  if (vfx.svgGlass3dDef) {
+    svgDefs.push(vfx.svgGlass3dDef);
+    weight += 1;
   }
 
   if (fx.blend?.mode && fx.blend.mode !== "normal") {
@@ -616,7 +658,11 @@ export function buildFxStyle(element: SiteElement): FxOutput {
   // Lightroom Adjustments on element
   if (fx.adjust) {
     const adj = buildAdjustStyle(fx.adjust, `el-${element.id}`);
-    filterChain.push(...adj.filterChain);
+    if (isObjectLevelKind) {
+      objectFilterChain.push(...adj.filterChain);
+    } else {
+      filterChain.push(...adj.filterChain);
+    }
     overlays.push(...adj.overlays);
     svgDefs.push(...adj.svgDefs);
     weight += adj.weight;
@@ -626,11 +672,11 @@ export function buildFxStyle(element: SiteElement): FxOutput {
     // 1. Edge Feather (0..50 px)
     if (eff.edgeFeather && eff.edgeFeather > 0) {
       const feather = Math.min(50, Math.max(0, eff.edgeFeather));
-      if (element.kind === "image") {
+      if (element.kind === "image" || element.kind === "sticker") {
         const stdDev = Math.max(0.5, Math.round((feather / 2) * 10) / 10);
         const filterId = `fx-feather-${hashParam(`f:${stdDev}`)}`;
         svgDefs.push({ kind: "feather", id: filterId, stdDeviation: stdDev });
-        filterChain.push(`url(#${filterId})`);
+        objectFilterChain.push(`url(#${filterId})`);
         weight += 2;
       } else {
         const maskGrad = `linear-gradient(to right, transparent 0px, black ${feather}px, black calc(100% - ${feather}px), transparent 100%), linear-gradient(to bottom, transparent 0px, black ${feather}px, black calc(100% - ${feather}px), transparent 100%)`;
@@ -693,7 +739,7 @@ export function buildFxStyle(element: SiteElement): FxOutput {
       weight += 1;
     }
 
-    // 4. Rim Light / Edge Glow
+    // 4. Rim Light / Edge Glow (hugs object silhouette via drop-shadow)
     if (eff.rimLight?.enabled) {
       const size = Math.min(40, Math.max(1, eff.rimLight.size ?? 8));
       const opacity = Math.min(
@@ -704,14 +750,14 @@ export function buildFxStyle(element: SiteElement): FxOutput {
       const dx = Math.round(Math.cos(rad) * Math.max(1, size * 0.35));
       const dy = Math.round(Math.sin(rad) * Math.max(1, size * 0.35));
       const rgba = hexToRgba(eff.rimLight.color ?? "#FFFFFF", opacity);
-      filterChain.push(`drop-shadow(${dx}px ${dy}px ${size}px ${rgba})`);
+      objectFilterChain.push(`drop-shadow(${dx}px ${dy}px ${size}px ${rgba})`);
       weight += 1;
     }
 
     // 5. Shape/Element Blur Radius (0..40)
     if (eff.blurRadius && eff.blurRadius > 0) {
       const br = Math.min(40, Math.max(0, eff.blurRadius));
-      filterChain.push(`blur(${br}px)`);
+      objectFilterChain.push(`blur(${br}px)`);
       weight += 2;
     }
 
@@ -732,68 +778,113 @@ export function buildFxStyle(element: SiteElement): FxOutput {
       weight += 1;
     }
 
-    // 7. Stroke on images/elements
-    if (eff.stroke?.enabled && eff.stroke.width > 0 && element.kind !== "shape") {
-      wrapperStyle.boxSizing = "border-box";
-      wrapperStyle.border = `${eff.stroke.width}px solid ${hexToRgba(
-        eff.stroke.color ?? "#0F172A",
-        Math.min(1, Math.max(0, (eff.stroke.opacity ?? 100) / 100))
-      )}`;
+    // 7. Object-aware Outline / Stroke (NEVER square CSS border on text/PNG/sticker/shape)
+    if (eff.stroke?.enabled && eff.stroke.width > 0) {
+      const strokeOp = Math.min(1, Math.max(0, (eff.stroke.opacity ?? 100) / 100));
+      const strokeCol = eff.stroke.color ?? "#0F172A";
+      const strokeRgba = hexToRgba(strokeCol, strokeOp);
+      if (element.kind === "text") {
+        textStrokeCss = `${eff.stroke.width}px ${strokeRgba}`;
+      } else if (
+        element.kind === "image" ||
+        element.kind === "sticker" ||
+        element.kind === "path" ||
+        element.kind === "draw"
+      ) {
+        const outlineId = `fx-outline-${safeElId}`;
+        svgDefs.push({
+          kind: "outline",
+          id: outlineId,
+          radius: Math.max(0.5, Math.min(24, eff.stroke.width)),
+          color: strokeCol,
+          opacity: strokeOp,
+        });
+        objectFilterChain.push(`url(#${outlineId})`);
+      } else if (element.kind === "smart") {
+        wrapperStyle.boxSizing = "border-box";
+        wrapperStyle.border = `${eff.stroke.width}px solid ${strokeRgba}`;
+      }
       weight += 1;
     }
 
-    // 8. Pro Shadow
+    // 8. Pro Shadow (silhouette drop-shadow on object)
     if (eff.shadow?.enabled) {
       const op = Math.min(1, Math.max(0, (eff.shadow.opacity ?? 50) / 100));
       const rgba = hexToRgba(eff.shadow.color ?? "#000000", op);
-      filterChain.push(
+      objectFilterChain.push(
         `drop-shadow(${eff.shadow.x ?? 2}px ${eff.shadow.y ?? 4}px ${eff.shadow.blur ?? 8}px ${rgba})`
       );
       weight += 1;
     }
 
-    // 9. Pro Glow
+    // 9. Pro Glow (silhouette drop-shadow on object)
     if (eff.glow?.enabled) {
       const op = Math.min(1, Math.max(0, (eff.glow.opacity ?? 80) / 100));
       const rgba = hexToRgba(eff.glow.color ?? "#3B82F6", op);
-      filterChain.push(
+      objectFilterChain.push(
         `drop-shadow(0px 0px ${eff.glow.blur ?? 16}px ${rgba})`
       );
       weight += 1;
     }
 
-    // 10. Inner Shadow
+    // 10. Inner Shadow (object-aware SVG filter for text/image/sticker/shape; inset box-shadow only for smart card)
     if (eff.innerShadow?.enabled) {
-      overlays.push({
-        key: "inner-shadow",
-        style: {
-          position: "absolute",
-          inset: 0,
-          boxShadow: `inset ${eff.innerShadow.x ?? 0}px ${eff.innerShadow.y ?? 2}px ${eff.innerShadow.blur ?? 6}px ${eff.innerShadow.color ?? "#000000"}`,
-          pointerEvents: "none",
-          borderRadius: "inherit",
-        },
-      });
+      if (isObjectLevelKind) {
+        const isId = `fx-innershadow-${safeElId}`;
+        svgDefs.push({
+          kind: "innershadow3d",
+          id: isId,
+          dx: eff.innerShadow.x ?? 0,
+          dy: eff.innerShadow.y ?? 2,
+          stdDev: Math.max(0.5, (eff.innerShadow.blur ?? 6) / 2),
+          color: eff.innerShadow.color ?? "#000000",
+        });
+        objectFilterChain.push(`url(#${isId})`);
+      } else {
+        overlays.push({
+          key: "inner-shadow",
+          style: {
+            position: "absolute",
+            inset: 0,
+            boxShadow: `inset ${eff.innerShadow.x ?? 0}px ${eff.innerShadow.y ?? 2}px ${eff.innerShadow.blur ?? 6}px ${eff.innerShadow.color ?? "#000000"}`,
+            pointerEvents: "none",
+            borderRadius: "inherit",
+          },
+        });
+      }
       weight += 1;
     }
 
-    // 11. Emboss
+    // 11. Emboss (object-aware SVG bevel lighting for text/image/sticker/shape; inset box-shadow only for smart card)
     if (eff.emboss?.enabled) {
       const bev = eff.emboss.bevel ?? 4;
       const intensity = (eff.emboss.intensity ?? 50) / 100;
-      const rad = ((eff.emboss.angle ?? 45) * Math.PI) / 180;
-      const dx = Math.round(Math.cos(rad) * bev);
-      const dy = Math.round(Math.sin(rad) * bev);
-      overlays.push({
-        key: "emboss",
-        style: {
-          position: "absolute",
-          inset: 0,
-          boxShadow: `inset ${dx}px ${dy}px ${bev}px rgba(255,255,255,${(0.6 * intensity).toFixed(2)}), inset ${-dx}px ${-dy}px ${bev}px rgba(0,0,0,${(0.45 * intensity).toFixed(2)})`,
-          pointerEvents: "none",
-          borderRadius: "inherit",
-        },
-      });
+      if (isObjectLevelKind) {
+        const embId = `fx-emboss-${safeElId}`;
+        svgDefs.push({
+          kind: "emboss3d",
+          id: embId,
+          stdDev: Math.max(1, bev * 0.45),
+          surfaceScale: Math.max(1.5, bev * 0.65),
+          specular: Number((0.45 + intensity * 1.1).toFixed(2)),
+          angle: eff.emboss.angle ?? 45,
+        });
+        objectFilterChain.push(`url(#${embId})`);
+      } else {
+        const rad = ((eff.emboss.angle ?? 45) * Math.PI) / 180;
+        const dx = Math.round(Math.cos(rad) * bev);
+        const dy = Math.round(Math.sin(rad) * bev);
+        overlays.push({
+          key: "emboss",
+          style: {
+            position: "absolute",
+            inset: 0,
+            boxShadow: `inset ${dx}px ${dy}px ${bev}px rgba(255,255,255,${(0.6 * intensity).toFixed(2)}), inset ${-dx}px ${-dy}px ${bev}px rgba(0,0,0,${(0.45 * intensity).toFixed(2)})`,
+            pointerEvents: "none",
+            borderRadius: "inherit",
+          },
+        });
+      }
       weight += 1;
     }
 
@@ -808,7 +899,7 @@ export function buildFxStyle(element: SiteElement): FxOutput {
       weight += 1;
     }
 
-    // 13. 3D Extrude (for non-text elements via stacked directional drop-shadows; text uses razor-sharp CSS textShadow via buildExtrudeTextShadow)
+    // 13. 3D Extrude (non-text elements via stacked directional drop-shadows; text uses razor-sharp CSS textShadow)
     if (
       eff.extrude?.enabled &&
       eff.extrude.depth > 0 &&
@@ -825,7 +916,7 @@ export function buildFxStyle(element: SiteElement): FxOutput {
         const shade = darkenHexColor(baseCol, darkenPct * (0.35 + 0.65 * (s / depth)));
         const dx = Math.round(vx * s * 10) / 10;
         const dy = Math.round(vy * s * 10) / 10;
-        filterChain.push(`drop-shadow(${dx}px ${dy}px 0px ${shade})`);
+        objectFilterChain.push(`drop-shadow(${dx}px ${dy}px 0px ${shade})`);
       }
       weight += 1;
     }
@@ -857,7 +948,7 @@ export function buildFxStyle(element: SiteElement): FxOutput {
     // 15. Reflection
     if (eff.reflection?.enabled) {
       const op = Math.min(0.8, (eff.reflection.opacity ?? 40) / 100);
-      filterChain.push(
+      objectFilterChain.push(
         `drop-shadow(0px ${Math.max(4, eff.reflection.offset ?? 4)}px 8px rgba(15, 23, 42, ${op}))`
       );
       weight += 1;
@@ -897,7 +988,10 @@ export function buildFxStyle(element: SiteElement): FxOutput {
   return {
     wrapperStyle,
     glassStyle: vfx.glassStyle,
+    objectGlass: vfx.objectGlass,
     filterChain,
+    objectFilterChain,
+    textStrokeCss,
     overlays,
     glassOverlays,
     underlays,

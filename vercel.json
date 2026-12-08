@@ -2,17 +2,27 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install",
-  "buildCommand": "npm run build:web",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "cleanUrls": false,
+  "trailingSlash": false,
   "rewrites": [
     {
-      "source": "/((?!_expo|brand|images|poster-templates|fonts|ayatic-loader|assets|api|festival-curtain\\.js|manifest\\.webmanifest|favicon\\.ico|metadata\\.json).*)",
-      "destination": "/index.html"
+      "source": "/editor",
+      "destination": "/editor-app.html"
+    },
+    {
+      "source": "/editor/",
+      "destination": "/editor-app.html"
+    },
+    {
+      "source": "/editor/(.*)",
+      "destination": "/editor-app.html"
     }
   ],
   "headers": [
     {
-      "source": "/index.html",
+      "source": "/(.*).html",
       "headers": [
         {
           "key": "Cache-Control",
@@ -21,11 +31,11 @@
       ]
     },
     {
-      "source": "/_expo/(.*)",
+      "source": "/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
     },
@@ -35,24 +45,6 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/(brand|images|poster-templates|ayatic-loader|assets)/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
-        }
-      ]
-    },
-    {
-      "source": "/(festival-curtain\\.js|manifest\\.webmanifest)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
     }

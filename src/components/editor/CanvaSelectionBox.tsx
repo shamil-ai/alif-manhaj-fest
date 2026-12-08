@@ -268,6 +268,9 @@ export function CanvaSelectionBox({
       groupSiblings: mode === "drag" ? getGroupSiblingNodes() : [],
     };
 
+    // Immediately lock stage touch scrolling/zooming on pointerdown
+    onGestureStart();
+
     if (mode === "drag" && !fromBottomMove) {
       clearLongPress();
       longPressRef.current = setTimeout(() => {
@@ -275,12 +278,12 @@ export function CanvaSelectionBox({
         const g = gestureRef.current;
         if (g && !g.moved) {
           gestureRef.current = null;
+          onGestureEnd();
           onLongPress();
         }
       }, 480);
     } else {
       if (targetNode) targetNode.style.willChange = "transform";
-      onGestureStart();
       if (mode === "rotate") {
         showHud(`${Math.round(boxRot0)}°`, boxX0, boxY0, boxW0);
       } else if (mode === "resize") {
@@ -296,6 +299,7 @@ export function CanvaSelectionBox({
     const g = gestureRef.current;
     if (!g || g.pointerId !== e.pointerId) return;
     e.stopPropagation();
+    e.preventDefault();
 
     const dist = Math.hypot(e.clientX - g.startClientX, e.clientY - g.startClientY);
     if (!g.moved) {
@@ -303,7 +307,6 @@ export function CanvaSelectionBox({
       clearLongPress();
       g.moved = true;
       if (g.targetNode) g.targetNode.style.willChange = "transform";
-      onGestureStart();
     }
 
     const clientX = e.clientX;
@@ -360,23 +363,27 @@ export function CanvaSelectionBox({
         }
 
         cur.curX = nextX;
-        cur.curY = nextY;
-        const dx = nextX - cur.x0;
-        const dy = nextY - cur.y0;
+        cur.curY = Math.max(0, nextY);
+        const dx = cur.curX - cur.x0;
+        const dy = cur.curY - cur.y0;
 
         if (cur.targetNode) {
           const elRot = element.rotation ?? 0;
-          cur.targetNode.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${elRot}deg)`;
+          const flipStr =
+            element.proStyle?.flipX || element.proStyle?.flipY
+              ? ` scale(${element.proStyle.flipX ? -1 : 1}, ${element.proStyle.flipY ? -1 : 1})`
+              : "";
+          cur.targetNode.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${elRot}deg)${flipStr}`;
         }
         for (const sib of cur.groupSiblings) {
           sib.node.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${sib.rot}deg)`;
         }
         if (boxRef.current) {
-          boxRef.current.style.left = `${nextX * zoom}px`;
-          boxRef.current.style.top = `${nextY * zoom}px`;
+          boxRef.current.style.left = `${cur.curX * zoom}px`;
+          boxRef.current.style.top = `${cur.curY * zoom}px`;
         }
-        positionBottomHandles(nextX, nextY, cur.w0, cur.h0, !fromBottomMove);
-        showHud(`x: ${Math.round(nextX)}  y: ${Math.round(nextY)}`, nextX, nextY, cur.w0);
+        positionBottomHandles(cur.curX, cur.curY, cur.w0, cur.h0, !fromBottomMove);
+        showHud(`x: ${Math.round(cur.curX)}  y: ${Math.round(cur.curY)}`, cur.curX, cur.curY, cur.w0);
 
         if (snapVRef.current) {
           if (snappedV !== null) {
@@ -571,6 +578,7 @@ export function CanvaSelectionBox({
     hideGuidesAndHud();
 
     if (!g.moved) {
+      onGestureEnd();
       onTapInside(e.clientX, e.clientY);
       return;
     }
@@ -597,7 +605,12 @@ export function CanvaSelectionBox({
       const dy = finalY - g.y0;
       if (g.targetNode) {
         const elRot = element.rotation ?? 0;
-        g.targetNode.style.transform = elRot ? `rotate(${elRot}deg)` : "";
+        const flipStr =
+          element.proStyle?.flipX || element.proStyle?.flipY
+            ? ` scale(${element.proStyle.flipX ? -1 : 1}, ${element.proStyle.flipY ? -1 : 1})`
+            : "";
+        g.targetNode.style.transform =
+          (elRot ? `rotate(${elRot}deg)` : "") + flipStr || "";
         g.targetNode.style.left = `${Math.round(element.x + dx)}px`;
         g.targetNode.style.top = `${Math.max(0, Math.round(element.y + dy))}px`;
       }
@@ -704,8 +717,8 @@ export function CanvaSelectionBox({
             height: 16,
             borderRadius: 999,
             backgroundColor: "#FFFFFF",
-            border: "2px solid #8B3DFF",
-            boxShadow: "0 2px 6px rgba(0,0,0,0.32)",
+            border: "2px solid #000000",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.45)",
             pointerEvents: "none",
           }}
         />
@@ -746,8 +759,8 @@ export function CanvaSelectionBox({
             height: isVert ? 26 : 7,
             borderRadius: 999,
             backgroundColor: "#FFFFFF",
-            border: "1.5px solid #8B3DFF",
-            boxShadow: "0 2px 6px rgba(0,0,0,0.28)",
+            border: "1.5px solid #000000",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.4)",
             pointerEvents: "none",
           }}
         />
@@ -766,7 +779,8 @@ export function CanvaSelectionBox({
           top: 0,
           bottom: 0,
           width: 1.5,
-          backgroundColor: "#E6007E",
+          backgroundColor: "#FFFFFF",
+          boxShadow: "0 0 0 1px rgba(0,0,0,0.55)",
           pointerEvents: "none",
           zIndex: 120,
         }}
@@ -779,7 +793,8 @@ export function CanvaSelectionBox({
           left: 0,
           right: 0,
           height: 1.5,
-          backgroundColor: "#E6007E",
+          backgroundColor: "#FFFFFF",
+          boxShadow: "0 0 0 1px rgba(0,0,0,0.55)",
           pointerEvents: "none",
           zIndex: 120,
         }}
@@ -794,23 +809,28 @@ export function CanvaSelectionBox({
           transform: "translateX(-50%)",
           zIndex: 130,
           pointerEvents: "none",
-          backgroundColor: "rgba(15, 23, 42, 0.92)",
+          backgroundColor: "#0A0A0A",
           color: "#FFFFFF",
           fontSize: 11,
           fontWeight: 800,
           padding: "4px 10px",
           borderRadius: 999,
           whiteSpace: "nowrap",
-          boxShadow: "0 6px 16px rgba(0, 0, 0, 0.35)",
-          border: "1px solid rgba(139, 61, 255, 0.55)",
+          boxShadow: "0 6px 16px rgba(0, 0, 0, 0.5)",
+          border: "1px solid #333333",
         }}
       />
 
-      {/* Canva Purple Selection Frame + Direct 1-Finger Drag + Handles */}
+      {/* Monochrome Selection Frame + Direct 1-Finger Drag + Handles */}
       <div
         ref={boxRef}
         data-canva-selection="true"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => {
+          e.stopPropagation();
+          if (gestureRef.current) e.preventDefault();
+        }}
         onPointerDown={(e) => beginGesture("drag", e)}
         onPointerMove={(e) => moveGesture(e)}
         onPointerUp={endGesture}
@@ -823,7 +843,8 @@ export function CanvaSelectionBox({
           height: screenH,
           transform: `rotate(${boxRot}deg)`,
           transformOrigin: "center center",
-          border: groupBox ? "2px dashed #38BDF8" : "2px solid #8B3DFF",
+          border: groupBox ? "2px dashed #FFFFFF" : "2px solid #FFFFFF",
+          boxShadow: "0 0 0 1px rgba(0,0,0,0.65)",
           boxSizing: "border-box",
           touchAction: "none",
           userSelect: "none",
@@ -837,16 +858,17 @@ export function CanvaSelectionBox({
             style={{
               position: "absolute",
               left: 0,
-              top: -20,
-              backgroundColor: "#0EA5E9",
+              top: -22,
+              backgroundColor: "#0A0A0A",
               color: "#FFFFFF",
+              border: "1px solid #333333",
               fontSize: 10,
               fontWeight: 800,
               padding: "2px 7px",
               borderRadius: 6,
               whiteSpace: "nowrap",
               pointerEvents: "none",
-              boxShadow: "0 2px 6px rgba(0,0,0,0.35)",
+              boxShadow: "0 2px 6px rgba(0,0,0,0.45)",
             }}
           >
             {groupBox.name}
@@ -881,6 +903,7 @@ export function CanvaSelectionBox({
         <div
           role="button"
           aria-label="Drag to rotate element"
+          onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => beginGesture("rotate", e)}
           onPointerMove={(e) => moveGesture(e)}
           onPointerUp={endGesture}
@@ -889,9 +912,9 @@ export function CanvaSelectionBox({
             width: 36,
             height: 36,
             borderRadius: 999,
-            backgroundColor: "#FFFFFF",
-            border: "1.5px solid rgba(139, 61, 255, 0.55)",
-            boxShadow: "0 4px 14px rgba(0, 0, 0, 0.34)",
+            backgroundColor: "#0A0A0A",
+            border: "1.5px solid #FFFFFF",
+            boxShadow: "0 4px 14px rgba(0, 0, 0, 0.5)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -905,8 +928,8 @@ export function CanvaSelectionBox({
             height={17}
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#1E293B"
-            strokeWidth={2.2}
+            stroke="#FFFFFF"
+            strokeWidth={1.75}
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -918,6 +941,7 @@ export function CanvaSelectionBox({
         <div
           role="button"
           aria-label="Drag to move element"
+          onTouchStart={(e) => e.stopPropagation()}
           onPointerDown={(e) => beginGesture("drag", e, undefined, true)}
           onPointerMove={(e) => moveGesture(e, true)}
           onPointerUp={endGesture}
@@ -926,9 +950,9 @@ export function CanvaSelectionBox({
             width: 36,
             height: 36,
             borderRadius: 999,
-            backgroundColor: "#FFFFFF",
-            border: "1.5px solid rgba(139, 61, 255, 0.55)",
-            boxShadow: "0 4px 14px rgba(0, 0, 0, 0.34)",
+            backgroundColor: "#0A0A0A",
+            border: "1.5px solid #FFFFFF",
+            boxShadow: "0 4px 14px rgba(0, 0, 0, 0.5)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -942,8 +966,8 @@ export function CanvaSelectionBox({
             height={17}
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#1E293B"
-            strokeWidth={2.2}
+            stroke="#FFFFFF"
+            strokeWidth={1.75}
             strokeLinecap="round"
             strokeLinejoin="round"
           >

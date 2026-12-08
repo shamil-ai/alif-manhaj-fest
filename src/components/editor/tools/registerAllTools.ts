@@ -7,6 +7,7 @@ import {
   GridIcon,
   ImageIcon,
   LayersIcon,
+  MonitorSmartphone,
   MoveIcon,
   Palette,
   Plus,
@@ -38,6 +39,7 @@ const TOOL_ICON_KEYS: Record<string, EditorIconKey> = {
   "pages.chrome": "chrome.navbar",
   "pages.brandKit": "site.brandKit",
   "pages.layers": "pages.layers",
+  "pages.responsive": "pages.responsive",
 
   // Text (Add)
   "text.addText": "text.addText",
@@ -56,6 +58,7 @@ const TOOL_ICON_KEYS: Record<string, EditorIconKey> = {
   "text.effects": "text.effects",
   "text.anim": "text.anim",
   "text.position": "text.position",
+  "text.ungroup": "action.ungroup",
   "txt.textOnPath": "text.onPath",
 
   // Elements (Add)
@@ -86,6 +89,7 @@ const TOOL_ICON_KEYS: Record<string, EditorIconKey> = {
   "el.effects": "fx.glass",
   "el.anim": "anim.panel",
   "el.position": "el.align",
+  "el.ungroup": "action.ungroup",
 
   // Canvas
   "canvas.bg": "canvas.color",
@@ -205,8 +209,10 @@ export function registerAllTools(): void {
   registerTool({ id: "pages.switch", tab: "pages", label: "Pages", icon: LayersIcon, order: 10, appliesTo: "page", kind: "drawer", Drawer: PagesManagerDrawer });
   registerTool({ id: "pages.add", tab: "pages", label: "Add", icon: Plus, order: 20, appliesTo: "page", kind: "drawer", Drawer: PageAddHubDrawer });
   registerTool({ id: "pages.setup", tab: "pages", label: "Setup", icon: SlidersHorizontal, order: 30, appliesTo: "page", kind: "drawer", Drawer: PageSetupHubDrawer });
+  registerTool({ id: "pages.chrome", tab: "pages", label: "Nav/Foot", icon: SlidersHorizontal, order: 40, appliesTo: "page", kind: "drawer", Drawer: SiteChromeHubDrawer });
   registerTool({ id: "pages.brandKit", tab: "pages", label: "Brand", icon: Palette, order: 50, appliesTo: "page", kind: "drawer", Drawer: BrandKitDrawer });
   registerTool({ id: "pages.layers", tab: "pages", label: "Layers", icon: LayersIcon, order: 60, appliesTo: "page", kind: "action", run: (ctx) => ctx.onOpenLayers() });
+  registerTool({ id: "pages.responsive", tab: "pages", label: "Check", icon: MonitorSmartphone, order: 70, appliesTo: "page", kind: "action", run: (ctx) => ctx.onToggleResponsivePanel?.() });
 
   // ==========================================
   // 2. TEXT TAB — ADD MODE (6 clean buttons)

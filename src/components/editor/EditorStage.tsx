@@ -68,7 +68,8 @@ export const EditorStage = React.memo(function EditorStage({
   const enteredGroupId = useEditorStore((s) => s.enteredGroupId);
   const enterGroup = useEditorStore((s) => s.enterGroup);
   const breakpoint = useEditorStore((s) => s.breakpoint);
-  const previewViewport = useEditorStore((s) => s.previewViewport);
+  const viewportWidth = useEditorStore((s) => s.viewportWidth);
+  const viewportHeight = useEditorStore((s) => s.viewportHeight);
   const zoom = useEditorStore((s) => s.zoom);
   const selectSection = useEditorStore((s) => s.selectSection);
   const selectElement = useEditorStore((s) => s.selectElement);
@@ -120,8 +121,9 @@ export const EditorStage = React.memo(function EditorStage({
     return () => clearTimeout(timer);
   }, [gestureActive, sliderDragging]);
 
-  const stageLogicalW =
-    previewViewport === "desktop" ? 1280 : previewViewport === "tablet" ? 768 : 390;
+  const stageLogicalW = Math.max(320, viewportWidth || 390);
+  const scaledFrameW = Math.max(180, Math.round(stageLogicalW * zoom));
+  const scaledFrameMinH = Math.max(160, Math.round((viewportHeight || 844) * zoom));
 
   const pageBg = doc.pageBackground;
 
@@ -131,9 +133,9 @@ export const EditorStage = React.memo(function EditorStage({
       data-dragging={gestureActive ? "true" : undefined}
       style={{
         position: "relative",
-        minHeight: "100%",
-        width: "100%",
-        maxWidth: Math.max(320, Math.round(stageLogicalW * zoom)),
+        minHeight: scaledFrameMinH,
+        width: scaledFrameW,
+        maxWidth: scaledFrameW,
         margin: "0 auto",
         paddingTop: 0,
         paddingBottom: 24,
@@ -142,12 +144,45 @@ export const EditorStage = React.memo(function EditorStage({
         flexDirection: "column",
         alignItems: "center",
         gap: 0,
-        boxShadow: "0 20px 50px rgba(0, 0, 0, 0.38)",
+        border: "1px solid #262626",
+        boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
         borderRadius: 16,
         overflow: "hidden",
         isolation: "isolate",
       }}
     >
+      {/* Viewport Height Fold Indicator */}
+      {viewportHeight > 0 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            top: Math.round(viewportHeight * zoom),
+            left: 0,
+            right: 0,
+            height: 0,
+            borderTop: "1px dashed rgba(255,255,255,0.28)",
+            zIndex: 45,
+            pointerEvents: "none",
+          }}
+        >
+          <span
+            style={{
+              position: "absolute",
+              right: 6,
+              top: -16,
+              fontSize: 9,
+              fontWeight: 700,
+              color: "#A1A1AA",
+              backgroundColor: "rgba(0,0,0,0.72)",
+              padding: "1px 5px",
+              borderRadius: 4,
+            }}
+          >
+            {viewportHeight}px fold
+          </span>
+        </div>
+      )}
       <style>{`
         .editor-interacting .isolated-glass-layer,
         .editor-interacting [data-glass-layer="true"] {
@@ -226,7 +261,7 @@ export const EditorStage = React.memo(function EditorStage({
                 width: "100%",
                 cursor: "pointer",
                 outline: isSelectedSec
-                  ? "1.5px dashed rgba(139, 61, 255, 0.7)"
+                  ? "1.5px dashed rgba(255, 255, 255, 0.6)"
                   : "none",
                 outlineOffset: -2,
                 opacity: section.visible ? 1 : 0.4,
@@ -242,6 +277,9 @@ export const EditorStage = React.memo(function EditorStage({
 
         if (section.kind === "artboard" && section.artboards) {
           const secAb = getActiveArtboard(section, breakpoint);
+          const sectionScale = secAb
+            ? zoom * (stageLogicalW / Math.max(1, secAb.width))
+            : zoom;
           const isInteractiveHere =
             Platform.OS === "web" &&
             Boolean(interactiveTool) &&
@@ -261,8 +299,9 @@ export const EditorStage = React.memo(function EditorStage({
               style={{
                 position: "relative",
                 zIndex: 10,
+                width: scaledFrameW,
                 outline: isSelectedSec
-                  ? "1.5px dashed rgba(139, 61, 255, 0.45)"
+                  ? "1.5px dashed rgba(255, 255, 255, 0.45)"
                   : "none",
                 outlineOffset: -2,
                 backgroundColor: "transparent",
@@ -283,7 +322,7 @@ export const EditorStage = React.memo(function EditorStage({
                     <PixelRulers
                       width={secAb.width}
                       height={secAb.height}
-                      zoom={zoom}
+                      zoom={sectionScale}
                     />
                   )}
 
@@ -291,7 +330,7 @@ export const EditorStage = React.memo(function EditorStage({
                   artboards={section.artboards}
                   mode="edit"
                   forcedBreakpoint={breakpoint}
-                  zoom={zoom}
+                  zoom={sectionScale}
                   showGrid={showGrid}
                   sectionId={section.id}
                   selectedElementId={isSelectedSec ? selectedElementId : null}
@@ -365,7 +404,7 @@ export const EditorStage = React.memo(function EditorStage({
                     <CanvaSelectionBox
                       element={selectedElement}
                       artboard={activeArtboard}
-                      zoom={zoom}
+                      zoom={sectionScale}
                       snapEnabled={snapEnabled}
                       keepRatio={keepRatio}
                       shiftHeld={shiftHeld}
@@ -588,7 +627,7 @@ export const EditorStage = React.memo(function EditorStage({
                   !interactiveTool && (
                     <SelectionToolbar
                       element={selectedElement}
-                      zoom={zoom}
+                      zoom={sectionScale}
                       artboardWidth={activeArtboard.width}
                       artboardHeight={activeArtboard.height}
                       groupBox={activeGroupBox}
@@ -654,6 +693,13 @@ export const EditorStage = React.memo(function EditorStage({
                       onCropImage={() => onStartCropElement(selectedElement.id)}
                       onReplaceImage={onOpenReplaceImage}
                       onCopyStyle={() => copyElementStyle(selectedElement)}
+                      onMoveNudge={() =>
+                        onOpenToolDrawer?.(
+                          selectedElement.kind === "text"
+                            ? "text.position"
+                            : "el.position"
+                        )
+                      }
                       onDuplicate={() => {
                         if (wholeGroupActive && selectedElement.groupId) {
                           let createdId: string | null = null;
@@ -807,7 +853,7 @@ export const EditorStage = React.memo(function EditorStage({
                   selectedElement.kind === "text" && (
                     <InlineTextEditor
                       element={selectedElement}
-                      zoom={zoom}
+                      zoom={sectionScale}
                       onCommit={(nextText) => {
                         commit("Edit text", (prev) =>
                           updateElementInDoc(
@@ -872,7 +918,7 @@ export const EditorStage = React.memo(function EditorStage({
                   selectedElement.kind === "image" && (
                     <CropOverlay
                       element={selectedElement}
-                      zoom={zoom}
+                      zoom={sectionScale}
                       onCommitCrop={(focus, imgZoom) => {
                         commit(
                           "Crop image",

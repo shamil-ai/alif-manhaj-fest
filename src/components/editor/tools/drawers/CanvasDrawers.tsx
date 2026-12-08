@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { ColorPickerField } from "@/components/editor/ColorPickerField";
+import { getEditorIcon } from "@/components/editor/editorIcons";
 import { updateArtboardInDoc } from "@/components/editor/editorHelpers";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import { BUILTIN_ASSETS } from "@/lib/siteEditor/builtinAssets";
@@ -247,10 +248,36 @@ export function CanvasFitFocusDrawer({ ctx }: DrawerProps) {
   const target = useCanvasBgTarget(ctx);
   const posX = target.bg?.position?.x ?? 50;
   const posY = target.bg?.position?.y ?? 50;
+  const bgLocked = target.bg?.locked !== false;
+  const LockIcon = getEditorIcon("action.lock");
+  const UnlockIcon = getEditorIcon("action.unlock");
 
   return (
     <View className="gap-3">
       <CanvasTargetBar target={target} />
+      <View className="flex-row items-center justify-between gap-2 rounded-xl border border-[#262626] bg-[#121212] p-2.5">
+        <View className="flex-1">
+          <Text className="text-[11px] font-extrabold text-[#FFFFFF]">
+            Background Position Lock
+          </Text>
+          <Text className="text-[10px] text-[#A1A1AA]">
+            {bgLocked
+              ? "Locked against accidental touch/scroll drag"
+              : "Unlocked: adjust Focus X/Y sliders below"}
+          </Text>
+        </View>
+        <DrawerPillButton
+          label={bgLocked ? "Locked" : "Unlocked"}
+          icon={bgLocked ? LockIcon : UnlockIcon}
+          active={!bgLocked}
+          onPress={() =>
+            target.patchBg("Toggle background lock", (cur) => ({
+              ...cur,
+              locked: !bgLocked,
+            }))
+          }
+        />
+      </View>
       <DrawerSectionLabel>Background Fit</DrawerSectionLabel>
       <View className="flex-row gap-2">
         {(["cover", "contain"] as const).map((fit) => (
@@ -267,38 +294,46 @@ export function CanvasFitFocusDrawer({ ctx }: DrawerProps) {
           />
         ))}
       </View>
-      <TouchSlider
-        label="Focus X"
-        value={posX}
-        min={0}
-        max={100}
-        step={1}
-        defaultValue={50}
-        unit="%"
-        onChange={(x) =>
-          target.patchBg(
-            "Background focus X",
-            (cur) => ({ ...cur, position: { x, y: posY } }),
-            `bg_fx_${target.targetId}`
-          )
-        }
-      />
-      <TouchSlider
-        label="Focus Y"
-        value={posY}
-        min={0}
-        max={100}
-        step={1}
-        defaultValue={50}
-        unit="%"
-        onChange={(y) =>
-          target.patchBg(
-            "Background focus Y",
-            (cur) => ({ ...cur, position: { x: posX, y } }),
-            `bg_fy_${target.targetId}`
-          )
-        }
-      />
+      {bgLocked ? (
+        <Text className="text-[11px] text-[#9AA3B2]">
+          Unlock Background Position above to adjust Focus X / Focus Y.
+        </Text>
+      ) : (
+        <>
+          <TouchSlider
+            label="Focus X"
+            value={posX}
+            min={0}
+            max={100}
+            step={1}
+            defaultValue={50}
+            unit="%"
+            onChange={(x) =>
+              target.patchBg(
+                "Background focus X",
+                (cur) => ({ ...cur, locked: false, position: { x, y: posY } }),
+                `bg_fx_${target.targetId}`
+              )
+            }
+          />
+          <TouchSlider
+            label="Focus Y"
+            value={posY}
+            min={0}
+            max={100}
+            step={1}
+            defaultValue={50}
+            unit="%"
+            onChange={(y) =>
+              target.patchBg(
+                "Background focus Y",
+                (cur) => ({ ...cur, locked: false, position: { x: posX, y } }),
+                `bg_fy_${target.targetId}`
+              )
+            }
+          />
+        </>
+      )}
       <TouchSlider
         label="Opacity"
         value={Math.round((target.bg?.opacity ?? 1) * 100)}
@@ -370,14 +405,22 @@ export function CanvasOverlayDrawer({ ctx }: DrawerProps) {
 }
 
 export function CanvasSizeDrawer({ ctx }: DrawerProps) {
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section ?? ctx.selectedSection;
-  const ab = resolved?.artboard ?? ctx.activeArtboard;
+  const sec = ctx.selectedSection;
+  const ab = ctx.activeArtboard;
   if (!sec || sec.kind !== "artboard" || !ab) {
     return (
-      <Text className="text-xs text-[#9AA3B2]">
-        Tap any section to edit its height.
-      </Text>
+      <View className="gap-2">
+        <Text className="text-xs text-[#A1A1AA]">
+          Built-in sections size automatically. Convert this section to an editable artboard to customize its height.
+        </Text>
+        <DrawerPillButton
+          label="Convert Section to Editable Artboard"
+          active
+          onPress={() => {
+            ctx.ensureEditableArtboard();
+          }}
+        />
+      </View>
     );
   }
 

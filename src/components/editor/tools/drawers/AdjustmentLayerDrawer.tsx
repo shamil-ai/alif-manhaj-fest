@@ -16,23 +16,23 @@ import {
 
 export function AdjustmentLayerDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section;
-  const ab = resolved?.artboard;
-
-  if (!sec || !ab) return null;
+  const sec = ctx.selectedSection;
+  const ab = ctx.activeArtboard;
 
   const createAdjustmentLayer = () => {
+    const resolved = ctx.ensureEditableArtboard();
+    if (!resolved) return;
+    const { section: targetSec, artboard: targetAb } = resolved;
     const newId = makeEditorId("el");
-    const maxZ = ab.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
+    const maxZ = targetAb.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
     const newEl: SiteElement = {
       id: newId,
       kind: "adjustment",
       name: "Adjustment",
       x: 0,
       y: 0,
-      w: ab.width,
-      h: ab.height,
+      w: targetAb.width,
+      h: targetAb.height,
       z: maxZ,
       rotation: 0,
       opacity: 1,
@@ -49,15 +49,15 @@ export function AdjustmentLayerDrawer({ ctx }: DrawerProps) {
       }),
     };
     ctx.commit("Add adjustment layer", (d) =>
-      updateArtboardInDoc(d, sec.id, ctx.breakpoint, (cur) => ({
+      updateArtboardInDoc(d, targetSec.id, ctx.breakpoint, (cur) => ({
         ...cur,
         elements: [...cur.elements, newEl],
       }))
     );
-    ctx.selectElement(sec.id, newId);
+    ctx.selectElement(targetSec.id, newId);
   };
 
-  if (!el || el.kind !== "adjustment") {
+  if (!el || el.kind !== "adjustment" || !sec || !ab) {
     return (
       <View className="gap-3">
         <DrawerSectionLabel>Non-Destructive Adjustment Layer</DrawerSectionLabel>

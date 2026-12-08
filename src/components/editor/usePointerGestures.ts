@@ -39,7 +39,7 @@ export function usePointerGestures({
         const pts = Array.from(pointers.current.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         const ratio = dist / pinchStart.current.dist;
-        const clamped = Math.min(3, Math.max(0.25, pinchStart.current.zoom * ratio));
+        const clamped = Math.min(3, Math.max(0.12, pinchStart.current.zoom * ratio));
         onZoomChange(Math.round(clamped * 100) / 100);
       }
     },

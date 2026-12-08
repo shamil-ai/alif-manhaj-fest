@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Participant Portal — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div class="portal-topbar">
+    <div class="portal-topbar-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="index.html" class="btn btn-outline btn-sm">← Public</a>
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#0F172A;">Participant Portal</div>
+          <div id="portal-user-badge" style="font-size:11px;font-weight:700;color:#00A878;">Checking session...</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;" id="portal-nav-actions">
+        <button type="button" id="signout-btn" class="btn btn-sm" style="background:rgba(230,0,126,0.1);color:#E6007E;">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="page-main" style="padding:24px 0 40px;">
+    <div id="portal-auth-gate" class="fest-container-narrow hidden">
+      <div class="fest-glass-section" style="text-align:center;max-width:440px;margin:40px auto;">
+        <h2 class="section-title">Sign In Required</h2>
+        <p class="section-subtitle" style="margin-bottom:18px;">Sign in with your participant account to view your chest card and awards.</p>
+        <a href="login.html" class="btn btn-primary">Go to Sign In</a>
+      </div>
+    </div>
+
+    <div id="portal-workspace" class="fest-container-narrow hidden">
+      <div id="cand-feedback" class="feedback-banner hidden"></div>
+
+      <!-- Profile Card -->
+      <section class="portal-section-card">
+        <h2 style="margin:0 0 4px;font-size:17px;font-weight:900;">My Account Profile</h2>
+        <div id="profile-meta" style="font-size:12px;color:#64748B;margin-bottom:14px;"></div>
+        <div class="grid-cards-2" style="margin-bottom:14px;">
+          <div>
+            <label class="form-label" for="prof-name">Full Name</label>
+            <input type="text" id="prof-name" class="form-control" />
+          </div>
+          <div>
+            <label class="form-label" for="prof-phone">Phone</label>
+            <input type="tel" id="prof-phone" class="form-control" />
+          </div>
+        </div>
+        <button type="button" id="save-profile-btn" class="btn btn-primary">Save Profile</button>
+      </section>
+
+      <!-- Chest Card & Results -->
+      <section class="portal-section-card">
+        <h2 style="margin:0 0 4px;font-size:17px;font-weight:900;">My Chest Card, Schedule &amp; Results</h2>
+        <div id="auto-link-sub" style="font-size:12px;color:#64748B;margin-bottom:14px;">Automatically matched by your account, or search chest number / name manually</div>
+
+        <label class="form-label" for="chest-search-input">Search Chest Number or Name</label>
+        <input type="text" id="chest-search-input" class="form-control" placeholder="e.g. 101 or Sinan" />
+        <div id="chest-matches" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"></div>
+        <div id="chest-detail-box" style="margin-top:16px;"></div>
+      </section>
+
+      <!-- Announcements -->
+      <section class="portal-section-card">
+        <h2 style="margin:0 0 12px;font-size:17px;font-weight:900;">Festival Announcements</h2>
+        <div id="cand-announcements" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const esc = AlifAPI.escapeHtml;
+      const auth = await AlifAPI.getCurrentAuth();
+      if (!auth.profile) {
+        document.getElementById("portal-auth-gate").classList.remove("hidden");
+        return;
+      }
+
+      const profile = auth.profile;
+      document.getElementById("portal-workspace").classList.remove("hidden");
+      document.getElementById("portal-user-badge").textContent = `${profile.full_name} • ${profile.role_key.replace("_", " ")}`;
+      document.getElementById("profile-meta").textContent = `Role: ${profile.role_key} • ${profile.email || ""}`;
+      document.getElementById("prof-name").value = profile.full_name || "";
+      document.getElementById("prof-phone").value = profile.phone || "";
+
+      if (AlifAPI.isStageOpsRole(profile.role_key)) {
+        const nav = document.getElementById("portal-nav-actions");
+        nav.insertAdjacentHTML("afterbegin", `<a href="admin.html" class="btn btn-outline btn-sm">Admin</a><a href="team.html" class="btn btn-outline btn-sm">Team</a><a href="judge.html" class="btn btn-outline btn-sm">Judge</a>`);
+      }
+
+      function showFeedback(text, isErr = false) {
+        const el = document.getElementById("cand-feedback");
+        el.textContent = text;
+        el.className = `feedback-banner ${isErr ? "is-error" : "is-success"}`;
+      }
+
+      document.getElementById("signout-btn").addEventListener("click", async () => {
+        await AlifAPI.signOut();
+        window.location.replace("login.html");
+      });
+
+      document.getElementById("save-profile-btn").addEventListener("click", async () => {
+        try {
+          const { error } = await AlifAPI.supabase.rpc("update_my_profile", {
+            p_full_name: document.getElementById("prof-name").value.trim(),
+            p_phone: document.getElementById("prof-phone").value.trim() || null,
+          });
+          if (error) throw error;
+          showFeedback("Profile updated.");
+        } catch (err) {
+          showFeedback(err.message, true);
+        }
+      });
+
+      async function loadDetail(slug) {
+        const box = document.getElementById("chest-detail-box");
+        box.innerHTML = `<div style="font-size:12px;color:#64748B;">Loading chest card...</div>`;
+        try {
+          const detail = await AlifAPI.getCandidateProfile(slug);
+          if (!detail) {
+            box.innerHTML = `<div style="font-size:12px;color:#64748B;">Candidate profile not found.</div>`;
+            return;
+          }
+          const totalPts = (detail.results || []).reduce((s, r) => s + Number(r.points_awarded || 0), 0);
+          box.innerHTML = `
+            <div style="border-radius:18px;border:1px solid rgba(0,56,255,0.16);background:#F8FAFC;padding:16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #E2E8F0;padding-bottom:10px;margin-bottom:12px;">
+                <div>
+                  <div style="font-size:17px;font-weight:900;color:#0F172A;">#${esc(detail.candidate.chest_number)} • ${esc(detail.candidate.full_name)}</div>
+                  <div style="font-size:12px;font-weight:600;color:#475569;">${esc(detail.candidate.team_name)} (${esc(detail.candidate.team_code)}) • ${esc(detail.candidate.category_name)}</div>
+                </div>
+                <span class="badge-pill tabular-nums" style="background:rgba(0,56,255,0.1);color:#0038FF;">${totalPts} pts • ${detail.entries.length} Items</span>
+              </div>
+              ${detail.entries.length ? `<div style="font-size:11px;font-weight:800;color:#0038FF;text-transform:uppercase;margin-bottom:6px;">Registered Items (${detail.entries.length})</div>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+                  ${detail.entries.map((e) => `
+                    <div style="display:flex;justify-content:space-between;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid #E2E8F0;">
+                      <span style="font-size:12.5px;font-weight:700;">${esc(e.item_name)} ${e.stage_name ? `<small style="color:#64748B;">(${esc(e.stage_name)})</small>` : ""}</span>
+                      <span style="font-size:11px;font-weight:800;color:#00A878;text-transform:uppercase;">${esc(e.checkin_status)}</span>
+                    </div>`).join("")}
+                </div>` : ""}
+              ${detail.results.length ? `<div style="font-size:11px;font-weight:800;color:#FF5500;text-transform:uppercase;margin-bottom:6px;">Published Medal Results (${detail.results.length})</div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  ${detail.results.map((r) => `
+                    <div style="display:flex;justify-content:space-between;padding:8px 12px;border-radius:12px;background:rgba(255,209,0,0.18);border:1px solid #FFD100;">
+                      <span style="font-size:12.5px;font-weight:700;">${esc(r.item_name)} • ${r.position ? `#${r.position}` : "Grade"}${r.grade ? ` (${esc(r.grade)})` : ""}</span>
+                      <span class="tabular-nums" style="font-size:12px;font-weight:900;color:#FF5500;">+${r.points_awarded} pts</span>
+                    </div>`).join("")}
+                </div>` : ""}
+            </div>`;
+        } catch (err) {
+          box.innerHTML = `<div style="color:#E11D48;font-size:12px;">${esc(err.message)}</div>`;
+        }
+      }
+
+      // Auto-link by name or email/username
+      try {
+        const parts = await AlifAPI.getPublicParticipants();
+        const norm = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+        const pName = norm(profile.full_name);
+        const match = parts.find((c) => norm(c.full_name) === pName) || parts.find((c) => pName.length >= 4 && norm(c.full_name).includes(pName));
+        if (match) {
+          document.getElementById("auto-link-sub").textContent = `Auto-linked to #${match.chest_number} (${match.full_name})`;
+          loadDetail(match.slug);
+        }
+      } catch {}
+
+      let timer = null;
+      document.getElementById("chest-search-input").addEventListener("input", (e) => {
+        clearTimeout(timer);
+        const q = e.target.value.trim();
+        if (!q) return (document.getElementById("chest-matches").innerHTML = "");
+        timer = setTimeout(async () => {
+          const matches = await AlifAPI.searchCandidates(q).catch(() => []);
+          const wrap = document.getElementById("chest-matches");
+          wrap.innerHTML = "";
+          matches.slice(0, 8).forEach((m) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn btn-outline btn-sm";
+            b.textContent = `#${m.chest_number} ${m.full_name}`;
+            b.addEventListener("click", () => loadDetail(m.slug));
+            wrap.appendChild(b);
+          });
+        }, 220);
+      });
+
+      const notices = await AlifAPI.getPublicNotifications().catch(() => []);
+      document.getElementById("cand-announcements").innerHTML = notices.length
+        ? notices.map((n) => `<div style="padding:12px;border-radius:14px;background:#F8FAFC;border:1px solid #E2E8F0;"><strong style="font-size:13px;">${esc(n.title)}</strong><div style="font-size:12px;color:#475569;margin-top:2px;">${esc(n.body)}</div></div>`).join("")
+        : `<div style="font-size:12px;color:#64748B;">No announcements yet.</div>`;
+    });
+  </script>
+</body>
+</html>

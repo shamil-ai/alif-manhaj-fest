@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Admin ERP — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+  <script defer src="js/admin.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <!-- Top Bar -->
+  <div class="portal-topbar print-hidden">
+    <div class="portal-topbar-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="index.html" class="btn btn-outline btn-sm">← Public</a>
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#0F172A;">Unified Festival Admin ERP</div>
+          <div id="admin-user-badge" style="font-size:11px;font-weight:700;color:#00A878;">Checking session...</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative;z-index:20;pointer-events:auto;" id="admin-topbar-links">
+        <a id="admin-editor-btn" href="/editor" class="btn btn-pink btn-sm" style="position:relative;z-index:21;pointer-events:auto;cursor:pointer;min-height:36px;">Visual Editor</a>
+        <a href="judge.html" class="btn btn-outline btn-sm">Judge</a>
+        <a href="team.html" class="btn btn-outline btn-sm">Team</a>
+        <a href="candidate.html" class="btn btn-outline btn-sm">Candidate</a>
+        <button type="button" id="admin-signout-btn" class="btn btn-sm" style="background:rgba(230,0,126,0.1);color:#E6007E;">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Navigation Tabs -->
+  <div id="admin-tab-strip" class="portal-tab-strip print-hidden hidden">
+    <div id="admin-tab-row" class="portal-tab-row"></div>
+  </div>
+
+  <main class="page-main" style="padding:22px 0 44px;">
+    <!-- Auth Gate -->
+    <div id="admin-auth-gate" class="fest-container-narrow hidden">
+      <div class="fest-glass-section" style="text-align:center;max-width:440px;margin:40px auto;">
+        <h2 class="section-title">Admin Sign In Required</h2>
+        <p class="section-subtitle" style="margin-bottom:18px;">Sign in with a Super Admin, Festival Admin, Stage Manager, or Announcer account.</p>
+        <a id="admin-signin-link" href="login.html" class="btn btn-primary">Go to Sign In</a>
+      </div>
+    </div>
+
+    <!-- Main ERP Content -->
+    <div id="admin-workspace" class="fest-container hidden" style="width:min(96%, 1280px);">
+      <div id="admin-feedback" class="feedback-banner hidden print-hidden"></div>
+      <div id="admin-tab-content"></div>
+    </div>
+  </main>
+</body>
+</html>

@@ -17,8 +17,10 @@ import {
 } from "@/lib/siteEditor/pages";
 import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import {
+  DEFAULT_TRIPLE_SYNC_STATUS,
   getBundledSiteDocFallback,
   syncEditorStateToDevCode,
+  type TripleSyncStatus,
 } from "@/lib/siteEditor/siteContentSync";
 import type {
   ElementLayout,
@@ -30,8 +32,25 @@ import type {
   TypographyConfig,
 } from "@/lib/siteEditor/types";
 import { validateSiteDocument } from "@/lib/siteEditor/validate";
+import {
+  classifyViewportBreakpoint,
+  getCanonicalArtboardWidth,
+  VIEWPORT_HEIGHT_MAX,
+  VIEWPORT_HEIGHT_MIN,
+  VIEWPORT_SCALE_MAX,
+  VIEWPORT_SCALE_MIN,
+  VIEWPORT_WIDTH_MAX,
+  VIEWPORT_WIDTH_MIN,
+  type DevicePreset,
+} from "@/components/editor/responsiveDevices";
+import {
+  copyBreakpointLayoutInDoc,
+  getActiveArtboard,
+  reconcileResponsiveDoc,
+  resetBreakpointLayoutInDoc,
+} from "@/components/editor/editorHelpers";
 
-export type EditorBreakpoint = "mobile" | "desktop";
+export type EditorBreakpoint = "mobile" | "tablet" | "desktop";
 export type EditorViewport = "mobile" | "tablet" | "desktop";
 
 export interface AutoSnapshotEntry {
@@ -104,6 +123,15 @@ export type SaveStatus =
   | "invalid"
   | "conflict";
 
+function extractStoreErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim()) return msg;
+  }
+  return fallback;
+}
+
 export interface EditorState {
   loading: boolean;
   loadError: string | null;
@@ -125,6 +153,8 @@ export interface EditorState {
   lastSavedAt: string | null;
   saveError: string | null;
   conflict: boolean;
+  tripleSync: TripleSyncStatus;
+  setTripleSync: (next: TripleSyncStatus) => void;
   clipboard: SiteElement | null;
   copiedStyle: {
     fx?: Fx;
@@ -185,12 +215,22 @@ export interface EditorState {
   setBreakpoint: (bp: EditorBreakpoint) => void;
   previewViewport: EditorViewport;
   setPreviewViewport: (vp: EditorViewport) => void;
+  viewportPresetId: string;
+  viewportWidth: number;
+  viewportHeight: number;
+  autoFitViewport: boolean;
+  setViewportSize: (width: number, height: number) => void;
+  setViewportPreset: (preset: DevicePreset) => void;
+  setAutoFitViewport: (autoFit: boolean) => void;
+  setResponsiveSyncEnabled: (enabled: boolean) => void;
+  copyBreakpointLayout: (fromBp: EditorBreakpoint, toBp: EditorBreakpoint) => void;
+  resetBreakpointLayout: (bp: EditorBreakpoint) => void;
   autoSnapshots: AutoSnapshotEntry[];
   captureSnapshot: (label: string) => void;
   restoreSnapshot: (snapshotId: string) => boolean;
   setZoom: (zoom: number) => void;
   setClipboard: (el: SiteElement | null) => void;
-  saveDraft: () => Promise<boolean>;
+  saveDraft: (options?: { skipDevSync?: boolean }) => Promise<boolean>;
   overwriteDraftAfterConflict: () => Promise<boolean>;
   reloadLatestDraft: () => Promise<void>;
   markPublished: (publishedVersionId: string | null) => void;
@@ -227,13 +267,18 @@ function elementExists(
   sectionId: string | null,
   elementId: string | null
 ): boolean {
-  if (!sectionId || !elementId) return false;
-  const sec = doc.sections.find((s) => s.id === sectionId);
-  if (!sec?.artboards) return false;
-  const inMob = sec.artboards.mobile.elements.some((e) => e.id === elementId);
+  if (!doc || !Array.isArray(doc.sections) || !sectionId || !elementId) {
+    return false;
+  }
+  const sec = doc.sections.find((s) => s?.id === sectionId);
+  if (!sec?.artboards?.mobile) return false;
+  const inMob =
+    sec.artboards.mobile.elements?.some((e) => e?.id === elementId) ?? false;
+  const inTab =
+    sec.artboards.tablet?.elements?.some((e) => e?.id === elementId) ?? false;
   const inDesk =
-    sec.artboards.desktop?.elements.some((e) => e.id === elementId) ?? false;
-  return inMob || inDesk;
+    sec.artboards.desktop?.elements?.some((e) => e?.id === elementId) ?? false;
+  return inMob || inTab || inDesk;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -251,6 +296,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   enteredGroupId: null,
   breakpoint: "mobile",
   previewViewport: "mobile",
+  viewportPresetId: "custom",
+  viewportWidth: 390,
+  viewportHeight: 844,
+  autoFitViewport: true,
   autoSnapshots: [],
   zoom: 1,
   dirty: false,
@@ -259,6 +308,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   lastSavedAt: null,
   saveError: null,
   conflict: false,
+  tripleSync: DEFAULT_TRIPLE_SYNC_STATUS,
+  setTripleSync: (tripleSync) => set({ tripleSync }),
   clipboard: null,
   copiedStyle: null,
   copyElementStyle: (el) =>
@@ -389,20 +440,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ loading: true, loadError: null, currentSlug: slug });
     try {
       const page = await adminGetSitePage(slug);
+      if (!page?.id) {
+        throw new Error(`Supabase did not return a valid page for "${slug}".`);
+      }
       const draft = await adminGetDraft(page.id);
+      if (!draft?.id) {
+        throw new Error(`Supabase did not return a valid draft for "${slug}".`);
+      }
       if (seq !== activeLoadSeq) return;
 
+      const rawDoc = draft.document;
       const hasSections =
-        Array.isArray(draft.document?.sections) &&
-        draft.document.sections.length > 0;
+        Boolean(rawDoc) &&
+        typeof rawDoc === "object" &&
+        Array.isArray(rawDoc.sections) &&
+        rawDoc.sections.length > 0;
       const initialDoc = hasSections
-        ? draft.document
-        : getBundledSiteDocFallback(slug) ?? buildDefaultDocumentForSlug(slug, page.title);
+        ? rawDoc
+        : getBundledSiteDocFallback(slug) ??
+          buildDefaultDocumentForSlug(slug, page.title || slug);
 
       const valid = validateSiteDocument(initialDoc);
       const baseDoc = valid.ok
         ? valid.doc
-        : buildDefaultDocumentForSlug(slug, page.title);
+        : buildDefaultDocumentForSlug(slug, page.title || slug);
       const doc = ensureDocumentChromeGroups(baseDoc, slug);
       const firstSectionId = doc.sections[0]?.id ?? null;
 
@@ -412,7 +473,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         currentSlug: slug,
         pageId: page.id,
         draftVersionId: draft.id,
-        publishedVersionId: page.published_version_id,
+        publishedVersionId: page.published_version_id ?? null,
         doc,
         savedDocJson: JSON.stringify(doc),
         selectedSectionId: firstSectionId,
@@ -434,10 +495,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       void get().refreshPagesList();
     } catch (err) {
       if (seq !== activeLoadSeq) return;
+      const errMsg = extractStoreErrorMessage(err, "Failed to load site draft");
       set({
         loading: false,
-        loadError:
-          err instanceof Error ? err.message : "Failed to load site draft",
+        loadError: errMsg,
       });
     }
   },
@@ -509,8 +570,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   commit: (label, producer, coalesceKey) => {
     const state = get();
-    const nextDoc = producer(state.doc);
-    if (nextDoc === state.doc) return;
+    const producedDoc = producer(state.doc);
+    if (producedDoc === state.doc) return;
+    const syncEnabled = producedDoc.responsiveSyncEnabled !== false;
+    const nextDoc = reconcileResponsiveDoc(
+      state.doc,
+      producedDoc,
+      state.breakpoint,
+      syncEnabled
+    );
 
     const nextJson = JSON.stringify(nextDoc);
     const isDirty = nextJson !== state.savedDocJson;
@@ -571,8 +639,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   preview: (producer) => {
     const state = get();
-    const nextDoc = producer(state.doc);
-    if (nextDoc === state.doc) return;
+    const producedDoc = producer(state.doc);
+    if (producedDoc === state.doc) return;
+    const syncEnabled = producedDoc.responsiveSyncEnabled !== false;
+    const nextDoc = reconcileResponsiveDoc(
+      state.doc,
+      producedDoc,
+      state.breakpoint,
+      syncEnabled
+    );
     set({
       doc: nextDoc,
       dirty: true,
@@ -647,7 +722,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (state.transaction?.hasChanges) {
       const tx = state.transaction;
       const redoEntry: EditorHistoryEntry = {
-        label: tx.label,
+        label: tx?.label ?? "Edit",
         doc: state.doc,
         selection: {
           sectionId: state.selectedSectionId,
@@ -677,13 +752,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         canRedo: nextRedo.length > 0,
         redoLabel: nextRedo[nextRedo.length - 1]?.label ?? null,
       });
-      return tx.label;
+      return tx?.label ?? "Edit";
     }
     if (state.undoStack.length === 0) return null;
     const entry = state.undoStack[state.undoStack.length - 1];
+    if (!entry) return null;
     const nextUndo = state.undoStack.slice(0, -1);
     const redoEntry: EditorHistoryEntry = {
-      label: entry.label,
+      label: entry.label ?? "Edit",
       doc: state.doc,
       selection: {
         sectionId: state.selectedSectionId,
@@ -717,16 +793,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       undoLabel: nextUndo[nextUndo.length - 1]?.label ?? null,
       redoLabel: nextRedo[nextRedo.length - 1]?.label ?? null,
     });
-    return entry.label;
+    return entry?.label ?? "Edit";
   },
 
   redo: () => {
     const state = get();
     if (state.redoStack.length === 0) return null;
     const entry = state.redoStack[state.redoStack.length - 1];
+    if (!entry) return null;
     const nextRedo = state.redoStack.slice(0, -1);
     const undoEntry: EditorHistoryEntry = {
-      label: entry.label,
+      label: entry.label ?? "Edit",
       doc: state.doc,
       selection: {
         sectionId: state.selectedSectionId,
@@ -760,7 +837,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       undoLabel: nextUndo[nextUndo.length - 1]?.label ?? null,
       redoLabel: nextRedo[nextRedo.length - 1]?.label ?? null,
     });
-    return entry.label;
+    return entry?.label ?? "Edit";
   },
 
   clearHistory: () =>
@@ -782,7 +859,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         return { selectedSectionId: sectionId, selectedElementId: elementId, enteredGroupId: null };
       }
       const sec = state.doc.sections.find((s) => s.id === sectionId);
-      const ab = sec?.kind === "artboard" ? (state.breakpoint === "desktop" && sec.artboards?.desktop ? sec.artboards.desktop : sec.artboards?.mobile) : undefined;
+      const ab = getActiveArtboard(sec, state.breakpoint);
       const el = ab?.elements.find((e) => e.id === elementId);
       const keepEntered = Boolean(el?.groupId && el.groupId === state.enteredGroupId);
       return {
@@ -794,17 +871,75 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   enterGroup: (groupId) => set({ enteredGroupId: groupId }),
 
-  setBreakpoint: (breakpoint) =>
+  setBreakpoint: (breakpoint) => {
+    const canonicalW = getCanonicalArtboardWidth(breakpoint);
     set({
       breakpoint,
-      previewViewport: breakpoint === "desktop" ? "desktop" : "mobile",
-    }),
+      previewViewport: breakpoint,
+      viewportWidth: canonicalW,
+      viewportPresetId: "custom",
+      autoFitViewport: true,
+    });
+  },
 
-  setPreviewViewport: (previewViewport) =>
+  setPreviewViewport: (previewViewport) => {
+    const canonicalW = getCanonicalArtboardWidth(previewViewport);
     set({
       previewViewport,
-      breakpoint: previewViewport === "desktop" ? "desktop" : "mobile",
-    }),
+      breakpoint: previewViewport,
+      viewportWidth: canonicalW,
+      viewportPresetId: "custom",
+      autoFitViewport: true,
+    });
+  },
+
+  setViewportSize: (width, height) => {
+    const w = Math.min(VIEWPORT_WIDTH_MAX, Math.max(VIEWPORT_WIDTH_MIN, Math.round(width)));
+    const h = Math.min(VIEWPORT_HEIGHT_MAX, Math.max(VIEWPORT_HEIGHT_MIN, Math.round(height)));
+    const bp = classifyViewportBreakpoint(w);
+    set({
+      viewportPresetId: "custom",
+      viewportWidth: w,
+      viewportHeight: h,
+      breakpoint: bp,
+      previewViewport: bp,
+    });
+  },
+
+  setViewportPreset: (preset) => {
+    const w = Math.min(VIEWPORT_WIDTH_MAX, Math.max(VIEWPORT_WIDTH_MIN, Math.round(preset.width)));
+    const h = Math.min(VIEWPORT_HEIGHT_MAX, Math.max(VIEWPORT_HEIGHT_MIN, Math.round(preset.height)));
+    const bp = classifyViewportBreakpoint(w);
+    set({
+      viewportPresetId: preset.id,
+      viewportWidth: w,
+      viewportHeight: h,
+      breakpoint: bp,
+      previewViewport: bp,
+      autoFitViewport: true,
+    });
+  },
+
+  setAutoFitViewport: (autoFitViewport) => set({ autoFitViewport }),
+
+  setResponsiveSyncEnabled: (enabled) => {
+    get().commit(
+      enabled ? "Enable Auto-Sync Layouts" : "Separate Device Layouts",
+      (prev) => ({
+        ...prev,
+        responsiveSyncEnabled: enabled,
+      })
+    );
+  },
+
+  copyBreakpointLayout: (fromBp, toBp) => {
+    const label = `Copy ${fromBp} to ${toBp}`;
+    get().commit(label, (prev) => copyBreakpointLayoutInDoc(prev, fromBp, toBp));
+  },
+
+  resetBreakpointLayout: (bp) => {
+    get().commit(`Reset ${bp} layout`, (prev) => resetBreakpointLayoutInDoc(prev, bp));
+  },
 
   captureSnapshot: (label) => {
     const state = get();
@@ -823,18 +958,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const state = get();
     const found = state.autoSnapshots.find((s) => s.id === snapshotId);
     if (!found) return false;
-    state.commit(`Restore snapshot (${found.label})`, () =>
+    state.commit(`Restore snapshot (${found?.label ?? "Snapshot"})`, () =>
       JSON.parse(JSON.stringify(found.doc)) as SiteDocument
     );
     return true;
   },
 
   setZoom: (zoom) =>
-    set({ zoom: Math.min(3, Math.max(0.25, Math.round(zoom * 100) / 100)) }),
+    set({
+      zoom: Math.min(
+        Math.max(VIEWPORT_SCALE_MAX, 3),
+        Math.max(VIEWPORT_SCALE_MIN, Math.round(zoom * 100) / 100)
+      ),
+    }),
 
   setClipboard: (clipboard) => set({ clipboard }),
 
-  saveDraft: async () => {
+  saveDraft: async (options) => {
+    const skipDevSync = Boolean(options?.skipDevSync);
     if (activeSavePromise) {
       await activeSavePromise;
       const latest = get();
@@ -848,7 +989,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
 
     const state = get();
-    if (!state.pageId || !state.draftVersionId || state.conflict) {
+    if (state.conflict) {
       return false;
     }
 
@@ -861,18 +1002,106 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return false;
     }
 
-    set({ saving: true, saveStatus: "saving", saveError: null });
+    let activePageId =
+      state.pageId && !state.pageId.startsWith("virtual_")
+        ? state.pageId
+        : null;
+    let activeDraftVersionId = state.draftVersionId || null;
+
+    if (!activePageId || !activeDraftVersionId) {
+      set({
+        saving: true,
+        saveStatus: "saving",
+        saveError: null,
+        tripleSync: {
+          supabase: { state: "syncing", message: "Connecting to Supabase..." },
+          localFile: { state: "syncing", message: "Syncing local files..." },
+          github: { state: "syncing", message: "Checking GitHub sync..." },
+        },
+      });
+      try {
+        if (!activePageId) {
+          const resolvedPage = await adminGetSitePage(state.currentSlug);
+          if (!resolvedPage?.id) {
+            throw new Error("Supabase did not return a valid page record.");
+          }
+          activePageId = resolvedPage.id;
+          set({
+            pageId: resolvedPage.id,
+            publishedVersionId: resolvedPage.published_version_id ?? null,
+          });
+        }
+        if (!activeDraftVersionId) {
+          const resolvedDraft = await adminGetDraft(activePageId);
+          if (!resolvedDraft?.id) {
+            throw new Error("Supabase did not return a valid draft version.");
+          }
+          activeDraftVersionId = resolvedDraft.id;
+          set({ draftVersionId: resolvedDraft.id });
+        }
+      } catch (resolveErr) {
+        const msg = extractStoreErrorMessage(
+          resolveErr,
+          state.loadError ||
+            "Supabase draft session unavailable (local/GitHub sync only)"
+        );
+        set({
+          saving: false,
+          saveStatus: "offline",
+          saveError: msg,
+          tripleSync: {
+            supabase: { state: "error", message: msg },
+            localFile: skipDevSync
+              ? get().tripleSync.localFile
+              : { state: "syncing", message: "Syncing local files..." },
+            github: skipDevSync
+              ? get().tripleSync.github
+              : { state: "syncing", message: "Checking GitHub sync..." },
+          },
+        });
+        if (!skipDevSync) {
+          const res = await syncEditorStateToDevCode(state.currentSlug, check.doc);
+          set({
+            saving: false,
+            tripleSync: {
+              supabase: { state: "error", message: msg },
+              localFile: res.localFile,
+              github: res.github,
+            },
+          });
+        }
+        return false;
+      }
+    }
+
+    set({
+      saving: true,
+      saveStatus: "saving",
+      saveError: null,
+      tripleSync: {
+        supabase: { state: "syncing", message: "Saving to Supabase..." },
+        localFile: { state: "syncing", message: "Syncing local files..." },
+        github: { state: "syncing", message: "Checking GitHub sync..." },
+      },
+    });
     const snapshotJson = JSON.stringify(check.doc);
 
     const run = (async (): Promise<boolean> => {
       try {
         const saved = await adminSaveDraft(
-          state.pageId!,
+          activePageId!,
           check.doc,
-          state.draftVersionId!
+          activeDraftVersionId!
         );
+        if (!saved?.id) {
+          throw new Error("Supabase did not return a saved draft version ID.");
+        }
         const currentJson = JSON.stringify(get().doc);
         const stillDirty = currentJson !== snapshotJson;
+        const savedAtStr = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
         set({
           saving: false,
@@ -880,15 +1109,35 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           savedDocJson: snapshotJson,
           dirty: stillDirty,
           saveStatus: stillDirty ? "dirty" : "saved",
-          lastSavedAt: new Date().toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
+          lastSavedAt: savedAtStr,
           saveError: null,
           conflict: false,
+          tripleSync: {
+            supabase: {
+              state: "ok",
+              message: "Saved draft to Supabase",
+              updatedAt: savedAtStr,
+            },
+            localFile: get().tripleSync.localFile,
+            github: get().tripleSync.github,
+          },
         });
-        get().captureSnapshot("Saved Draft");
-        void syncEditorStateToDevCode(state.currentSlug, check.doc);
+        try {
+          get().captureSnapshot("Saved Draft");
+        } catch {
+          // Non-fatal local snapshot error
+        }
+        if (!skipDevSync) {
+          void syncEditorStateToDevCode(state.currentSlug, check.doc).then((res) => {
+            set((cur) => ({
+              tripleSync: {
+                supabase: cur.tripleSync.supabase,
+                localFile: res.localFile,
+                github: res.github,
+              },
+            }));
+          });
+        }
         return true;
       } catch (err) {
         if (err instanceof DraftConflictError) {
@@ -897,14 +1146,35 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             conflict: true,
             saveStatus: "conflict",
             saveError: err.message,
+            tripleSync: {
+              supabase: { state: "error", message: err.message },
+              localFile: { state: "skipped", message: "Skipped on conflict" },
+              github: { state: "skipped", message: "Skipped on conflict" },
+            },
           });
         } else {
+          const msg = extractStoreErrorMessage(err, "Save failed. Will retry.");
           set({
             saving: false,
             saveStatus: "offline",
-            saveError:
-              err instanceof Error ? err.message : "Save failed. Will retry.",
+            saveError: msg,
+            tripleSync: {
+              supabase: { state: "error", message: msg },
+              localFile: get().tripleSync.localFile,
+              github: get().tripleSync.github,
+            },
           });
+          if (!skipDevSync) {
+            void syncEditorStateToDevCode(state.currentSlug, check.doc).then((res) => {
+              set((cur) => ({
+                tripleSync: {
+                  supabase: cur.tripleSync.supabase,
+                  localFile: res.localFile,
+                  github: res.github,
+                },
+              }));
+            });
+          }
         }
         return false;
       } finally {
@@ -921,6 +1191,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!state.pageId) return false;
     try {
       const latest = await adminGetDraft(state.pageId);
+      if (!latest?.id) {
+        throw new Error("Supabase did not return the latest draft version.");
+      }
       set({
         draftVersionId: latest.id,
         conflict: false,
@@ -930,8 +1203,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return await get().saveDraft();
     } catch (err) {
       set({
-        saveError:
-          err instanceof Error ? err.message : "Failed to overwrite draft",
+        saveError: extractStoreErrorMessage(err, "Failed to overwrite draft"),
       });
       return false;
     }

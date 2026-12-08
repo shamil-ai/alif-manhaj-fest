@@ -45,12 +45,18 @@ export function ResponsiveLayoutDrawer({ ctx }: DrawerProps) {
     <View className="gap-3">
       <View className="flex-row items-center justify-between">
         <DrawerSectionLabel>
-          Layout ({breakpoint === "mobile" ? "Mobile 390px" : "Desktop 1280px"})
+          Layout (
+          {breakpoint === "desktop"
+            ? "Desktop 1280px"
+            : breakpoint === "tablet"
+            ? "Tablet 768px"
+            : "Mobile 390px"}
+          )
         </DrawerSectionLabel>
         <DrawerPillButton
-          label={breakpoint === "mobile" ? "Switch Desktop" : "Switch Mobile"}
+          label={breakpoint === "desktop" ? "Switch Mobile" : "Switch Desktop"}
           onPress={() =>
-            setBreakpoint(breakpoint === "mobile" ? "desktop" : "mobile")
+            setBreakpoint(breakpoint === "desktop" ? "mobile" : "desktop")
           }
         />
       </View>

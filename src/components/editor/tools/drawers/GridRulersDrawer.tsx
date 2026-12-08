@@ -17,9 +17,8 @@ export function GridRulersDrawer({ ctx }: DrawerProps) {
   const snapEnabled = useEditorStore((s) => s.snapEnabled);
   const setSnapEnabled = useEditorStore((s) => s.setSnapEnabled);
 
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section;
-  const ab = resolved?.artboard;
+  const sec = ctx.selectedSection;
+  const ab = ctx.activeArtboard;
 
   const gridCfg = ab?.gridConfig ?? {};
   const gridEnabled = Boolean(gridCfg.enabled);
@@ -30,11 +29,12 @@ export function GridRulersDrawer({ ctx }: DrawerProps) {
     patch: Partial<NonNullable<typeof ab>["gridConfig"]>,
     key?: string
   ) => {
-    if (!sec) return;
+    const targetSec = sec?.kind === "artboard" ? sec : ctx.ensureEditableArtboard()?.section;
+    if (!targetSec) return;
     ctx.commit(
       "Update grid settings",
       (d) =>
-        updateArtboardInDoc(d, sec.id, ctx.breakpoint, (cur) => ({
+        updateArtboardInDoc(d, targetSec.id, ctx.breakpoint, (cur) => ({
           ...cur,
           gridConfig: { ...(cur.gridConfig ?? {}), ...patch },
         })),

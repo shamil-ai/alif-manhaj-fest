@@ -124,9 +124,9 @@ export function TypographyDrawer({ ctx }: DrawerProps) {
                 minHeight: 36,
                 padding: "0 9px",
                 borderRadius: 10,
-                border: active ? "1px solid #3B82F6" : "1px solid #262B36",
-                backgroundColor: active ? "rgba(59,130,246,0.2)" : "#0F1115",
-                color: active ? "#93C5FD" : "#E6E9EF",
+                border: active ? "1px solid #FFFFFF" : "1px solid #262626",
+                backgroundColor: active ? "#FFFFFF" : "#121212",
+                color: active ? "#000000" : "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
                 gap: 5,
@@ -135,15 +135,15 @@ export function TypographyDrawer({ ctx }: DrawerProps) {
                 cursor: "pointer",
               }}
             >
-              <Icon size={13} color={active ? "#60A5FA" : "#94A3B8"} />
-              <span>{btn.label}</span>
+              <Icon size={13} color={active ? "#000000" : "#FFFFFF"} />
+              <span>{btn?.label ?? ""}</span>
             </button>
           );
         })}
       </View>
 
       <DrawerSectionLabel>Drop Cap</DrawerSectionLabel>
-      <View className="gap-2 rounded-xl border border-[#262B36] bg-[#0B1120] p-2.5">
+      <View className="gap-2 rounded-xl border border-[#262626] bg-[#121212] p-2.5">
         <View className="flex-row items-center justify-between">
           <DrawerPillButton
             label={dropCap.enabled ? "Drop Cap: ON" : "Enable Drop Cap"}

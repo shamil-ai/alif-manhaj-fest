@@ -257,8 +257,10 @@ function buildHeroArtboard(
         proStyle: makeDefaultProStyle({
           borderColor: "#00A878",
           icon: {
-            name: getContextualIconAndColor(ctx.portalAction.label, ctx.portalAction.href)
-              .iconName,
+            name: getContextualIconAndColor(
+              ctx?.portalAction?.label ?? "Student Portal",
+              ctx?.portalAction?.href ?? "/login"
+            ).iconName,
             position: "left",
             size: 15,
             color: "#00A878",
@@ -266,8 +268,8 @@ function buildHeroArtboard(
         }),
         props: sanitizeElementProps("smart", {
           type: "cta-button",
-          label: ctx.portalAction.label,
-          href: ctx.portalAction.href,
+          label: ctx?.portalAction?.label ?? "Student Portal",
+          href: ctx?.portalAction?.href ?? "/login",
           variant: "outline",
           borderColor: "#00A878",
           radius: 22,

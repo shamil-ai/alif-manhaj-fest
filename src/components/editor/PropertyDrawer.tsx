@@ -1,33 +1,42 @@
 import React, { Component, Suspense, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { Check, SpinningLoader, X } from "@/components/editor/icons";
 import type { EditorTool, ToolContext } from "@/components/editor/tools/registry";
 
 class DrawerErrorBoundary extends Component<
   { children: ReactNode; onReset: () => void },
-  { hasError: boolean }
+  { hasError: boolean; errorMsg: string | null }
 > {
   constructor(props: { children: ReactNode; onReset: () => void }) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMsg: null };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(err: unknown) {
+    return {
+      hasError: true,
+      errorMsg: err instanceof Error ? err.message : String(err ?? "Unknown error"),
+    };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error("[PropertyDrawer]", error, info.componentStack);
   }
 
   render() {
     if (this.state.hasError) {
       return (
         <View className="p-4 gap-2 items-center">
-          <Text className="text-xs font-bold text-[#F87171]">
-            This tool failed to load.
+          <Text className="text-xs font-bold text-white text-center">
+            Could not render this tool panel
+            {this.state.errorMsg ? `: ${this.state.errorMsg}` : "."}
           </Text>
           <Pressable
             onPress={() => {
-              this.setState({ hasError: false });
+              this.setState({ hasError: false, errorMsg: null });
               this.props.onReset();
             }}
-            className="min-h-[40px] px-4 rounded-full border border-white/30 bg-[#14161C] items-center justify-center"
+            className="min-h-[40px] px-4 rounded-full border border-[#333333] bg-[#121212] items-center justify-center"
           >
             <Text className="text-xs font-bold text-white">Close</Text>
           </Pressable>
@@ -51,6 +60,7 @@ export function PropertyDrawer({
 }) {
   if (!tool || tool.kind !== "drawer" || !tool.Drawer) return null;
   const DrawerComponent = tool.Drawer;
+  const toolLabel = tool?.label ?? "Tool";
 
   const stopAll = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
@@ -59,7 +69,7 @@ export function PropertyDrawer({
   return (
     <div
       role="region"
-      aria-label={`${tool.label} properties`}
+      aria-label={`${toolLabel} properties`}
       onClick={stopAll}
       onPointerDown={stopAll}
       onPointerMove={stopAll}
@@ -73,33 +83,28 @@ export function PropertyDrawer({
         maxHeight: "46dvh",
         display: "flex",
         flexDirection: "column",
-        backgroundColor: "#0E1015",
-        borderTop: "1px solid #1E2129",
+        backgroundColor: "#0A0A0A",
+        borderTop: "1px solid #262626",
         zIndex: 40,
       }}
     >
-      <View className="flex-row items-center justify-between px-3 py-1.5 border-b border-[#1C1F26]">
+      <View className="flex-row items-center justify-between px-3 py-1.5 border-b border-[#262626] bg-[#000000]">
         <Pressable
           onPress={onCancel}
           accessibilityLabel="Cancel changes"
           className="min-h-[38px] min-w-[40px] items-center justify-center rounded-full active:opacity-70"
         >
-          <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth={2.3} strokeLinecap="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
+          <X size={18} color="#A1A1AA" />
         </Pressable>
         <Text className="text-xs font-bold tracking-wide text-white">
-          {tool.label}
+          {toolLabel}
         </Text>
         <Pressable
           onPress={onApply}
           accessibilityLabel="Apply changes"
           className="min-h-[38px] min-w-[40px] items-center justify-center rounded-full active:opacity-70"
         >
-          <svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
+          <Check size={18} color="#FFFFFF" />
         </Pressable>
       </View>
 
@@ -107,9 +112,12 @@ export function PropertyDrawer({
         <DrawerErrorBoundary key={tool.id} onReset={onCancel}>
           <Suspense
             fallback={
-              <Text className="text-xs text-[#8B92A0] py-4 text-center">
-                Loading...
-              </Text>
+              <View className="py-5 flex-row items-center justify-center gap-2">
+                <SpinningLoader size={16} color="#FFFFFF" />
+                <Text className="text-xs font-semibold text-[#A1A1AA]">
+                  Loading tool...
+                </Text>
+              </View>
             }
           >
             <DrawerComponent ctx={ctx} />

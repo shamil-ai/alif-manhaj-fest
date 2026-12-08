@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+} from "@/components/editor/icons";
+import { getEditorIcon } from "@/components/editor/editorIcons";
+import {
   getActiveTargetIds,
   isWholeGroupActive,
   moveTargetElementsInDoc,
@@ -69,31 +76,35 @@ export function PositionDrawer({ ctx }: DrawerProps) {
         <Pressable
           onPress={() => nudge(0, -step)}
           accessibilityLabel="Nudge up"
-          className="min-h-[44px] min-w-[64px] items-center justify-center rounded-xl border border-[#262B36] bg-[#0F1115]"
+          className="min-h-[44px] min-w-[76px] flex-row items-center justify-center gap-1.5 rounded-xl border border-[#262B36] bg-[#0F1115]"
         >
+          <ArrowUp size={14} color="#E6E9EF" />
           <Text className="text-xs font-black text-[#E6E9EF]">Up</Text>
         </Pressable>
         <View className="flex-row gap-2">
           <Pressable
             onPress={() => nudge(-step, 0)}
             accessibilityLabel="Nudge left"
-            className="min-h-[44px] min-w-[64px] items-center justify-center rounded-xl border border-[#262B36] bg-[#0F1115]"
+            className="min-h-[44px] min-w-[76px] flex-row items-center justify-center gap-1.5 rounded-xl border border-[#262B36] bg-[#0F1115]"
           >
+            <ArrowLeft size={14} color="#E6E9EF" />
             <Text className="text-xs font-black text-[#E6E9EF]">Left</Text>
           </Pressable>
           <Pressable
             onPress={() => nudge(step, 0)}
             accessibilityLabel="Nudge right"
-            className="min-h-[44px] min-w-[64px] items-center justify-center rounded-xl border border-[#262B36] bg-[#0F1115]"
+            className="min-h-[44px] min-w-[76px] flex-row items-center justify-center gap-1.5 rounded-xl border border-[#262B36] bg-[#0F1115]"
           >
             <Text className="text-xs font-black text-[#E6E9EF]">Right</Text>
+            <ArrowRight size={14} color="#E6E9EF" />
           </Pressable>
         </View>
         <Pressable
           onPress={() => nudge(0, step)}
           accessibilityLabel="Nudge down"
-          className="min-h-[44px] min-w-[64px] items-center justify-center rounded-xl border border-[#262B36] bg-[#0F1115]"
+          className="min-h-[44px] min-w-[76px] flex-row items-center justify-center gap-1.5 rounded-xl border border-[#262B36] bg-[#0F1115]"
         >
+          <ArrowDown size={14} color="#E6E9EF" />
           <Text className="text-xs font-black text-[#E6E9EF]">Down</Text>
         </Pressable>
       </View>
@@ -155,7 +166,7 @@ export function RelativePositionDrawer({ ctx }: DrawerProps) {
     );
   }
 
-  const pageW = ctx.breakpoint === "mobile" ? 390 : 1280;
+  const pageW = ab.width || (ctx.breakpoint === "desktop" ? 1280 : ctx.breakpoint === "tablet" ? 768 : 390);
   const pageH = ab.height;
   const wholeGroup = isWholeGroupActive(ab, el, enteredGroupId);
   const groupBounds = wholeGroup && el.groupId ? computeGroupBounds(ab.elements, el.groupId) : null;
@@ -193,12 +204,12 @@ export function RelativePositionDrawer({ ctx }: DrawerProps) {
     <View className="gap-3">
       <DrawerSectionLabel>Align to Page</DrawerSectionLabel>
       <View className="flex-row flex-wrap gap-2">
-        <DrawerPillButton label="Left" onPress={() => align("left")} />
-        <DrawerPillButton label="Center" onPress={() => align("center")} />
-        <DrawerPillButton label="Right" onPress={() => align("right")} />
-        <DrawerPillButton label="Top" onPress={() => align("top")} />
-        <DrawerPillButton label="Middle" onPress={() => align("middle")} />
-        <DrawerPillButton label="Bottom" onPress={() => align("bottom")} />
+        <DrawerPillButton label="Left" icon={getEditorIcon("align.left")} onPress={() => align("left")} />
+        <DrawerPillButton label="Center" icon={getEditorIcon("align.centerH")} onPress={() => align("center")} />
+        <DrawerPillButton label="Right" icon={getEditorIcon("align.right")} onPress={() => align("right")} />
+        <DrawerPillButton label="Top" icon={getEditorIcon("align.top")} onPress={() => align("top")} />
+        <DrawerPillButton label="Middle" icon={getEditorIcon("align.middleV")} onPress={() => align("middle")} />
+        <DrawerPillButton label="Bottom" icon={getEditorIcon("align.bottom")} onPress={() => align("bottom")} />
       </View>
     </View>
   );
@@ -315,14 +326,15 @@ export function RotateDrawer({ ctx }: DrawerProps) {
 export function LinkDrawer({ ctx }: DrawerProps) {
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
-  if (!el || !sec) return null;
-
-  const currentHref =
-    (el.props.link as { href?: string } | undefined)?.href ??
-    (typeof el.props.href === "string" ? el.props.href : "");
+  const currentHref = el
+    ? (el.props.link as { href?: string } | undefined)?.href ??
+      (typeof el.props.href === "string" ? el.props.href : "")
+    : "";
 
   const [draft, setDraft] = useState(currentHref);
   const [error, setError] = useState<string | null>(null);
+
+  if (!el || !sec) return null;
 
   const applyHref = (val: string) => {
     const trimmed = val.trim();

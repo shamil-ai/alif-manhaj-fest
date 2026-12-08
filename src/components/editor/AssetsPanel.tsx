@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
-import { Trash2, Upload } from "@/components/ui/Icons";
+import { SpinningLoader, Trash2, Upload } from "@/components/editor/icons";
 import { processAndUploadSiteImageWithStats } from "@/components/editor/imageUpload";
 import { formatBytes } from "@/lib/imageCompressor";
 import {
@@ -92,9 +92,9 @@ export function AssetsPanel({
 
   return (
     <View className="flex-1">
-      <View className="p-3 border-b border-slate-200 gap-2">
+      <View className="p-3 border-b border-[#262626] bg-[#0A0A0A] gap-2">
         {pickerLabel && (
-          <Text className="text-[11px] font-extrabold text-[#0038FF]">
+          <Text className="text-[11px] font-extrabold text-[#FFFFFF]">
             {pickerLabel}
           </Text>
         )}
@@ -111,29 +111,33 @@ export function AssetsPanel({
           onPress={() => inputRef.current?.click()}
           disabled={uploading}
           accessibilityLabel="Upload image"
-          className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-xl bg-[#0038FF] px-3"
+          className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-xl bg-[#FFFFFF] px-3"
         >
-          <Upload size={15} color="#FFFFFF" />
-          <Text className="text-xs font-extrabold text-white">
+          {uploading ? (
+            <SpinningLoader size={15} color="#000000" />
+          ) : (
+            <Upload size={15} color="#000000" />
+          )}
+          <Text className="text-xs font-extrabold text-[#000000]">
             {uploading ? "Compressing & Uploading..." : "Upload Image"}
           </Text>
         </Pressable>
 
         <View className="flex-row items-center justify-between gap-2">
-          <Text className="text-[10px] font-bold text-slate-500">
+          <Text className="text-[10px] font-bold text-[#A1A1AA]">
             Client-side WebP Compression
           </Text>
           <Pressable
             onPress={() => setAutoCompress((v) => !v)}
             className={`rounded-lg px-2 py-1 border ${
               autoCompress
-                ? "border-[#00A878]/35 bg-[#00A878]/10"
-                : "border-slate-200 bg-slate-50"
+                ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                : "border-[#262626] bg-[#121212]"
             }`}
           >
             <Text
               className={`text-[10px] font-extrabold ${
-                autoCompress ? "text-[#00A878]" : "text-slate-600"
+                autoCompress ? "text-[#000000]" : "text-[#A1A1AA]"
               }`}
             >
               {autoCompress ? "Auto WebP ON" : "Original OFF"}
@@ -142,25 +146,28 @@ export function AssetsPanel({
         </View>
 
         {compressSummary && (
-          <View className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5">
-            <Text className="text-[10px] font-extrabold text-emerald-800">
+          <View className="rounded-xl border border-[#333333] bg-[#121212] px-2.5 py-1.5">
+            <Text className="text-[10px] font-extrabold text-[#FFFFFF]">
               {compressSummary}
             </Text>
           </View>
         )}
 
         {error && (
-          <View className="rounded-xl border border-rose-200 bg-rose-50 p-2">
-            <Text className="text-[11px] font-bold text-rose-700">{error}</Text>
+          <View className="rounded-xl border border-[#333333] bg-[#121212] p-2">
+            <Text className="text-[11px] font-bold text-[#FFFFFF]">{error}</Text>
           </View>
         )}
       </View>
 
-      <ScrollView className="flex-1 p-2.5">
+      <ScrollView className="flex-1 p-2.5 bg-[#000000]">
         {loading ? (
-          <Text className="p-4 text-xs text-slate-500">Loading assets...</Text>
+          <View className="p-6 flex-row items-center justify-center gap-2">
+            <SpinningLoader size={16} color="#FFFFFF" />
+            <Text className="text-xs font-semibold text-[#A1A1AA]">Loading assets...</Text>
+          </View>
         ) : assets.length === 0 ? (
-          <Text className="p-4 text-xs text-slate-500">
+          <Text className="p-4 text-xs text-[#A1A1AA]">
             No uploaded images yet.
           </Text>
         ) : (
@@ -168,12 +175,12 @@ export function AssetsPanel({
             {assets.map((asset) => (
               <View
                 key={asset.id}
-                className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+                className="rounded-xl border border-[#262626] bg-[#0A0A0A] overflow-hidden"
               >
                 <Pressable
                   onPress={() => onSelectAsset(asset)}
                   accessibilityLabel={`Select ${asset.alt || "image"}`}
-                  className="aspect-square bg-slate-100"
+                  className="aspect-square bg-[#121212]"
                 >
                   {Platform.OS === "web" && (
                     <img
@@ -191,7 +198,7 @@ export function AssetsPanel({
                   )}
                 </Pressable>
                 <View className="flex-row items-center justify-between px-2 py-1">
-                  <Text className="text-[10px] font-bold text-slate-500 flex-1" numberOfLines={1}>
+                  <Text className="text-[10px] font-bold text-[#A1A1AA] flex-1" numberOfLines={1}>
                     {asset.width ? `${asset.width}×${asset.height}` : "Image"}
                   </Text>
                   <Pressable
@@ -199,7 +206,7 @@ export function AssetsPanel({
                     accessibilityLabel="Delete asset"
                     className="min-h-[44px] min-w-[44px] items-center justify-center"
                   >
-                    <Trash2 size={13} color="#E11D48" />
+                    <Trash2 size={13} color="#FFFFFF" />
                   </Pressable>
                 </View>
               </View>
@@ -207,8 +214,8 @@ export function AssetsPanel({
           </View>
         )}
 
-        <View className="mt-4 pt-3 border-t border-slate-200 gap-2">
-          <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+        <View className="mt-4 pt-3 border-t border-[#262626] gap-2">
+          <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
             Built-in Artwork (Read-only)
           </Text>
           {BUILTIN_ASSETS.map((b) => (
@@ -216,12 +223,12 @@ export function AssetsPanel({
               key={b.id}
               disabled={!onSelectBuiltin}
               onPress={() => onSelectBuiltin?.(b)}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex-row items-center gap-2"
+              className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-2 flex-row items-center gap-2"
             >
               {Platform.OS === "web" && (
                 <img
                   src={b.url}
-                  alt={b.label}
+                  alt={b?.label ?? ""}
                   loading="lazy"
                   style={{
                     width: 40,
@@ -232,10 +239,10 @@ export function AssetsPanel({
                 />
               )}
               <View className="flex-1 min-w-0">
-                <Text className="text-[11px] font-bold text-slate-700" numberOfLines={1}>
-                  {b.label}
+                <Text className="text-[11px] font-bold text-[#FFFFFF]" numberOfLines={1}>
+                  {b?.label ?? ""}
                 </Text>
-                <Text className="text-[10px] text-slate-400">
+                <Text className="text-[10px] text-[#A1A1AA]">
                   {b.width}×{b.height}
                 </Text>
               </View>

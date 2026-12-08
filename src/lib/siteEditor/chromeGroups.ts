@@ -798,7 +798,7 @@ export function buildFooterGroupElements(
       elList.push({
         id: `ftr_lnk_${lnk.id}_${suffix}`,
         kind: "text",
-        name: `Footer ${lnk.label}`,
+        name: `Footer ${lnk?.label ?? "Link"}`,
         groupId: FOOTER_GROUP_ID,
         x: col2X + col * 130,
         y: cardY + 60 + row * 32,
@@ -810,7 +810,7 @@ export function buildFooterGroupElements(
         locked: false,
         hidden: ftrHidden,
         props: sanitizeElementProps("text", {
-          text: lnk.label,
+          text: lnk?.label ?? "Link",
           fontSize: 13.5,
           fontWeight: "700",
           color: "#1E293B",

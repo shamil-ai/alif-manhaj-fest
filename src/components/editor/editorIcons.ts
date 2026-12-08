@@ -20,11 +20,12 @@ export const EDITOR_ICONS: Record<EditorIconKey, EditorIconEntry> = Object.fromE
 ) as Record<EditorIconKey, EditorIconEntry>;
 
 export function getEditorIcon(key: EditorIconKey): EditorIconComponent {
-  return TOOL_ICON_REGISTRY[key].icon;
+  const item = TOOL_ICON_REGISTRY[key] ?? TOOL_ICON_REGISTRY["action.more"];
+  return item.icon;
 }
 
 export function getEditorIconMeta(key: EditorIconKey): EditorIconEntry {
-  const item = TOOL_ICON_REGISTRY[key];
+  const item = TOOL_ICON_REGISTRY[key] ?? TOOL_ICON_REGISTRY["action.more"];
   return { ...item, component: item.icon };
 }
 

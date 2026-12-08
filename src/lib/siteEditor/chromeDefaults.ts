@@ -412,12 +412,13 @@ export function splitChromeLayerItem(
   const idx = items.findIndex((i) => i.id === itemId);
   if (idx < 0) return items;
   const target = items[idx];
+  const rawLabel = typeof target?.label === "string" ? target.label : "";
 
-  const delimiterMatch = target.label.includes("\n")
-    ? target.label.split(/\r?\n+/)
-    : /[•—|]/.test(target.label)
-    ? target.label.split(/\s*[•—|]\s*/)
-    : target.label.trim().split(/\s+/);
+  const delimiterMatch = rawLabel.includes("\n")
+    ? rawLabel.split(/\r?\n+/)
+    : /[•—|]/.test(rawLabel)
+    ? rawLabel.split(/\s*[•—|]\s*/)
+    : rawLabel.trim().split(/\s+/);
 
   const parts = delimiterMatch.map((p) => p.trim()).filter(Boolean);
   if (parts.length <= 1) {

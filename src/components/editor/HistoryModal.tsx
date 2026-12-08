@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronLeft,
+  Clock,
+  Eye,
+  Monitor,
+  Plus,
+  RotateCcw,
+  Smartphone,
+  SpinningLoader,
+  X,
+} from "@/components/editor/icons";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 import { SectionRenderer } from "@/components/site/SectionRenderer";
 import {
@@ -71,29 +82,37 @@ export function HistoryModal({
       style={{
         position: "fixed" as never,
         inset: 0,
-        backgroundColor: "rgba(15, 23, 42, 0.5)",
+        backgroundColor: "rgba(0, 0, 0, 0.78)",
         zIndex: 220,
         alignItems: "center",
         justifyContent: "center",
         padding: 16,
       }}
     >
-      <View className="w-full max-w-2xl max-h-[85vh] rounded-3xl bg-white border border-slate-200 p-5 gap-3 shadow-2xl">
+      <View className="w-full max-w-2xl max-h-[85vh] rounded-3xl bg-[#0A0A0A] border border-[#262626] p-5 gap-3 shadow-2xl">
         <View className="flex-row items-center justify-between">
-          <Text className="text-base font-black text-[#0F172A]">
-            {previewVer
-              ? `Previewing Version v${previewVer.version_no}`
-              : "Version History"}
-          </Text>
+          <View className="flex-row items-center gap-2">
+            <Clock size={18} color="#FFFFFF" />
+            <Text className="text-base font-black text-[#FFFFFF]">
+              {previewVer
+                ? `Previewing Version v${previewVer.version_no}`
+                : "Version History"}
+            </Text>
+          </View>
           <View className="flex-row gap-2">
             {previewVer && (
               <Pressable
                 onPress={() =>
                   setPreviewBp((b) => (b === "mobile" ? "desktop" : "mobile"))
                 }
-                className="min-h-[44px] px-3 items-center justify-center rounded-xl bg-[#0038FF]/10"
+                className="min-h-[44px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl border border-[#333333] bg-[#121212]"
               >
-                <Text className="text-xs font-extrabold text-[#0038FF]">
+                {previewBp === "mobile" ? (
+                  <Smartphone size={14} color="#FFFFFF" />
+                ) : (
+                  <Monitor size={14} color="#FFFFFF" />
+                )}
+                <Text className="text-xs font-extrabold text-[#FFFFFF]">
                   {previewBp === "mobile" ? "Mobile 390" : "Desktop 1280"}
                 </Text>
               </Pressable>
@@ -103,9 +122,14 @@ export function HistoryModal({
                 if (previewVer) setPreviewVer(null);
                 else onClose();
               }}
-              className="min-h-[44px] px-3 items-center justify-center rounded-xl bg-slate-100"
+              className="min-h-[44px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl border border-[#262626] bg-[#121212]"
             >
-              <Text className="text-xs font-bold text-slate-700">
+              {previewVer ? (
+                <ChevronLeft size={14} color="#FFFFFF" />
+              ) : (
+                <X size={14} color="#FFFFFF" />
+              )}
+              <Text className="text-xs font-bold text-[#FFFFFF]">
                 {previewVer ? "Back" : "Close"}
               </Text>
             </Pressable>
@@ -114,16 +138,16 @@ export function HistoryModal({
 
         {!previewVer && (
           <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-row gap-1.5 rounded-xl bg-slate-100 p-1">
+            <View className="flex-row gap-1.5 rounded-xl bg-[#121212] border border-[#262626] p-1">
               <Pressable
                 onPress={() => setTab("versions")}
                 className={`px-3 py-1.5 rounded-lg ${
-                  tab === "versions" ? "bg-[#0038FF]" : ""
+                  tab === "versions" ? "bg-[#FFFFFF]" : ""
                 }`}
               >
                 <Text
                   className={`text-xs font-extrabold ${
-                    tab === "versions" ? "text-white" : "text-slate-600"
+                    tab === "versions" ? "text-[#000000]" : "text-[#A1A1AA]"
                   }`}
                 >
                   Published Versions ({versions.length})
@@ -132,12 +156,12 @@ export function HistoryModal({
               <Pressable
                 onPress={() => setTab("snapshots")}
                 className={`px-3 py-1.5 rounded-lg ${
-                  tab === "snapshots" ? "bg-[#0038FF]" : ""
+                  tab === "snapshots" ? "bg-[#FFFFFF]" : ""
                 }`}
               >
                 <Text
                   className={`text-xs font-extrabold ${
-                    tab === "snapshots" ? "text-white" : "text-slate-600"
+                    tab === "snapshots" ? "text-[#000000]" : "text-[#A1A1AA]"
                   }`}
                 >
                   Auto-Snapshots ({autoSnapshots.length})
@@ -149,23 +173,24 @@ export function HistoryModal({
                 captureSnapshot("Manual Checkpoint");
                 setTab("snapshots");
               }}
-              className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200"
+              className="px-3 py-2 rounded-xl bg-[#121212] border border-[#333333] flex-row items-center gap-1.5"
             >
-              <Text className="text-[11px] font-extrabold text-[#059669]">
-                + Save Snapshot
+              <Plus size={13} color="#FFFFFF" />
+              <Text className="text-[11px] font-extrabold text-[#FFFFFF]">
+                Save Snapshot
               </Text>
             </Pressable>
           </View>
         )}
 
         {error && (
-          <View className="rounded-xl border border-rose-200 bg-rose-50 p-2.5">
-            <Text className="text-xs font-bold text-rose-700">{error}</Text>
+          <View className="rounded-xl border border-[#333333] bg-[#121212] p-2.5">
+            <Text className="text-xs font-bold text-[#FFFFFF]">{error}</Text>
           </View>
         )}
 
         {previewVer ? (
-          <ScrollView className="flex-1 border border-slate-200 rounded-2xl bg-slate-50 p-2">
+          <ScrollView className="flex-1 border border-[#262626] rounded-2xl bg-[#121212] p-2">
             <View
               style={{
                 width: "100%",
@@ -182,20 +207,20 @@ export function HistoryModal({
           <ScrollView className="flex-1">
             <View className="gap-2">
               {autoSnapshots.length === 0 ? (
-                <Text className="p-4 text-xs text-slate-500">
+                <Text className="p-4 text-xs text-[#A1A1AA]">
                   Auto-snapshots are saved automatically when drafts save. Tap "+ Save Snapshot" anytime.
                 </Text>
               ) : (
                 autoSnapshots.map((snap) => (
                   <View
                     key={snap.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex-row items-center justify-between gap-2"
+                    className="rounded-2xl border border-[#262626] bg-[#121212] p-3 flex-row items-center justify-between gap-2"
                   >
                     <View className="flex-1 min-w-0">
-                      <Text className="text-xs font-black text-[#0F172A]">
-                        {snap.label}
+                      <Text className="text-xs font-black text-[#FFFFFF]">
+                        {snap?.label ?? "Snapshot"}
                       </Text>
-                      <Text className="text-[11px] text-slate-500">
+                      <Text className="text-[11px] text-[#A1A1AA]">
                         {new Date(snap.timestamp).toLocaleString()}
                       </Text>
                     </View>
@@ -203,9 +228,10 @@ export function HistoryModal({
                       onPress={() => {
                         if (restoreSnapshot(snap.id)) onClose();
                       }}
-                      className="min-h-[38px] px-3 rounded-xl bg-[#0038FF] items-center justify-center"
+                      className="min-h-[38px] px-3 rounded-xl bg-[#FFFFFF] flex-row items-center gap-1.5 justify-center"
                     >
-                      <Text className="text-xs font-extrabold text-white">
+                      <RotateCcw size={13} color="#000000" />
+                      <Text className="text-xs font-extrabold text-[#000000]">
                         Restore Version
                       </Text>
                     </Pressable>
@@ -217,9 +243,12 @@ export function HistoryModal({
         ) : (
           <ScrollView className="flex-1">
             {loading ? (
-              <Text className="p-4 text-xs text-slate-500">
-                Loading version history...
-              </Text>
+              <View className="p-6 flex-row items-center justify-center gap-2">
+                <SpinningLoader size={16} color="#FFFFFF" />
+                <Text className="text-xs font-semibold text-[#A1A1AA]">
+                  Loading version history...
+                </Text>
+              </View>
             ) : (
               <View className="gap-2">
                 {versions.map((v) => {
@@ -228,28 +257,28 @@ export function HistoryModal({
                   return (
                     <View
                       key={v.id}
-                      className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex-row items-center justify-between gap-2"
+                      className="rounded-2xl border border-[#262626] bg-[#121212] p-3 flex-row items-center justify-between gap-2"
                     >
                       <View className="flex-1 min-w-0">
                         <View className="flex-row items-center gap-2">
-                          <Text className="text-xs font-black text-[#0F172A]">
+                          <Text className="text-xs font-black text-[#FFFFFF]">
                             {v.status === "draft"
                               ? "Current Draft"
                               : `v${v.version_no}`}
                           </Text>
                           {isLive && (
-                            <View className="rounded-full bg-[#00A878]/15 px-2 py-0.5">
-                              <Text className="text-[10px] font-extrabold text-[#00A878]">
+                            <View className="rounded-full bg-[#FFFFFF] px-2 py-0.5">
+                              <Text className="text-[10px] font-extrabold text-[#000000]">
                                 LIVE
                               </Text>
                             </View>
                           )}
                         </View>
-                        <Text className="text-[11px] text-slate-500">
+                        <Text className="text-[11px] text-[#A1A1AA]">
                           {new Date(v.created_at).toLocaleString()}
                         </Text>
                         {v.note ? (
-                          <Text className="text-xs text-slate-700 mt-0.5">
+                          <Text className="text-xs text-[#E4E4E7] mt-0.5">
                             {v.note}
                           </Text>
                         ) : null}
@@ -259,17 +288,19 @@ export function HistoryModal({
                         <View className="flex-row gap-1.5">
                           <Pressable
                             onPress={() => setPreviewVer(v)}
-                            className="min-h-[44px] px-3 items-center justify-center rounded-xl border border-slate-200 bg-white"
+                            className="min-h-[44px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl border border-[#333333] bg-[#0A0A0A]"
                           >
-                            <Text className="text-xs font-bold text-slate-700">
+                            <Eye size={13} color="#FFFFFF" />
+                            <Text className="text-xs font-bold text-[#FFFFFF]">
                               Preview
                             </Text>
                           </Pressable>
                           <Pressable
                             onPress={() => handleRestore(v)}
-                            className="min-h-[44px] px-3 items-center justify-center rounded-xl bg-[#0038FF]"
+                            className="min-h-[44px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl bg-[#FFFFFF]"
                           >
-                            <Text className="text-xs font-extrabold text-white">
+                            <RotateCcw size={13} color="#000000" />
+                            <Text className="text-xs font-extrabold text-[#000000]">
                               Restore
                             </Text>
                           </Pressable>

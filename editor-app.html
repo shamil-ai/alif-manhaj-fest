@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
+    />
+    <title>Visual Site Editor — Alif 2K26</title>
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/brand/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex: 1;
+        background-color: #000000;
+        color: #ffffff;
+        overflow: hidden;
+      }
+      @keyframes ed-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+    <script>
+      window.global = window.global || window;
+      window.process = window.process || { env: {} };
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div
+      id="editor-fallback-error"
+      style="display:none;position:fixed;inset:0;z-index:99999;background:#000000;color:#ffffff;font-family:Outfit,Inter,system-ui,sans-serif;align-items:center;justify-content:center;padding:24px;"
+    >
+      <div style="max-width:560px;width:100%;background:#0a0a0a;border:1px solid #262626;border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+        <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#a1a1aa;margin-bottom:8px;">
+          Visual Editor Runtime Error
+        </div>
+        <h2 style="margin:0 0 10px 0;font-size:20px;font-weight:800;color:#ffffff;">
+          Unable to start the Visual Site Editor
+        </h2>
+        <pre
+          id="editor-fallback-error-msg"
+          style="margin:0 0 16px 0;padding:12px;border-radius:10px;background:#000000;border:1px solid #262626;color:#e4e4e7;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;"
+        ></pre>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button
+            type="button"
+            onclick="window.location.reload()"
+            style="padding:10px 16px;border-radius:10px;border:0;background:#ffffff;color:#000000;font-size:13px;font-weight:800;cursor:pointer;"
+          >
+            Reload Editor
+          </button>
+          <a
+            href="/admin.html"
+            style="padding:10px 16px;border-radius:10px;border:1px solid #333333;background:#121212;color:#ffffff;font-size:13px;font-weight:600;text-decoration:none;"
+          >
+            Back to Admin
+          </a>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showFatalEditorError(err) {
+          var box = document.getElementById("editor-fallback-error");
+          var msgEl = document.getElementById("editor-fallback-error-msg");
+          if (!box || !msgEl) return;
+          var text = "";
+          if (err && typeof err === "object") {
+            text = (err.message || String(err)) + (err.stack ? "\n\n" + err.stack : "");
+          } else {
+            text = String(err || "Unknown runtime error");
+          }
+          msgEl.textContent = text;
+          box.style.display = "flex";
+        }
+        window.__showEditorFatalError = showFatalEditorError;
+        window.addEventListener("error", function (event) {
+          var root = document.getElementById("root");
+          if (!root || !root.hasChildNodes()) {
+            showFatalEditorError(event.error || event.message || "Script error");
+          }
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          var root = document.getElementById("root");
+          if (!root || !root.hasChildNodes()) {
+            showFatalEditorError(event.reason || "Unhandled promise rejection");
+          }
+        });
+      })();
+    </script>
+    <script type="module" src="/src/editor-entry.tsx"></script>
+  </body>
+</html>

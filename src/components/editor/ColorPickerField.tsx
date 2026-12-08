@@ -105,7 +105,7 @@ export function ColorPickerField({
 
   return (
     <View className="gap-2">
-      <Text className="text-[10px] font-extrabold uppercase text-[#9AA3B2]">
+      <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
         {label}
       </Text>
 
@@ -121,10 +121,10 @@ export function ColorPickerField({
             style={{
               width: 44,
               height: 44,
-              border: "1px solid #262B36",
+              border: "1px solid #262626",
               borderRadius: 10,
               padding: 2,
-              backgroundColor: "#0F1115",
+              backgroundColor: "#0A0A0A",
               cursor: "pointer",
             }}
           />
@@ -142,8 +142,8 @@ export function ColorPickerField({
           }}
           onBlur={() => setDraftHex(value)}
           placeholder="#0038FF"
-          placeholderTextColor="#64748B"
-          className="flex-1 min-h-[44px] rounded-xl border border-[#262B36] bg-[#0F1115] px-3 text-xs font-bold text-[#E6E9EF]"
+          placeholderTextColor="#71717A"
+          className="flex-1 min-h-[44px] rounded-xl border border-[#262626] bg-[#0A0A0A] px-3 text-xs font-bold text-[#FFFFFF]"
         />
 
         {Platform.OS === "web" &&
@@ -161,20 +161,20 @@ export function ColorPickerField({
                 height: 44,
                 borderRadius: 10,
                 borderWidth: 1,
-                borderColor: eyeMeta.color,
-                backgroundColor: eyeMeta.bgTint,
+                borderColor: "#333333",
+                backgroundColor: "#121212",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <EyeIcon size={16} color={eyeMeta.color} />
+              <EyeIcon size={16} color="#FFFFFF" />
             </Pressable>
           )}
       </View>
 
       {Platform.OS === "web" && (
         <View className="flex-row items-center gap-2">
-          <Text className="text-[10px] font-bold text-[#9AA3B2] w-14">
+          <Text className="text-[10px] font-bold text-[#A1A1AA] w-14">
             Alpha {Math.round(parsed.alpha * 100)}%
           </Text>
           <input
@@ -187,7 +187,7 @@ export function ColorPickerField({
                 formatColorWithAlpha(parsed.hex, Number(e.target.value) / 100)
               )
             }
-            style={{ flex: 1, accentColor: "#3B82F6" }}
+            style={{ flex: 1, accentColor: "#FFFFFF" }}
           />
         </View>
       )}
@@ -245,7 +245,7 @@ export function ColorPickerField({
                 borderRadius: 8,
                 backgroundColor: sw,
                 borderWidth: 1.5,
-                borderColor: "#0038FF",
+                borderColor: "#FFFFFF",
               }}
             />
           </Pressable>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Team Leader Portal — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div class="portal-topbar">
+    <div class="portal-topbar-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="index.html" class="btn btn-outline btn-sm">← Public</a>
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#0F172A;">Team Leader Portal</div>
+          <div id="team-user-badge" style="font-size:11px;font-weight:700;color:#00A878;">Checking session...</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;" id="team-topbar-actions">
+        <button type="button" id="team-signout-btn" class="btn btn-sm" style="background:rgba(230,0,126,0.1);color:#E6007E;">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="page-main" style="padding:24px 0 40px;">
+    <div id="team-auth-gate" class="fest-container-narrow hidden">
+      <div class="fest-glass-section" style="text-align:center;max-width:440px;margin:40px auto;">
+        <h2 class="section-title">Authorized Access Required</h2>
+        <p class="section-subtitle" style="margin-bottom:18px;">Sign in as a Team Leader or Festival Admin to manage team entries.</p>
+        <a href="login.html" class="btn btn-primary">Go to Sign In</a>
+      </div>
+    </div>
+
+    <div id="team-workspace" class="fest-container hidden">
+      <div id="team-feedback" class="feedback-banner hidden"></div>
+
+      <section id="admin-team-picker" class="portal-section-card hidden">
+        <label class="form-label" for="admin-team-select">Admin Team Preview</label>
+        <select id="admin-team-select" class="form-control" style="max-width:340px;"></select>
+      </section>
+
+      <section class="portal-section-card">
+        <h2 id="team-header-title" style="margin:0 0 4px;font-size:19px;font-weight:900;">My Team</h2>
+        <div id="team-header-sub" style="font-size:12.5px;color:#64748B;margin-bottom:14px;"></div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;">
+          <div style="padding:12px 18px;border-radius:16px;background:rgba(0,56,255,0.08);border:1px solid rgba(0,56,255,0.18);">
+            <div id="team-cand-count" class="tabular-nums" style="font-size:22px;font-weight:900;color:#0038FF;">0</div>
+            <div style="font-size:11px;font-weight:700;color:#475569;">Candidates</div>
+          </div>
+          <div style="padding:12px 18px;border-radius:16px;background:rgba(0,168,120,0.08);border:1px solid rgba(0,168,120,0.18);">
+            <div id="team-entry-count" class="tabular-nums" style="font-size:22px;font-weight:900;color:#00A878;">0</div>
+            <div style="font-size:11px;font-weight:700;color:#475569;">Registrations</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-cards-2">
+        <!-- Candidates Roster -->
+        <section class="portal-section-card">
+          <h3 style="margin:0 0 12px;font-size:16px;font-weight:900;">Team Candidates Roster</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            <div style="display:grid;grid-template-columns:110px 1fr;gap:10px;">
+              <div><label class="form-label">Chest #</label><input type="text" id="tc-chest" class="form-control" placeholder="109" /></div>
+              <div><label class="form-label">Full Name</label><input type="text" id="tc-name" class="form-control" placeholder="Student Name" /></div>
+            </div>
+            <div><label class="form-label">Category</label><select id="tc-cat" class="form-control"></select></div>
+            <button type="button" id="tc-add-btn" class="btn btn-primary" style="align-self:flex-start;">Add Team Candidate</button>
+          </div>
+          <div id="tc-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </section>
+
+        <!-- Program Registrations -->
+        <section class="portal-section-card">
+          <h3 style="margin:0 0 12px;font-size:16px;font-weight:900;">Program Registrations</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            <div><label class="form-label">Program Item</label><select id="te-item" class="form-control"></select></div>
+            <div><label class="form-label">Candidate (Individual)</label><select id="te-cand" class="form-control"></select></div>
+            <div><label class="form-label">Group Name (if group item)</label><input type="text" id="te-group" class="form-control" placeholder="Team Squad" /></div>
+            <button type="button" id="te-add-btn" class="btn btn-secondary" style="align-self:flex-start;">Register Entry</button>
+          </div>
+          <div id="te-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const esc = AlifAPI.escapeHtml;
+      const auth = await AlifAPI.getCurrentAuth();
+      const allowed = auth.profile && ["super_admin", "festival_admin", "team_leader"].includes(auth.profile.role_key);
+      if (!allowed) {
+        document.getElementById("team-auth-gate").classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("team-workspace").classList.remove("hidden");
+      document.getElementById("team-user-badge").textContent = `${auth.profile.full_name} • ${auth.profile.role_key.replace("_", " ")}`;
+      if (AlifAPI.isAdminRole(auth.profile.role_key)) {
+        document.getElementById("team-topbar-actions").insertAdjacentHTML("afterbegin", `<a href="admin.html" class="btn btn-outline btn-sm">Admin</a>`);
+      }
+
+      document.getElementById("team-signout-btn").addEventListener("click", async () => {
+        await AlifAPI.signOut();
+        window.location.replace("login.html");
+      });
+
+      function showMsg(t, isErr = false) {
+        const el = document.getElementById("team-feedback");
+        el.textContent = t;
+        el.className = `feedback-banner ${isErr ? "is-error" : "is-success"}`;
+      }
+
+      const [teams, categories, items, festival, leaderboard] = await Promise.all([
+        AlifAPI.getTeams(),
+        AlifAPI.getCategories(),
+        AlifAPI.getItems(),
+        AlifAPI.getActiveFestival(),
+      AlifAPI.getLeaderboard().catch(() => []),
+      ]);
+      const festivalId = festival?.id || AlifAPI.DEFAULT_FESTIVAL_ID;
+
+      let activeTeamId = auth.teamId || (auth.profile.role_key !== "team_leader" ? teams[0]?.id : null);
+      if (auth.profile.role_key !== "team_leader" && teams.length) {
+        document.getElementById("admin-team-picker").classList.remove("hidden");
+        const sel = document.getElementById("admin-team-select");
+        sel.innerHTML = teams.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+        sel.value = activeTeamId;
+        sel.addEventListener("change", () => { activeTeamId = sel.value; loadTeamData(); });
+      }
+
+      document.getElementById("tc-cat").innerHTML = categories.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+      document.getElementById("te-item").innerHTML = items.map((i) => `<option value="${esc(i.id)}">${esc(i.code)} ${esc(i.name)} ${i.is_group ? "(Group)" : ""}</option>`).join("");
+
+      const itemMap = new Map(items.map((i) => [i.id, i]));
+
+      async function loadTeamData() {
+        if (!activeTeamId) {
+          document.getElementById("team-header-title").textContent = "No Team Assigned Yet";
+          return;
+        }
+        const [team, candidates, entries] = await Promise.all([
+          AlifAPI.teamApi.getMyAssignedTeam(activeTeamId),
+          AlifAPI.teamApi.getTeamCandidates(activeTeamId),
+          AlifAPI.teamApi.getTeamEntries(activeTeamId),
+        ]);
+        const standing = leaderboard.find((l) => l.team_id === activeTeamId);
+        document.getElementById("team-header-title").textContent = team ? `${team.name} (${team.code})` : "My Team";
+        document.getElementById("team-header-sub").textContent = standing
+          ? `Current Score: ${standing.total_points} pts • ${standing.first_count}G / ${standing.second_count}S / ${standing.third_count}B`
+          : "Manage your team roster and program entries";
+        document.getElementById("team-cand-count").textContent = candidates.length;
+        document.getElementById("team-entry-count").textContent = entries.length;
+
+        document.getElementById("te-cand").innerHTML = candidates.map((c) => `<option value="${esc(c.id)}">#${esc(c.chest_number)} ${esc(c.full_name)}</option>`).join("");
+
+        const tcList = document.getElementById("tc-list");
+        tcList.innerHTML = "";
+        candidates.forEach((c) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;";
+          row.innerHTML = `<span style="font-size:12.5px;font-weight:800;">#${esc(c.chest_number)} • ${esc(c.full_name)}</span><button type="button" class="btn btn-danger btn-sm">Remove</button>`;
+          row.querySelector("button").addEventListener("click", async () => {
+            try { await AlifAPI.teamApi.deleteTeamCandidate(c.id); loadTeamData(); } catch (err) { showMsg(err.message, true); }
+          });
+          tcList.appendChild(row);
+        });
+
+        const candMap = new Map(candidates.map((c) => [c.id, c]));
+        const teList = document.getElementById("te-list");
+        teList.innerHTML = "";
+        entries.forEach((e) => {
+          const it = itemMap.get(e.item_id);
+          const cd = e.candidate_id ? candMap.get(e.candidate_id) : null;
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;";
+          row.innerHTML = `<div><div style="font-size:12.5px;font-weight:800;">${esc(it?.name || e.item_id)}</div><div style="font-size:11px;color:#64748B;">${cd ? `#${esc(cd.chest_number)} ${esc(cd.full_name)}` : esc(e.group_name || "Group Entry")} • ${esc(e.checkin_status)}</div></div><button type="button" class="btn btn-danger btn-sm">Withdraw</button>`;
+          row.querySelector("button").addEventListener("click", async () => {
+            try { await AlifAPI.teamApi.deleteTeamEntry(e.id); loadTeamData(); } catch (err) { showMsg(err.message, true); }
+          });
+          teList.appendChild(row);
+        });
+      }
+
+      document.getElementById("tc-add-btn").addEventListener("click", async () => {
+        const chest = document.getElementById("tc-chest").value.trim();
+        const name = document.getElementById("tc-name").value.trim();
+        const catId = document.getElementById("tc-cat").value;
+        if (!chest || !name || !catId) return showMsg("Chest #, name, and category are required.", true);
+        try {
+          await AlifAPI.teamApi.createTeamCandidate({ festival_id: festivalId, team_id: activeTeamId, category_id: catId, chest_number: chest, full_name: name });
+          document.getElementById("tc-chest").value = "";
+          document.getElementById("tc-name").value = "";
+          showMsg("Team candidate added.");
+          loadTeamData();
+        } catch (err) { showMsg(err.message, true); }
+      });
+
+      document.getElementById("te-add-btn").addEventListener("click", async () => {
+        const itemId = document.getElementById("te-item").value;
+        const item = itemMap.get(itemId);
+        const candId = document.getElementById("te-cand").value;
+        const groupName = document.getElementById("te-group").value.trim();
+        if (!item) return showMsg("Select a program item.", true);
+        if (!item.is_group && !candId) return showMsg("Select a candidate for this individual item.", true);
+        try {
+          await AlifAPI.teamApi.createTeamEntry({
+            festival_id: festivalId,
+            team_id: activeTeamId,
+            item_id: item.id,
+            candidate_id: item.is_group ? null : candId,
+            entry_kind: item.is_group ? "group" : "individual",
+            group_name: item.is_group ? groupName || "Team Squad" : null,
+          });
+          document.getElementById("te-group").value = "";
+          showMsg("Program registration submitted.");
+          loadTeamData();
+        } catch (err) { showMsg(err.message, true); }
+      });
+
+      loadTeamData();
+    });
+  </script>
+</body>
+</html>

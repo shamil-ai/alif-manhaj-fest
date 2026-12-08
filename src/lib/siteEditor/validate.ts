@@ -18,6 +18,9 @@ import type {
   Fx,
   ProStyleConfig,
   Pt,
+  ResponsiveBreakpointKey,
+  ResponsiveElementOverride,
+  ResponsiveSectionOverride,
   SiteDocument,
   SiteElement,
   SiteElementKind,
@@ -96,6 +99,11 @@ const VALID_SMART_TYPES = new Set([
   "accordion",
   "divider",
   "embed",
+  "nav-pointer-tab",
+  "nav-search",
+  "nav-mobile-toggle",
+  "world-map-svg",
+  "trust-badge",
 ]);
 
 const VALID_BLEND_MODES: ReadonlySet<string> = new Set([
@@ -702,6 +710,40 @@ export function sanitizeElementProps(
             answer: stripHtmlRisk(a.answer ?? "Answer", 800),
           }))
       : undefined,
+    navVariant:
+      typeof p.navVariant === "string"
+        ? p.navVariant.slice(0, 32)
+        : undefined,
+    active: p.active !== undefined ? Boolean(p.active) : undefined,
+    showDot: p.showDot !== undefined ? Boolean(p.showDot) : undefined,
+    pointer:
+      p.pointer === "down" || p.pointer === "right" || p.pointer === "none"
+        ? p.pointer
+        : undefined,
+    badgeStyle:
+      typeof p.badgeStyle === "string" ? p.badgeStyle.slice(0, 24) : undefined,
+    navGroupTag:
+      typeof p.navGroupTag === "string"
+        ? p.navGroupTag.slice(0, 40)
+        : undefined,
+    menuItems: Array.isArray(p.menuItems)
+      ? p.menuItems
+          .filter((m): m is Record<string, unknown> => isRecord(m))
+          .slice(0, 12)
+          .map((m) => ({
+            label: stripHtmlRisk(m.label ?? "Menu", 60),
+            href:
+              sanitizeLink({
+                href: typeof m.href === "string" ? m.href : "/",
+              })?.href ?? "/",
+            sublabels: Array.isArray(m.sublabels)
+              ? m.sublabels
+                  .filter((x): x is string => typeof x === "string")
+                  .slice(0, 8)
+                  .map((s) => stripHtmlRisk(s, 40))
+              : undefined,
+          }))
+      : undefined,
   };
   if (link) out.link = link;
   return out;
@@ -763,6 +805,9 @@ function sanitizeBackground(raw: unknown): ArtboardBackground | undefined {
       x: clampNum(raw.position.x, 0, 100, 50),
       y: clampNum(raw.position.y, 0, 100, 50),
     };
+  }
+  if (raw.locked !== undefined) {
+    out.locked = Boolean(raw.locked);
   }
   if (isRecord(raw.overlay) && isValidColor(raw.overlay.color)) {
     out.overlay = {
@@ -1125,9 +1170,15 @@ export function sanitizeFx(raw: unknown): Fx | undefined {
       ...(typeof raw.glass.presetId === "string"
         ? { presetId: raw.glass.presetId.slice(0, 64) }
         : {}),
+      ...(raw.glass.backdropCard !== undefined
+        ? { backdropCard: Boolean(raw.glass.backdropCard) }
+        : {}),
       blur: clampNum(raw.glass.blur, 0, 48, 16),
       transparency: clampNum(raw.glass.transparency, 0, 100, 22),
       bevelShine: clampNum(raw.glass.bevelShine, 0, 100, 65),
+      ...(raw.glass.depth3d !== undefined
+        ? { depth3d: clampNum(raw.glass.depth3d, 0, 100, 50) }
+        : {}),
       glareAngle: clampNum(raw.glass.glareAngle, 0, 360, 135),
       glareIntensity: clampNum(raw.glass.glareIntensity, 0, 100, 40),
       refraction: clampNum(raw.glass.refraction, 0, 48, 8),
@@ -1610,6 +1661,8 @@ function validateElement(
     };
   }
 
+  const responsiveOverrides = sanitizeElementResponsiveOverrides(el.responsiveOverrides);
+
   return {
     id: el.id as string,
     kind: el.kind as SiteElementKind,
@@ -1644,6 +1697,7 @@ function validateElement(
     ...(typography ? { typography } : {}),
     ...(proStyle ? { proStyle } : {}),
     ...(anim ? { anim } : {}),
+    ...(responsiveOverrides ? { responsiveOverrides } : {}),
     props: sanitizeElementProps(el.kind as SiteElementKind, el.props),
     ...(fx ? { fx } : {}),
   };
@@ -1740,6 +1794,45 @@ function validateArtboard(
   };
 }
 
+function sanitizeElementResponsiveOverrides(
+  raw: unknown
+): Partial<Record<ResponsiveBreakpointKey, ResponsiveElementOverride>> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Partial<Record<ResponsiveBreakpointKey, ResponsiveElementOverride>> = {};
+  for (const bp of ["mobile", "tablet", "desktop"] as const) {
+    const ov = raw[bp];
+    if (!isRecord(ov)) continue;
+    const clean: ResponsiveElementOverride = {};
+    if (isFiniteNum(ov.x)) clean.x = clampNum(ov.x, -10000, 10000, 0);
+    if (isFiniteNum(ov.y)) clean.y = clampNum(ov.y, -10000, 10000, 0);
+    if (isFiniteNum(ov.w)) clean.w = clampNum(ov.w, 1, 10000, 100);
+    if (isFiniteNum(ov.h)) clean.h = clampNum(ov.h, 1, 10000, 40);
+    if (isFiniteNum(ov.rotation)) clean.rotation = clampNum(ov.rotation, -360, 360, 0);
+    if (isFiniteNum(ov.opacity)) clean.opacity = clampNum(ov.opacity, 0, 1, 1);
+    if (typeof ov.hidden === "boolean") clean.hidden = ov.hidden;
+    if (isFiniteNum(ov.fontSize)) clean.fontSize = clampNum(ov.fontSize, 6, 400, 16);
+    if (isValidColor(ov.color)) clean.color = ov.color.trim();
+    if (Object.keys(clean).length > 0) out[bp] = clean;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeSectionResponsiveOverrides(
+  raw: unknown
+): Partial<Record<ResponsiveBreakpointKey, ResponsiveSectionOverride>> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Partial<Record<ResponsiveBreakpointKey, ResponsiveSectionOverride>> = {};
+  for (const bp of ["mobile", "tablet", "desktop"] as const) {
+    const ov = raw[bp];
+    if (!isRecord(ov)) continue;
+    const clean: ResponsiveSectionOverride = {};
+    if (isFiniteNum(ov.width)) clean.width = clampNum(ov.width, 240, 10000, 390);
+    if (isFiniteNum(ov.height)) clean.height = clampNum(ov.height, 40, 10000, 480);
+    if (Object.keys(clean).length > 0) out[bp] = clean;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function validateSection(
   sec: unknown,
   path: string,
@@ -1785,6 +1878,14 @@ function validateSection(
       `${path}.artboards.mobile`,
       errors
     );
+    const tablet =
+      sec.artboards.tablet !== undefined
+        ? validateArtboard(
+            sec.artboards.tablet,
+            `${path}.artboards.tablet`,
+            errors
+          )
+        : undefined;
     const desktop =
       sec.artboards.desktop !== undefined
         ? validateArtboard(
@@ -1795,12 +1896,18 @@ function validateSection(
         : undefined;
 
     if (errors.length > 0 || !mobile) return null;
+    const secOverrides = sanitizeSectionResponsiveOverrides(sec.responsiveOverrides);
     const out: SiteSection = {
       id: sec.id as string,
       name: sec.name as string,
       visible: Boolean(sec.visible),
       kind: "artboard",
-      artboards: desktop ? { mobile, desktop } : { mobile },
+      artboards: {
+        mobile,
+        ...(tablet ? { tablet } : {}),
+        ...(desktop ? { desktop } : {}),
+      },
+      ...(secOverrides ? { responsiveOverrides: secOverrides } : {}),
     };
     if (
       isRecord(sec.origin) &&
@@ -1967,6 +2074,10 @@ export function validateSiteDocument(
     schema: 1,
     sections,
   };
+
+  if (typeof doc.responsiveSyncEnabled === "boolean") {
+    sanitizedDoc.responsiveSyncEnabled = doc.responsiveSyncEnabled;
+  }
 
   if (doc.chromeMigrated === true) {
     sanitizedDoc.chromeMigrated = true;

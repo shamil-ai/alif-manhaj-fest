@@ -268,8 +268,8 @@ export function BlendModeDrawer({ ctx }: DrawerProps) {
                   accessibilityLabel={`Blend mode ${m.label}`}
                   className={`min-h-[44px] flex-row items-center gap-2 px-2.5 py-1.5 rounded-xl border ${
                     active
-                      ? "border-[#3B82F6] bg-[#3B82F6]/20"
-                      : "border-[#262B36] bg-[#0F1115]"
+                      ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                      : "border-[#262626] bg-[#121212]"
                   }`}
                 >
                   {/* Live composite thumbnail */}
@@ -297,10 +297,10 @@ export function BlendModeDrawer({ ctx }: DrawerProps) {
                   </div>
                   <Text
                     className={`text-xs font-bold ${
-                      active ? "text-[#E6E9EF]" : "text-[#9AA3B2]"
+                      active ? "text-[#000000]" : "text-[#FFFFFF]"
                     }`}
                   >
-                    {m.label}
+                    {m?.label ?? ""}
                   </Text>
                 </Pressable>
               );

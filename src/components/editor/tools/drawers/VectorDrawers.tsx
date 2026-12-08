@@ -21,21 +21,20 @@ import {
 export function StickersDrawer({ ctx }: DrawerProps) {
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<string>("Glass & Bubbles");
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section;
-  const ab = resolved?.artboard;
-  if (!sec || !ab) return null;
 
   const filtered = STICKER_REGISTRY.filter((s) => {
     const matchQuery =
       !query.trim() ||
-      s.label.toLowerCase().includes(query.toLowerCase()) ||
+      (s.label ?? "").toLowerCase().includes(query.toLowerCase()) ||
       s.category.toLowerCase().includes(query.toLowerCase());
     if (query.trim()) return matchQuery;
     return cat === "All" || s.category === cat;
   }).slice(0, 32);
 
   const insertSticker = (stickerId: string, label: string) => {
+    const resolved = ctx.ensureEditableArtboard();
+    if (!resolved) return;
+    const { section: sec, artboard: ab } = resolved;
     const def = STICKER_REGISTRY.find((s) => s.id === stickerId);
     const maxZ = ab.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
     const el: SiteElement = {
@@ -105,16 +104,14 @@ export function StickersDrawer({ ctx }: DrawerProps) {
 }
 
 export function ArrowDrawer({ ctx }: DrawerProps) {
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section;
-  const ab = resolved?.artboard;
   const [color, setColor] = useState("#3B82F6");
   const [thickness, setThickness] = useState(4);
   const [endHead, setEndHead] = useState<"triangle" | "open" | "circle" | "diamond" | "bar">("triangle");
 
-  if (!sec || !ab) return null;
-
   const insertArrow = () => {
+    const resolved = ctx.ensureEditableArtboard();
+    if (!resolved) return;
+    const { section: sec, artboard: ab } = resolved;
     const maxZ = ab.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
     const el: SiteElement = {
       id: makeEditorId("el"),
@@ -158,16 +155,13 @@ export function ArrowDrawer({ ctx }: DrawerProps) {
 
 export function DrawDrawer({ ctx }: DrawerProps) {
   const setInteractiveTool = useEditorStore((s) => s.setInteractiveTool);
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section;
-  const ab = resolved?.artboard;
-
-  if (!sec || !ab) return null;
 
   const startLiveDraw = () => {
+    const resolved = ctx.ensureEditableArtboard();
+    if (!resolved) return;
     setInteractiveTool({
       mode: "draw",
-      sectionId: sec.id,
+      sectionId: resolved.section.id,
       elementId:
         ctx.selectedElement?.kind === "draw" ? ctx.selectedElement.id : undefined,
     });
@@ -195,15 +189,13 @@ export function DrawDrawer({ ctx }: DrawerProps) {
 
 export function BezierDrawer({ ctx }: DrawerProps) {
   const setInteractiveTool = useEditorStore((s) => s.setInteractiveTool);
-  const resolved = ctx.ensureEditableArtboard();
-  const sec = resolved?.section;
-  const ab = resolved?.artboard;
-  if (!sec || !ab) return null;
 
   const startBezierTool = () => {
+    const resolved = ctx.ensureEditableArtboard();
+    if (!resolved) return;
     setInteractiveTool({
       mode: "bezier",
-      sectionId: sec.id,
+      sectionId: resolved.section.id,
       elementId:
         ctx.selectedElement?.kind === "path" &&
         ctx.selectedElement.props.variant === "bezier"
@@ -214,6 +206,9 @@ export function BezierDrawer({ ctx }: DrawerProps) {
   };
 
   const insertCurvedPreset = (preset: "arc" | "wave" | "loop") => {
+    const resolved = ctx.ensureEditableArtboard();
+    if (!resolved) return;
+    const { section: sec, artboard: ab } = resolved;
     const maxZ = ab.elements.reduce((m, e) => Math.max(m, e.z), 0) + 1;
     const anchors =
       preset === "arc"

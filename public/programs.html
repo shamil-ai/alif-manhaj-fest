@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Programs — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div id="custom-published-sections"></div>
+
+    <div class="fest-container">
+      <section class="fest-glass-section">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow" style="color:#E6007E;">• COMPETITION DIRECTORY</div>
+            <h1 class="section-title">Programs</h1>
+          </div>
+          <div id="type-pills" class="filter-pills-row">
+            <button type="button" class="filter-pill is-active-pink" data-type="all">All Events</button>
+            <button type="button" class="filter-pill" data-type="stage">Stage Events</button>
+            <button type="button" class="filter-pill" data-type="off_stage">Off-Stage &amp; Literary</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:22px;">
+          <div class="search-input-box" style="width:100%;">
+            <span style="color:#0038FF;">🔍</span>
+            <input type="text" id="prog-search" placeholder="Search programs by title or code..." />
+          </div>
+          <div id="cat-pills" class="filter-pills-row"></div>
+        </div>
+
+        <div id="programs-content">
+          <div style="padding:30px;text-align:center;color:#64748B;">Loading programs...</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const esc = AlifAPI.escapeHtml;
+      const CAT_COLORS = ["#0038FF", "#E6007E", "#00A878", "#FF5500", "#FFD100", "#0D9488"];
+      let categories = [], items = [];
+      let selectedType = new URLSearchParams(window.location.search).get("type") || "all";
+      let selectedCat = "all", query = "";
+
+      function cardHtml(item, meta) {
+        return `
+          <div class="fest-squircle-card" style="padding:18px;border-left:5px solid ${meta.color};display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="badge-pill" style="background:${meta.color}18;color:${meta.color === "#FFD100" ? "#B45309" : meta.color};">${esc(item.code)}</span>
+              <span style="font-size:11px;font-weight:700;color:#475569;">${item.is_group ? `Group (${item.max_participants})` : "Individual"}</span>
+            </div>
+            <div style="font-size:16px;font-weight:800;color:#0F172A;">${esc(item.name)}</div>
+            ${item.name_ar ? `<div class="font-ar" style="font-size:14px;color:#FF5500;">${esc(item.name_ar)}</div>` : ""}
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#64748B;">${esc(meta.name)}</div>
+          </div>`;
+      }
+
+      function render() {
+        document.querySelectorAll("#type-pills [data-type]").forEach((btn) => {
+          btn.className = `filter-pill ${btn.getAttribute("data-type") === selectedType ? "is-active-pink" : ""}`;
+        });
+
+        const catPills = document.getElementById("cat-pills");
+        catPills.innerHTML = [
+          `<button type="button" class="filter-pill ${selectedCat === "all" ? "is-active" : ""}" data-cat="all">All Categories</button>`,
+          ...categories.map((c) => `<button type="button" class="filter-pill ${selectedCat === c.id ? "is-active" : ""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`),
+        ].join("");
+        catPills.querySelectorAll("[data-cat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedCat = btn.getAttribute("data-cat");
+            render();
+          });
+        });
+
+        const metaMap = {};
+        categories.forEach((c, idx) => {
+          metaMap[c.id] = { name: c.name, color: CAT_COLORS[idx % CAT_COLORS.length] };
+        });
+
+        const q = query.trim().toLowerCase();
+        const filtered = items.filter((it) => {
+          if (selectedCat !== "all" && it.category_id !== selectedCat) return false;
+          if (selectedType !== "all" && it.item_type !== selectedType) return false;
+          if (q && !`${it.name} ${it.name_ar || ""} ${it.code}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const stageItems = filtered.filter((i) => i.item_type === "stage");
+        const offItems = filtered.filter((i) => i.item_type === "off_stage");
+
+        const host = document.getElementById("programs-content");
+        if (!filtered.length) {
+          host.innerHTML = `<div style="padding:30px;text-align:center;color:#64748B;">No programs match your filter.</div>`;
+          return;
+        }
+
+        let html = "";
+        if (stageItems.length) {
+          html += `<h2 style="margin:0 0 12px;font-size:18px;font-weight:800;color:#0038FF;">Stage Events (${stageItems.length})</h2>
+                   <div class="grid-cards-3" style="margin-bottom:28px;">${stageItems.map((it) => cardHtml(it, metaMap[it.category_id] || { name: "General", color: "#0038FF" })).join("")}</div>`;
+        }
+        if (offItems.length) {
+          html += `<h2 style="margin:0 0 12px;font-size:18px;font-weight:800;color:#00A878;">Off-Stage &amp; Literary (${offItems.length})</h2>
+                   <div class="grid-cards-3">${offItems.map((it) => cardHtml(it, metaMap[it.category_id] || { name: "General", color: "#00A878" })).join("")}</div>`;
+        }
+        host.innerHTML = html;
+      }
+
+      document.querySelectorAll("#type-pills [data-type]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedType = btn.getAttribute("data-type");
+          render();
+        });
+      });
+      document.getElementById("prog-search").addEventListener("input", (e) => {
+        query = e.target.value;
+        render();
+      });
+
+      Promise.all([AlifAPI.getCategories(), AlifAPI.getItems()])
+        .then(([cats, list]) => {
+          categories = cats;
+          items = list;
+          render();
+        })
+        .catch((err) => {
+          document.getElementById("programs-content").innerHTML = `<div style="color:#E11D48;padding:20px;">${esc(err.message)}</div>`;
+        });
+      AlifLayout.renderPublishedSiteCustomizations("programs");
+    });
+  </script>
+</body>
+</html>

@@ -104,12 +104,12 @@ export function CanvaTextFormatDrawer({ ctx }: DrawerProps) {
       }}
       className={
         "flex-1 min-h-[42px] rounded-2xl border items-center justify-center " +
-        (active ? "bg-[#3B82F6]/20 border-[#3B82F6]" : "bg-[#0F1115] border-[#262B36]")
+        (active ? "bg-[#FFFFFF] border-[#FFFFFF]" : "bg-[#121212] border-[#262626]")
       }
     >
       <Text
         style={extraStyle as never}
-        className={"text-sm font-black " + (active ? "text-white" : "text-[#CBD5E1]")}
+        className={"text-sm font-black " + (active ? "text-[#000000]" : "text-[#FFFFFF]")}
       >
         {label}
       </Text>

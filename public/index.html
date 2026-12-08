@@ -1,192 +1,401 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
-    />
-    <title>Alif 2k26 — Manhaj Art Fiesta</title>
-    <meta
-      name="description"
-      content="Al Manhajul Hidaya Da'wa Campus — Alif 2k26 (Manhaj Art Fiesta). Live Results, Standings, Individual Champions, Schedule & Gallery."
-    />
-    <meta name="theme-color" content="#0038FF" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Alif 2k26" />
-    <meta property="og:title" content="Alif 2k26 — Manhaj Art Fiesta" />
-    <meta
-      property="og:description"
-      content="Al Manhajul Hidaya Da'wa Campus — Live competition results, team standings, stage schedules, and media."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="/brand/og-banner.png" />
-
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preload" as="image" href="/brand/logo.webp" fetchpriority="high" />
-    <link rel="preload" as="image" href="/images/alif-botanical-bg.webp" fetchpriority="high" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon-180.png" />
-    <link rel="apple-touch-icon" sizes="167x167" href="/brand/apple-touch-icon-167.png" />
-    <link rel="apple-touch-icon" sizes="152x152" href="/brand/apple-touch-icon-152.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-
-    <script>
-      (() => {
-        try {
-          var rawPath = (window.location.pathname || "/").toLowerCase();
-          var path = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : "/";
-          var isPrivate =
-            path === "/admin" ||
-            path.indexOf("/admin/") === 0 ||
-            path === "/team" ||
-            path.indexOf("/team/") === 0 ||
-            path === "/judge" ||
-            path.indexOf("/judge/") === 0 ||
-            path === "/candidate" ||
-            path === "/login" ||
-            path.indexOf("/login/") === 0;
-
-          if (isPrivate) {
-            document.documentElement.setAttribute("data-private-loading", "1");
-          } else {
-            document.documentElement.setAttribute("data-public-route", "1");
-          }
-
-          var rawCurtain = window.sessionStorage && window.sessionStorage.getItem("conso_curtain");
-          if (rawCurtain) {
-            var parsed = JSON.parse(rawCurtain);
-            if (parsed && typeof parsed.ts === "number" && Date.now() - parsed.ts < 5500) {
-              document.documentElement.setAttribute("data-conso-curtain-pending", "1");
-            } else {
-              window.sessionStorage.removeItem("conso_curtain");
-            }
-          }
-        } catch (e) {
-          document.documentElement.setAttribute("data-public-route", "1");
-        }
-      })();
-    </script>
-
-    <script defer src="/festival-curtain.js"></script>
-
-    <style id="expo-reset">
-      html,
-      body,
-      #root {
-        height: 100%;
-        display: flex;
-        flex: 1;
-        background-color: #FFFDF7;
-        color: #0F172A;
-      }
-      body {
-        overflow: hidden;
-        margin: 0;
-      }
-      #portal-bootstrap-loader {
-        display: none;
-      }
-      html[data-public-route] #portal-bootstrap-loader {
-        display: none !important;
-      }
-      html[data-private-loading] #portal-bootstrap-loader {
-        display: flex;
-        position: fixed;
-        inset: 0;
-        z-index: 99999;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 18px;
-        background: radial-gradient(circle at 50% 25%, #FFFBEB 0%, #EEF4FF 55%, #E6FBF4 100%);
-      }
-      html[data-conso-curtain-pending]::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: 99989;
-        background: rgba(255, 253, 247, 0.94);
-        pointer-events: none;
-      }
-      .bootstrap-logo {
-        position: relative;
-        width: 250px;
-        height: 118px;
-      }
-      .bootstrap-logo img {
-        position: absolute;
-        top: 0;
-        width: 20%;
-        height: 100%;
-        object-fit: contain;
-        opacity: 0;
-        animation: portal-wave 2s ease-in-out infinite;
-      }
-      .bootstrap-caption {
-        font-family: "Outfit", "Inter", system-ui, sans-serif;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        color: #0038FF;
-      }
-      @keyframes portal-wave {
-        0% {
-          opacity: 0;
-          transform: translateY(10px) scale(0.96);
-        }
-        20%,
-        70% {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-        100% {
-          opacity: 0;
-          transform: translateY(-4px) scale(0.98);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .bootstrap-logo img {
-          animation: none;
-          opacity: 1;
-        }
-      }
-      @media print {
-        html,
-        body,
-        #root {
-          height: auto !important;
-          display: block !important;
-          overflow: visible !important;
-          background: #ffffff !important;
-          color: #000000 !important;
-        }
-        #portal-bootstrap-loader {
-          display: none !important;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <div id="portal-bootstrap-loader" role="status" aria-label="Loading Alif 2k26 Portal">
-      <div class="bootstrap-logo">
-        <img alt="" src="/ayatic-loader/wave-1.webp" style="left:0%;animation-delay:0ms" />
-        <img alt="" src="/ayatic-loader/wave-2.webp" style="left:20%;animation-delay:220ms" />
-        <img alt="" src="/ayatic-loader/wave-3.webp" style="left:40%;animation-delay:440ms" />
-        <img alt="" src="/ayatic-loader/wave-4.webp" style="left:60%;animation-delay:660ms" />
-        <img alt="" src="/ayatic-loader/wave-5.webp" style="left:80%;animation-delay:880ms" />
-      </div>
-      <div class="bootstrap-caption">Alif 2k26 • Manhaj Art Fiesta</div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Alif 2K26 — Manhaj Art Fiesta</title>
+  <meta name="description" content="Al Manhajul Hidaya Da'wa Campus — Alif 2K26 (Manhaj Art Fiesta). Live Results, Standings, Individual Champions, Schedule & Gallery." />
+  <meta name="theme-color" content="#0038FF" />
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon-180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+  <script defer src="js/poster-studio.js"></script>
+  <script defer src="js/home.js"></script>
+</head>
+<body class="public-body home-body">
+  <div class="alif-botanical-canvas">
+    <!-- Decorative Botanical Corner Leaves (SVG, non-blocking) -->
+    <div class="corner-leaf corner-leaf--left leaf-sway" aria-hidden="true">
+      <svg width="100%" height="100%" viewBox="0 0 140 175">
+        <defs>
+          <linearGradient id="clA-l" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00A878"/><stop offset="100%" stop-color="#0D9488"/></linearGradient>
+          <linearGradient id="clB-l" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD100"/><stop offset="100%" stop-color="#FF5500"/></linearGradient>
+          <linearGradient id="clC-l" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0038FF"/><stop offset="100%" stop-color="#00A878"/></linearGradient>
+        </defs>
+        <path d="M8 22 C44 14, 92 26, 114 68 C78 78, 36 62, 8 22 Z" fill="url(#clA-l)" opacity="0.9"/>
+        <path d="M4 62 C38 66, 74 88, 86 128 C52 126, 20 100, 4 62 Z" fill="url(#clC-l)" opacity="0.86"/>
+        <path d="M16 12 C48 2, 80 8, 98 30 C70 36, 42 30, 16 12 Z" fill="url(#clB-l)" opacity="0.88"/>
+      </svg>
+    </div>
+    <div class="corner-leaf corner-leaf--right leaf-sway" aria-hidden="true">
+      <svg width="100%" height="100%" viewBox="0 0 140 175">
+        <defs>
+          <linearGradient id="clA-r" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00A878"/><stop offset="100%" stop-color="#0D9488"/></linearGradient>
+          <linearGradient id="clB-r" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD100"/><stop offset="100%" stop-color="#FF5500"/></linearGradient>
+          <linearGradient id="clC-r" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0038FF"/><stop offset="100%" stop-color="#00A878"/></linearGradient>
+        </defs>
+        <path d="M8 22 C44 14, 92 26, 114 68 C78 78, 36 62, 8 22 Z" fill="url(#clA-r)" opacity="0.9"/>
+        <path d="M4 62 C38 66, 74 88, 86 128 C52 126, 20 100, 4 62 Z" fill="url(#clC-r)" opacity="0.86"/>
+        <path d="M16 12 C48 2, 80 8, 98 30 C70 36, 42 30, 16 12 Z" fill="url(#clB-r)" opacity="0.88"/>
+      </svg>
     </div>
 
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
-  </body>
+    <!-- Shared Header/Navbar -->
+    <div id="site-header"></div>
+
+    <main class="page-main">
+      <!-- 1. HERO SECTION (Clean Flexbox, Zero Overlap) -->
+      <section id="hero-section" class="hero-section">
+        <div class="hero-badge hero-enter">
+          <span>✦ ALIF ARTS &amp; LIT FEST '26</span>
+        </div>
+
+        <h1 class="hero-title hero-enter">
+          ALIF <span class="hero-title-gradient">2K26</span>
+        </h1>
+
+        <div class="hero-tagline-pill hero-enter" id="hero-tagline">
+          Manhaj Art &amp; Literature
+        </div>
+
+        <!-- Live Countdown Cards -->
+        <div id="hero-countdown" class="countdown-grid hero-enter" aria-live="polite">
+          <div class="countdown-box">
+            <span class="countdown-strip" style="background:#0038FF;"></span>
+            <span class="countdown-num tabular-nums" id="cd-days">00</span>
+            <span class="countdown-label">Days</span>
+          </div>
+          <div class="countdown-box">
+            <span class="countdown-strip" style="background:#FFD100;"></span>
+            <span class="countdown-num tabular-nums" id="cd-hours">00</span>
+            <span class="countdown-label">Hours</span>
+          </div>
+          <div class="countdown-box">
+            <span class="countdown-strip" style="background:#E6007E;"></span>
+            <span class="countdown-num tabular-nums" id="cd-mins">00</span>
+            <span class="countdown-label">Mins</span>
+          </div>
+          <div class="countdown-box">
+            <span class="countdown-strip" style="background:#FF5500;"></span>
+            <span class="countdown-num tabular-nums" id="cd-secs">00</span>
+            <span class="countdown-label">Secs</span>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="hero-cta-row hero-enter">
+          <a href="results.html" class="btn-hero-primary">
+            <span>Live Results</span>
+            <span>→</span>
+          </a>
+          <a href="candidate-search.html" class="btn-hero-secondary">
+            <span>Find Me</span>
+            <span>→</span>
+          </a>
+          <a href="programs.html" class="btn-hero-secondary" style="border-color:#0038FF;color:#0038FF;">
+            <span>Programs</span>
+            <span>→</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Published Visual Editor Custom Sections (If any published in Supabase) -->
+      <div id="custom-published-sections"></div>
+
+      <!-- 2. BOTANICAL LEAF STATS GRID (Responsive 2x2 Mobile / 4-col Desktop) -->
+      <section class="leaf-stats-grid" aria-label="Festival Statistics">
+        <a href="programs.html" class="leaf-stat-wrap">
+          <div class="leaf-stat-card leaf-sway">
+            <svg class="leaf-stat-svg" viewBox="0 0 220 245" aria-hidden="true">
+              <defs><linearGradient id="leafG0" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#00A878"/><stop offset="100%" stop-color="#0D9488"/></linearGradient></defs>
+              <path d="M110 12 C164 36, 204 88, 196 146 C190 190, 152 218, 110 222 C68 218, 30 190, 24 146 C16 88, 56 36, 110 12 Z" fill="url(#leafG0)" stroke="rgba(255,255,255,0.85)" stroke-width="3"/>
+              <path d="M110 218 Q109 232 100 241" stroke="#0D9488" stroke-width="6" stroke-linecap="round" fill="none"/>
+              <path d="M110 24 L110 216 M110 62 Q82 54 62 70 M110 62 Q138 54 158 70 M110 105 Q74 95 46 115 M110 105 Q146 95 174 115 M110 150 Q74 142 50 162 M110 150 Q146 142 170 162" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div class="leaf-stat-pill">
+              <div class="leaf-stat-num tabular-nums" style="color:#00A878;" id="stat-programs">70+</div>
+              <div class="leaf-stat-label">Events</div>
+            </div>
+          </div>
+        </a>
+
+        <a href="leaderboard.html" class="leaf-stat-wrap">
+          <div class="leaf-stat-card leaf-sway" style="animation-delay:0.8s;">
+            <svg class="leaf-stat-svg" viewBox="0 0 220 245" aria-hidden="true">
+              <defs><linearGradient id="leafG1" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#0038FF"/><stop offset="100%" stop-color="#00A878"/></linearGradient></defs>
+              <path d="M110 12 C164 36, 204 88, 196 146 C190 190, 152 218, 110 222 C68 218, 30 190, 24 146 C16 88, 56 36, 110 12 Z" fill="url(#leafG1)" stroke="rgba(255,255,255,0.85)" stroke-width="3"/>
+              <path d="M110 218 Q109 232 100 241" stroke="#00A878" stroke-width="6" stroke-linecap="round" fill="none"/>
+              <path d="M110 24 L110 216 M110 62 Q82 54 62 70 M110 62 Q138 54 158 70 M110 105 Q74 95 46 115 M110 105 Q146 95 174 115 M110 150 Q74 142 50 162 M110 150 Q146 142 170 162" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div class="leaf-stat-pill">
+              <div class="leaf-stat-num tabular-nums" style="color:#0038FF;" id="stat-teams">4+</div>
+              <div class="leaf-stat-label">Teams</div>
+            </div>
+          </div>
+        </a>
+
+        <a href="candidate-search.html" class="leaf-stat-wrap">
+          <div class="leaf-stat-card leaf-sway" style="animation-delay:1.6s;">
+            <svg class="leaf-stat-svg" viewBox="0 0 220 245" aria-hidden="true">
+              <defs><linearGradient id="leafG2" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FF5500"/><stop offset="100%" stop-color="#FFD100"/></linearGradient></defs>
+              <path d="M110 12 C164 36, 204 88, 196 146 C190 190, 152 218, 110 222 C68 218, 30 190, 24 146 C16 88, 56 36, 110 12 Z" fill="url(#leafG2)" stroke="rgba(255,255,255,0.85)" stroke-width="3"/>
+              <path d="M110 218 Q109 232 100 241" stroke="#FFD100" stroke-width="6" stroke-linecap="round" fill="none"/>
+              <path d="M110 24 L110 216 M110 62 Q82 54 62 70 M110 62 Q138 54 158 70 M110 105 Q74 95 46 115 M110 105 Q146 95 174 115 M110 150 Q74 142 50 162 M110 150 Q146 142 170 162" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div class="leaf-stat-pill">
+              <div class="leaf-stat-num tabular-nums" style="color:#FF5500;" id="stat-artists">120+</div>
+              <div class="leaf-stat-label">Artists</div>
+            </div>
+          </div>
+        </a>
+
+        <a href="schedule.html" class="leaf-stat-wrap">
+          <div class="leaf-stat-card leaf-sway" style="animation-delay:2.4s;">
+            <svg class="leaf-stat-svg" viewBox="0 0 220 245" aria-hidden="true">
+              <defs><linearGradient id="leafG3" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E6007E"/><stop offset="100%" stop-color="#FF5500"/></linearGradient></defs>
+              <path d="M110 12 C164 36, 204 88, 196 146 C190 190, 152 218, 110 222 C68 218, 30 190, 24 146 C16 88, 56 36, 110 12 Z" fill="url(#leafG3)" stroke="rgba(255,255,255,0.85)" stroke-width="3"/>
+              <path d="M110 218 Q109 232 100 241" stroke="#FF5500" stroke-width="6" stroke-linecap="round" fill="none"/>
+              <path d="M110 24 L110 216 M110 62 Q82 54 62 70 M110 62 Q138 54 158 70 M110 105 Q74 95 46 115 M110 105 Q146 95 174 115 M110 150 Q74 142 50 162 M110 150 Q146 142 170 162" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div class="leaf-stat-pill">
+              <div class="leaf-stat-num tabular-nums" style="color:#E6007E;" id="stat-days">2</div>
+              <div class="leaf-stat-label">Days</div>
+            </div>
+          </div>
+        </a>
+      </section>
+
+      <!-- 3. FESTIVAL THEME BLOCK -->
+      <section id="theme-section" class="theme-card">
+        <span class="badge-pill" style="background:rgba(230,0,126,0.1);color:#E6007E;margin-bottom:8px;">
+          ALIF 2K26 THEME
+        </span>
+        <h2 style="margin:4px 0 10px;font-size:clamp(1.4rem,3vw,2rem);font-weight:900;color:#0038FF;">
+          Rooted in Expression
+        </h2>
+        <p style="margin:0 auto;max-width:560px;font-size:15px;line-height:1.7;color:#1E293B;font-weight:500;">
+          Rising like an evergreen stem from shared heritage, Alif 2K26 celebrates voices of rhyme, calligraphy, debate, and melody. Across sunlit festival days along Manhaj's campus stream, young creators gather as bridges of thought, turning tradition into living art, courage into craft, and every stage into shared wonder.
+        </p>
+      </section>
+
+      <!-- 4. LIVE SCOREBOARD SECTION -->
+      <section id="scoreboard-section" class="fest-container fest-glass-section">
+        <div class="section-header-row">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <h2 class="section-title">Live Scoreboard</h2>
+            <span class="badge-pill" style="background:rgba(0,168,120,0.12);border:1px solid rgba(0,168,120,0.3);color:#00A878;">
+              <span class="live-dot"></span> LIVE
+            </span>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="segmented-tabs">
+              <button type="button" class="segmented-tab is-active" id="tab-standings">Team Standings</button>
+              <button type="button" class="segmented-tab" id="tab-toppers">Category Toppers</button>
+            </div>
+            <button type="button" id="home-refresh-btn" class="btn btn-outline btn-sm" title="Refresh live data">↻ Sync</button>
+          </div>
+        </div>
+
+        <div id="scoreboard-standings-view">
+          <div id="home-podium-grid" class="grid-podium"></div>
+          <div id="home-other-teams" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
+        </div>
+
+        <div id="scoreboard-toppers-view" class="hidden">
+          <div id="home-toppers-grid" class="grid-cards-2"></div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:18px;">
+          <a href="leaderboard.html" class="btn btn-soft">Open Full Leaderboard &amp; Toppers →</a>
+        </div>
+      </section>
+
+      <!-- 5. PROGRAMS & STAGE SCHEDULE WIDGET -->
+      <section id="programs-section" class="fest-container fest-glass-section">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow" style="color:#E6007E;">• STAGE &amp; COMPETITION DIRECTORY</div>
+            <h2 class="section-title">Programs &amp; Stage Schedule</h2>
+          </div>
+          <div class="segmented-tabs">
+            <button type="button" class="segmented-tab is-active-pink" id="mode-schedule-btn">Stage Schedule</button>
+            <button type="button" class="segmented-tab" id="mode-programs-btn">All Programs</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px;">
+          <div class="search-input-box">
+            <span style="color:#0038FF;">🔍</span>
+            <input type="text" id="home-prog-search" placeholder="Search stage, event, or category..." />
+          </div>
+          <div id="home-prog-pills" class="filter-pills-row"></div>
+        </div>
+
+        <div id="home-prog-grid" class="grid-cards-3"></div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px;">
+          <a href="schedule.html" class="btn btn-soft" style="background:rgba(0,168,120,0.12);color:#00A878;">Full Stage Schedule →</a>
+          <a href="programs.html" class="btn btn-soft" style="background:rgba(230,0,126,0.1);color:#E6007E;">Browse All Programs →</a>
+        </div>
+      </section>
+
+      <!-- 6. LIVE RESULTS & POSTER STUDIO -->
+      <section id="results-section" class="fest-container fest-glass-section" style="padding:0;overflow:hidden;">
+        <div class="results-ticker-bar">
+          <span class="ticker-badge"><span class="live-dot" style="background:#fff;"></span> LIVE RESULTS</span>
+          <div class="ticker-scroll-wrap">
+            <div id="home-results-ticker" class="ticker-track" style="font-size:12px;font-weight:700;color:#0F172A;">
+              <span>Syncing latest published winners...</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:clamp(18px,3.5vw,34px);">
+          <div class="section-header-row">
+            <div>
+              <div class="section-eyebrow" style="color:#0038FF;">• VERIFIED RESULTS &amp; POSTER STUDIO</div>
+              <h2 class="section-title">Live Results Portal</h2>
+            </div>
+            <a href="results.html" class="btn btn-soft">Open 6-Style Studio →</a>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:18px;">
+            <div class="search-input-box">
+              <span style="color:#0038FF;">🔍</span>
+              <input type="text" id="home-res-search" placeholder="Search event, winner, chest #, or team..." />
+            </div>
+            <div id="home-res-cat-pills" class="filter-pills-row"></div>
+          </div>
+
+          <div id="home-results-grid" class="grid-cards-2"></div>
+        </div>
+      </section>
+
+      <!-- 7. DOWNLOADS, ANNOUNCEMENTS & MEDIA GALLERY -->
+      <section id="downloads-section" class="fest-container fest-glass-section">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow" style="color:#FF5500;">• OFFICIAL DOCUMENTS &amp; EXPORTS</div>
+            <h2 class="section-title">Downloads &amp; Circulars</h2>
+          </div>
+          <a href="downloads.html" class="btn btn-soft" style="background:rgba(255,85,0,0.12);color:#FF5500;">Downloads Hub →</a>
+        </div>
+
+        <div id="home-downloads-grid" class="grid-cards-3" style="margin-bottom:24px;"></div>
+
+        <div id="home-announcements-wrap" class="hidden" style="padding-top:20px;border-top:1px solid rgba(15,23,42,0.08);margin-bottom:24px;">
+          <div class="section-eyebrow" style="color:#E6007E;margin-bottom:10px;">• LIVE ANNOUNCEMENTS &amp; CIRCULARS</div>
+          <div id="home-announcements-grid" class="grid-cards-2"></div>
+        </div>
+
+        <div id="gallery-section" style="padding-top:20px;border-top:1px solid rgba(15,23,42,0.08);">
+          <div class="section-header-row">
+            <div>
+              <div class="section-eyebrow" style="color:#00A878;">• CAMPUS MOMENTS &amp; HIGHLIGHTS</div>
+              <h2 class="section-title">Media Gallery</h2>
+            </div>
+            <a href="gallery.html" class="btn btn-soft" style="background:rgba(0,168,120,0.12);color:#00A878;">Full Gallery →</a>
+          </div>
+          <div id="home-gallery-grid" class="grid-cards-3"></div>
+        </div>
+      </section>
+
+      <!-- 8. TILTED MARQUEE, FIND ME LOOKUP, HOUSES & ROLE PORTALS -->
+      <section id="portals-section" class="fest-container fest-glass-section" style="display:flex;flex-direction:column;gap:26px;">
+        <div class="marquee-stage">
+          <div class="marquee-ribbon marquee-ribbon--blue">
+            <div id="marquee-blue-track" class="alif-marquee-track-left"></div>
+          </div>
+          <div class="marquee-ribbon marquee-ribbon--yellow">
+            <div id="marquee-yellow-track" class="alif-marquee-track-right"></div>
+          </div>
+        </div>
+
+        <!-- Inline Find Me -->
+        <div id="find-me-section" style="border-radius:24px;background:#FFFFFF;border:1px solid rgba(0,56,255,0.12);padding:20px;">
+          <div class="section-header-row" style="margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0;font-size:18px;font-weight:900;color:#0F172A;">Find Me</h3>
+              <div style="font-size:12px;font-weight:600;color:#64748B;">Instant chest number or participant lookup</div>
+            </div>
+            <a href="candidate-search.html" class="btn btn-soft btn-sm">Open Full Directory →</a>
+          </div>
+
+          <div class="search-input-box" style="width:100%;margin-bottom:14px;">
+            <span style="color:#0038FF;">🔍</span>
+            <input type="text" id="home-find-input" placeholder="Enter chest number (e.g. 101) or candidate name..." />
+          </div>
+
+          <div id="home-find-results" class="grid-cards-3"></div>
+        </div>
+
+        <!-- Competing Houses -->
+        <div style="border-radius:24px;background:#FFFFFF;border:1px solid rgba(15,23,42,0.08);padding:20px;">
+          <div class="section-eyebrow" style="color:#E6007E;">COMPETING HOUSES</div>
+          <h3 style="margin:2px 0 14px;font-size:18px;font-weight:900;color:#0F172A;">Campus Teams &amp; Banners</h3>
+          <div id="home-houses-grid" class="grid-cards-3"></div>
+        </div>
+
+        <!-- Role Portals Hub -->
+        <div>
+          <div class="section-header-row" style="margin-bottom:12px;">
+            <div>
+              <div class="section-eyebrow" style="color:#0038FF;">• WORKSPACES</div>
+              <h3 style="margin:0;font-size:19px;font-weight:900;color:#0F172A;">Role Portals</h3>
+            </div>
+            <a href="login.html" class="btn btn-primary btn-sm">Portal Sign In →</a>
+          </div>
+
+          <div class="grid-cards-4">
+            <a href="admin.html" class="fest-squircle-card" style="padding:18px;display:flex;flex-direction:column;gap:8px;">
+              <div style="width:40px;height:40px;border-radius:14px;background:#0038FF;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;">A</div>
+              <div style="font-size:14px;font-weight:800;color:#0F172A;">Admin ERP</div>
+              <div style="font-size:12px;color:#475569;">Schedules, QR cards &amp; exports</div>
+            </a>
+            <a href="judge.html" class="fest-squircle-card" style="padding:18px;display:flex;flex-direction:column;gap:8px;">
+              <div style="width:40px;height:40px;border-radius:14px;background:#E6007E;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;">J</div>
+              <div style="font-size:14px;font-weight:800;color:#0F172A;">Judge Tablet</div>
+              <div style="font-size:12px;color:#475569;">Blind scoring &amp; rubrics</div>
+            </a>
+            <a href="team.html" class="fest-squircle-card" style="padding:18px;display:flex;flex-direction:column;gap:8px;">
+              <div style="width:40px;height:40px;border-radius:14px;background:#00A878;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;">T</div>
+              <div style="font-size:14px;font-weight:800;color:#0F172A;">Team Portal</div>
+              <div style="font-size:12px;color:#475569;">Roster &amp; live team points</div>
+            </a>
+            <a href="candidate.html" class="fest-squircle-card" style="padding:18px;display:flex;flex-direction:column;gap:8px;">
+              <div style="width:40px;height:40px;border-radius:14px;background:#FF5500;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;">C</div>
+              <div style="font-size:14px;font-weight:800;color:#0F172A;">Candidate Hub</div>
+              <div style="font-size:12px;color:#475569;">Chest pass, slots &amp; medals</div>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Shared Footer (ALWAYS Visible) -->
+    <div id="site-footer"></div>
+  </div>
+
+  <!-- Candidate Profile Quick Modal -->
+  <div id="cand-profile-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #F1F5F9;padding-bottom:12px;margin-bottom:14px;">
+        <div>
+          <div id="cand-modal-meta" style="font-size:11px;font-weight:800;text-transform:uppercase;color:#E6007E;"></div>
+          <h3 id="cand-modal-name" style="margin:4px 0 2px;font-size:20px;font-weight:900;color:#0F172A;"></h3>
+          <div id="cand-modal-team" style="font-size:12px;font-weight:700;color:#0038FF;"></div>
+        </div>
+        <button type="button" id="cand-modal-close" class="btn btn-outline btn-sm">✕</button>
+      </div>
+      <div id="cand-modal-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+</body>
 </html>

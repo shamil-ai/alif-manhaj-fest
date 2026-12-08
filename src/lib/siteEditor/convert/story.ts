@@ -75,7 +75,8 @@ function buildStoryArtboard(
   const elements: SiteElement[] = [];
   let z = 1;
 
-  const teamNames = ctx.activeTeams.map((t) => t.name.toUpperCase());
+  const safeTeams = Array.isArray(ctx?.activeTeams) ? ctx.activeTeams : [];
+  const teamNames = safeTeams.map((t) => (t?.name ?? "Team").toUpperCase());
 
   // 1. Tilted Dual-Ribbon Marquee
   elements.push({
@@ -209,7 +210,7 @@ function buildStoryArtboard(
   const cardW = Math.floor((innerW - colGap * (cols - 1)) / cols);
   const cardH = 98;
 
-  ctx.activeTeams.forEach((team, idx) => {
+  safeTeams.forEach((team, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
     const cx = pad + col * (cardW + colGap);
@@ -305,7 +306,7 @@ function buildStoryArtboard(
     });
   });
 
-  const teamRows = Math.ceil(ctx.activeTeams.length / cols);
+  const teamRows = Math.ceil(safeTeams.length / cols);
   y += teamRows * (cardH + colGap) + 20;
 
   // 4. Role Portals

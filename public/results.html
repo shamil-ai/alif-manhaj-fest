@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Results — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+  <script defer src="js/poster-studio.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div id="custom-published-sections"></div>
+
+    <div class="fest-container">
+      <section class="fest-glass-section" style="padding:0;overflow:hidden;">
+        <div class="results-ticker-bar">
+          <span class="ticker-badge"><span class="live-dot" style="background:#fff;"></span> LIVE RESULTS</span>
+          <div class="ticker-scroll-wrap">
+            <div id="results-ticker" class="ticker-track" style="font-size:12px;font-weight:700;color:#0F172A;">
+              <span>Loading published winners...</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:clamp(18px,3.5vw,34px);">
+          <div class="section-header-row">
+            <div>
+              <div class="section-eyebrow" style="color:#0038FF;">• VERIFIED SCOREBOARD</div>
+              <h1 class="section-title">Results</h1>
+            </div>
+            <button type="button" id="refresh-btn" class="btn btn-outline btn-sm">↻ Refresh</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;">
+            <div class="search-input-box" style="width:100%;">
+              <span style="color:#0038FF;">🔍</span>
+              <input type="text" id="search-input" placeholder="Search by item, candidate name, chest #, or team..." />
+            </div>
+            <div id="category-pills" class="filter-pills-row"></div>
+          </div>
+
+          <div id="results-grid" class="grid-cards-2">
+            <div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;">Loading live results...</div>
+          </div>
+
+          <div style="text-align:center;margin-top:20px;">
+            <button type="button" id="show-more-btn" class="btn btn-outline hidden">Show More</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const esc = AlifAPI.escapeHtml;
+      let categories = [], items = [], results = [];
+      let selectedCategory = "all", query = "", visibleLimit = 20;
+
+      function render() {
+        const ticker = document.getElementById("results-ticker");
+        const top = results.filter((r) => r.position === 1).slice(0, 12);
+        const tokens = top.length
+          ? top.map((w) => `<span>🏆 <strong>${esc(w.item_name)}</strong>: ${esc(w.candidate_name)} (${esc(w.team_code)})</span>`)
+          : [`<span>Published competition results update here in real time.</span>`];
+        ticker.innerHTML = [...tokens, ...tokens].join("");
+
+        const pillsEl = document.getElementById("category-pills");
+        pillsEl.innerHTML = [
+          `<button type="button" class="filter-pill ${selectedCategory === "all" ? "is-active" : ""}" data-cat="all">All Categories</button>`,
+          ...categories.map((c) => `<button type="button" class="filter-pill ${selectedCategory === c.id ? "is-active" : ""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`),
+        ].join("");
+        pillsEl.querySelectorAll("[data-cat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedCategory = btn.getAttribute("data-cat");
+            visibleLimit = 20;
+            render();
+          });
+        });
+
+        const codeMap = new Map(items.map((i) => [i.id, i.code]));
+        const map = new Map();
+        results.forEach((row) => {
+          if (selectedCategory !== "all" && row.category_id !== selectedCategory) return;
+          if (!map.has(row.result_id)) {
+            map.set(row.result_id, {
+              result_id: row.result_id,
+              item_id: row.item_id,
+              item_name: row.item_name,
+              item_code: codeMap.get(row.item_id) || "",
+              category_id: row.category_id,
+              category_name: row.category_name,
+              winners: [],
+            });
+          }
+          map.get(row.result_id).winners.push(row);
+        });
+
+        const q = query.trim().toLowerCase();
+        const cards = Array.from(map.values())
+          .map((c) => ({ ...c, winners: c.winners.sort((a, b) => (a.position ?? 99) - (b.position ?? 99)) }))
+          .filter((card) => {
+            if (!q) return true;
+            const hay = `${card.item_name} ${card.item_code} ${card.category_name} ${card.winners.map((w) => `${w.candidate_name} ${w.chest_number || ""} ${w.team_name}`).join(" ")}`.toLowerCase();
+            return hay.includes(q);
+          });
+
+        const grid = document.getElementById("results-grid");
+        grid.innerHTML = "";
+        if (!cards.length) {
+          grid.innerHTML = `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;">No published results match your filter yet.</div>`;
+        } else {
+          cards.slice(0, visibleLimit).forEach((c) => grid.appendChild(AlifPosterStudio.buildResultSplitCardEl(c)));
+          AlifPosterStudio.hydrateLivePosterThumbnails(grid);
+        }
+
+        const moreBtn = document.getElementById("show-more-btn");
+        if (cards.length > visibleLimit) {
+          moreBtn.classList.remove("hidden");
+          moreBtn.textContent = `Show More (${cards.length - visibleLimit} remaining)`;
+        } else {
+          moreBtn.classList.add("hidden");
+        }
+      }
+
+      async function load() {
+        try {
+          [categories, items, results] = await Promise.all([
+            AlifAPI.getCategories(),
+            AlifAPI.getItems(),
+            AlifAPI.getResults(),
+          ]);
+          render();
+        } catch (err) {
+          document.getElementById("results-grid").innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:#E11D48;">${esc(err.message)}</div>`;
+        }
+      }
+
+      document.getElementById("search-input").addEventListener("input", (e) => {
+        query = e.target.value;
+        render();
+      });
+      document.getElementById("show-more-btn").addEventListener("click", () => {
+        visibleLimit += 20;
+        render();
+      });
+      document.getElementById("refresh-btn").addEventListener("click", load);
+
+      load();
+      AlifLayout.renderPublishedSiteCustomizations("results");
+      AlifAPI.subscribeRealtime("results-rt", ["results", "result_entries"], load);
+    });
+  </script>
+</body>
+</html>

@@ -1,15 +1,18 @@
 import type { CSSProperties } from "react";
 
 export const EDITOR_COLORS = {
-  bg: "#090A0D",
-  panel: "#101217",
-  border: "#1E2129",
-  text: "#F3F4F6",
-  textMuted: "#8B92A0",
+  bg: "#000000",
+  panel: "#0A0A0A",
+  surface: "#121212",
+  border: "#262626",
+  borderStrong: "#333333",
+  text: "#FFFFFF",
+  textMuted: "#A1A1AA",
   accent: "#FFFFFF",
-  danger: "#EF4444",
-  success: "#22C55E",
-  stageBg: "#060709",
+  accentText: "#000000",
+  danger: "#FFFFFF",
+  success: "#FFFFFF",
+  stageBg: "#000000",
 } as const;
 
 export const EDITOR_THEME_VARS: CSSProperties = {

@@ -24,15 +24,17 @@ import type { SiteElement } from "@/lib/siteEditor/types";
 import { sanitizeElementProps } from "@/lib/siteEditor/validate";
 
 const KIND_BADGE: Record<SiteElement["kind"], { label: string; color: string }> = {
-  image: { label: "IMG", color: "#38BDF8" },
-  text: { label: "TXT", color: "#A78BFA" },
-  shape: { label: "SHP", color: "#F472B6" },
-  sticker: { label: "STK", color: "#FBBF24" },
-  path: { label: "PATH", color: "#34D399" },
-  draw: { label: "DRAW", color: "#FB923C" },
-  adjustment: { label: "ADJ", color: "#60A5FA" },
-  smart: { label: "SMART", color: "#818CF8" },
+  image: { label: "IMG", color: "#FFFFFF" },
+  text: { label: "TXT", color: "#FFFFFF" },
+  shape: { label: "SHP", color: "#FFFFFF" },
+  sticker: { label: "STK", color: "#FFFFFF" },
+  path: { label: "PATH", color: "#FFFFFF" },
+  draw: { label: "DRAW", color: "#FFFFFF" },
+  adjustment: { label: "ADJ", color: "#FFFFFF" },
+  smart: { label: "SMART", color: "#FFFFFF" },
 };
+
+const DEFAULT_KIND_BADGE = { label: "EL", color: "#FFFFFF" };
 
 const CHECKERBOARD_BG =
   Platform.OS === "web"
@@ -680,8 +682,8 @@ export function LayersDrawer() {
         contentContainerStyle={{ padding: 8, gap: 4 }}
       >
         {doc.sections.length > 1 && (
-          <View className="mb-2 gap-1.5 rounded-xl border border-[#1F2937] bg-[#0B1120] p-2">
-            <Text className="text-[10px] font-black uppercase tracking-wider text-[#64748B]">
+          <View className="mb-2 gap-1.5 rounded-xl border border-[#262626] bg-[#0A0A0A] p-2">
+            <Text className="text-[10px] font-black uppercase tracking-wider text-[#A1A1AA]">
               Page Sections &amp; Groups
             </Text>
             <View className="flex-row flex-wrap gap-1.5">
@@ -696,13 +698,13 @@ export function LayersDrawer() {
                     }}
                     className={`rounded-lg px-2 py-1 border ${
                       activeSec
-                        ? "bg-[#3B82F6]/20 border-[#3B82F6]"
-                        : "bg-[#111827] border-[#1F2937]"
+                        ? "bg-[#FFFFFF] border-[#FFFFFF]"
+                        : "bg-[#121212] border-[#262626]"
                     }`}
                   >
                     <Text
                       className={`text-[10px] font-extrabold ${
-                        activeSec ? "text-[#60A5FA]" : "text-[#CBD5E1]"
+                        activeSec ? "text-[#000000]" : "text-[#FFFFFF]"
                       }`}
                     >
                       {sec.name}
@@ -730,10 +732,10 @@ export function LayersDrawer() {
                         gap: 6,
                         padding: "5px 8px",
                         borderRadius: 8,
-                        backgroundColor: isActiveGroup ? "#1E293B" : "#111827",
+                        backgroundColor: isActiveGroup ? "#1A1A1A" : "#121212",
                         border: isActiveGroup
-                          ? "1px solid #3B82F6"
-                          : "1px solid #1F2937",
+                          ? "1px solid #FFFFFF"
+                          : "1px solid #262626",
                       }}
                     >
                       <button
@@ -762,8 +764,8 @@ export function LayersDrawer() {
                             fontWeight: 900,
                             padding: "1px 4px",
                             borderRadius: 4,
-                            backgroundColor: "#1E293B",
-                            color: "#FBBF24",
+                            backgroundColor: "#262626",
+                            color: "#FFFFFF",
                           }}
                         >
                           GRP
@@ -772,7 +774,7 @@ export function LayersDrawer() {
                           style={{
                             fontSize: 11,
                             fontWeight: 800,
-                            color: "#F8FAFC",
+                            color: "#FFFFFF",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
@@ -780,7 +782,7 @@ export function LayersDrawer() {
                         >
                           {grp.name}
                         </span>
-                        <span style={{ fontSize: 10, color: "#64748B", marginLeft: "auto" }}>
+                        <span style={{ fontSize: 10, color: "#A1A1AA", marginLeft: "auto" }}>
                           {grp.members.length}
                         </span>
                       </button>
@@ -802,8 +804,8 @@ export function LayersDrawer() {
                           width: 24,
                           height: 24,
                           borderRadius: 6,
-                          border: "1px solid #1F2937",
-                          backgroundColor: "#0F172A",
+                          border: allLocked ? "1px solid #FFFFFF" : "1px solid #262626",
+                          backgroundColor: allLocked ? "#FFFFFF" : "#121212",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -812,9 +814,9 @@ export function LayersDrawer() {
                         title={allLocked ? "Unlock group" : "Lock group"}
                       >
                         {allLocked ? (
-                          <Lock size={11} color="#F59E0B" />
+                          <Lock size={11} color="#000000" />
                         ) : (
-                          <Unlock size={11} color="#94A3B8" />
+                          <Unlock size={11} color="#FFFFFF" />
                         )}
                       </button>
                       <button
@@ -835,8 +837,8 @@ export function LayersDrawer() {
                           width: 24,
                           height: 24,
                           borderRadius: 6,
-                          border: "1px solid #1F2937",
-                          backgroundColor: "#0F172A",
+                          border: "1px solid #262626",
+                          backgroundColor: "#121212",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -845,9 +847,9 @@ export function LayersDrawer() {
                         title={allHidden ? "Show group" : "Hide group"}
                       >
                         {allHidden ? (
-                          <EyeOff size={11} color="#64748B" />
+                          <EyeOff size={11} color="#A1A1AA" />
                         ) : (
-                          <Eye size={11} color="#E2E8F0" />
+                          <Eye size={11} color="#FFFFFF" />
                         )}
                       </button>
                       <button
@@ -864,8 +866,8 @@ export function LayersDrawer() {
                           width: 24,
                           height: 24,
                           borderRadius: 6,
-                          border: "1px solid rgba(239,68,68,0.35)",
-                          backgroundColor: "rgba(239,68,68,0.12)",
+                          border: "1px solid #333333",
+                          backgroundColor: "#121212",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -873,7 +875,7 @@ export function LayersDrawer() {
                         }}
                         title="Delete group"
                       >
-                        <Trash2 size={11} color="#EF4444" />
+                        <Trash2 size={11} color="#FFFFFF" />
                       </button>
                     </div>
                   );
@@ -916,12 +918,12 @@ export function LayersDrawer() {
                     flexDirection: "row",
                     alignItems: "center",
                     borderRadius: 10,
-                    backgroundColor: memberSelected ? "#1E293B" : "#0F172A",
+                    backgroundColor: memberSelected ? "#141414" : "#0A0A0A",
                     border: isDropTarget
-                      ? "1.5px solid #3B82F6"
+                      ? "1.5px solid #FFFFFF"
                       : memberSelected
-                      ? "1px solid #3B82F6"
-                      : "1px solid #1F2937",
+                      ? "1px solid #FFFFFF"
+                      : "1px solid #262626",
                     opacity: isDraggingThis ? 0.55 : allHidden ? 0.45 : 1,
                     userSelect: "none",
                   }}
@@ -1173,7 +1175,10 @@ export function LayersDrawer() {
             const el = item.el;
             const rowKey = `el:${el.id}`;
             const active = selectedElementId === el.id;
-            const badge = KIND_BADGE[el.kind];
+            const badge = KIND_BADGE[el.kind] ?? {
+              ...DEFAULT_KIND_BADGE,
+              label: String(el?.kind ?? "EL").toUpperCase().slice(0, 5),
+            };
             const isChecked = checkedIds.includes(el.id);
             const isDraggingThis = draggingId === el.id;
             const isDropTarget =
@@ -1195,14 +1200,12 @@ export function LayersDrawer() {
                   flexDirection: "row",
                   alignItems: "center",
                   borderRadius: 10,
-                  backgroundColor: active
-                    ? "rgba(59,130,246,0.16)"
-                    : "#0B1120",
+                  backgroundColor: active ? "#141414" : "#0A0A0A",
                   border: isDropTarget
-                    ? "1.5px solid #3B82F6"
+                    ? "1.5px solid #FFFFFF"
                     : active
-                    ? "1px solid #3B82F6"
-                    : "1px solid #1F2937",
+                    ? "1px solid #FFFFFF"
+                    : "1px solid #262626",
                   opacity: isDraggingThis ? 0.5 : el.hidden ? 0.45 : 1,
                   userSelect: "none",
                 }}
@@ -1231,13 +1234,13 @@ export function LayersDrawer() {
                         height: 16,
                         borderRadius: 4,
                         border: isChecked
-                          ? "2px solid #3B82F6"
-                          : "1.5px solid #64748B",
-                        backgroundColor: isChecked ? "#3B82F6" : "transparent",
+                          ? "2px solid #FFFFFF"
+                          : "1.5px solid #A1A1AA",
+                        backgroundColor: isChecked ? "#FFFFFF" : "transparent",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        color: "#FFFFFF",
+                        color: "#000000",
                         fontSize: 10,
                         fontWeight: 900,
                       }}
@@ -1348,15 +1351,15 @@ export function LayersDrawer() {
                             style={{
                               fontSize: 9,
                               fontWeight: 900,
-                              color: badge.color,
-                              backgroundColor: "#111827",
-                              border: "1px solid #1F2937",
+                              color: badge?.color ?? "#FFFFFF",
+                              backgroundColor: "#141414",
+                              border: "1px solid #262626",
                               borderRadius: 4,
                               padding: "0px 4px",
                               lineHeight: "14px",
                             }}
                           >
-                            {badge.label}
+                            {badge?.label ?? "EL"}
                           </span>
                           <button
                             type="button"
@@ -1410,11 +1413,9 @@ export function LayersDrawer() {
                       height: 28,
                       borderRadius: 6,
                       border: el.locked
-                        ? "1px solid rgba(245,158,11,0.5)"
-                        : "1px solid #1F2937",
-                      backgroundColor: el.locked
-                        ? "rgba(245,158,11,0.18)"
-                        : "#181B22",
+                        ? "1px solid #FFFFFF"
+                        : "1px solid #262626",
+                      backgroundColor: el.locked ? "#FFFFFF" : "#121212",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -1424,9 +1425,9 @@ export function LayersDrawer() {
                     aria-label={el.locked ? "Unlock layer" : "Lock layer"}
                   >
                     {el.locked ? (
-                      <Lock size={13} color="#F59E0B" />
+                      <Lock size={13} color="#000000" />
                     ) : (
-                      <Unlock size={13} color="#94A3B8" />
+                      <Unlock size={13} color="#FFFFFF" />
                     )}
                   </button>
 
@@ -1448,8 +1449,8 @@ export function LayersDrawer() {
                       width: 28,
                       height: 28,
                       borderRadius: 6,
-                      border: "1px solid #1F2937",
-                      backgroundColor: "#181B22",
+                      border: "1px solid #262626",
+                      backgroundColor: "#121212",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -1459,9 +1460,9 @@ export function LayersDrawer() {
                     aria-label={el.hidden ? "Show layer" : "Hide layer"}
                   >
                     {el.hidden ? (
-                      <EyeOff size={13} color="#64748B" />
+                      <EyeOff size={13} color="#A1A1AA" />
                     ) : (
-                      <Eye size={13} color="#E2E8F0" />
+                      <Eye size={13} color="#FFFFFF" />
                     )}
                   </button>
 
@@ -1483,8 +1484,8 @@ export function LayersDrawer() {
                       width: 28,
                       height: 28,
                       borderRadius: 6,
-                      border: "1px solid rgba(239,68,68,0.4)",
-                      backgroundColor: "rgba(239,68,68,0.14)",
+                      border: "1px solid #333333",
+                      backgroundColor: "#121212",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -1493,7 +1494,7 @@ export function LayersDrawer() {
                     title="Delete layer"
                     aria-label="Delete layer"
                   >
-                    <Trash2 size={13} color="#EF4444" />
+                    <Trash2 size={13} color="#FFFFFF" />
                   </button>
                 </div>
               </div>
@@ -1510,8 +1511,8 @@ export function LayersDrawer() {
           alignItems: "center",
           gap: 6,
           padding: "8px",
-          borderTop: "1px solid #1F2937",
-          backgroundColor: "#0B1120",
+          borderTop: "1px solid #262626",
+          backgroundColor: "#000000",
           flexShrink: 0,
         }}
       >
@@ -1525,9 +1526,9 @@ export function LayersDrawer() {
             minHeight: 36,
             padding: "0 10px",
             borderRadius: 8,
-            border: multiSelect ? "1px solid #3B82F6" : "1px solid #1F2937",
-            backgroundColor: multiSelect ? "rgba(59,130,246,0.18)" : "#111827",
-            color: multiSelect ? "#60A5FA" : "#CBD5E1",
+            border: multiSelect ? "1px solid #FFFFFF" : "1px solid #262626",
+            backgroundColor: multiSelect ? "#FFFFFF" : "#121212",
+            color: multiSelect ? "#000000" : "#FFFFFF",
             fontSize: 11,
             fontWeight: 800,
             cursor: "pointer",
@@ -1546,8 +1547,8 @@ export function LayersDrawer() {
               padding: "0 10px",
               borderRadius: 8,
               border: "none",
-              backgroundColor: "#3B82F6",
-              color: "#FFFFFF",
+              backgroundColor: "#FFFFFF",
+              color: "#000000",
               fontSize: 11,
               fontWeight: 800,
               cursor: "pointer",
@@ -1566,9 +1567,9 @@ export function LayersDrawer() {
               flex: 1,
               padding: "0 10px",
               borderRadius: 8,
-              border: "1px solid #374151",
-              backgroundColor: "#1F2937",
-              color: "#FBBF24",
+              border: "1px solid #FFFFFF",
+              backgroundColor: "#121212",
+              color: "#FFFFFF",
               fontSize: 11,
               fontWeight: 800,
               cursor: "pointer",
@@ -1585,9 +1586,9 @@ export function LayersDrawer() {
             minHeight: 36,
             padding: "0 10px",
             borderRadius: 8,
-            border: "1px solid #1F2937",
-            backgroundColor: "#111827",
-            color: "#60A5FA",
+            border: "1px solid #262626",
+            backgroundColor: "#121212",
+            color: "#FFFFFF",
             fontSize: 11,
             fontWeight: 800,
             display: "flex",
@@ -1598,7 +1599,7 @@ export function LayersDrawer() {
           }}
           title="Add non-destructive Adjustment Layer"
         >
-          <Plus size={13} color="#60A5FA" />
+          <Plus size={13} color="#FFFFFF" />
           <span>Adj</span>
         </button>
       </div>

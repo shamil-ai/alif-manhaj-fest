@@ -4,13 +4,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminFestivals } from "@/lib/api/adminApi";
 import { getActiveFestival } from "@/lib/api/publicApi";
-import {
-  isAdminRole,
-  isLocalDevHost,
-  isSuperAdminRole,
-  useAuthStore,
-} from "@/stores/useAuthStore";
-import { DevSuperAdminButton } from "@/components/auth/DevSuperAdminButton";
+import { isAdminRole, useAuthStore } from "@/stores/useAuthStore";
 import { PortalShell } from "@/components/layout/PortalShell";
 import { FileText, Terminal, UserPlus } from "@/components/ui/Icons";
 import { LazyFallback } from "@/components/ui/LazyFallback";
@@ -87,10 +81,7 @@ type AdminTab =
 export default function AdminPortalView() {
   const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
-  const isDevBypass = useAuthStore((s) => s.isDevBypass);
   const fullAdmin = isAdminRole(profile?.role_key);
-  const isSuperAdmin =
-    isSuperAdminRole(profile?.role_key) && profile?.is_active !== false;
 
   const { data: activeFestival } = useQuery({
     queryKey: ["public-festival"],
@@ -137,70 +128,44 @@ export default function AdminPortalView() {
       ]}
     >
       <View className="border-b border-[#0038FF]/10 bg-white/85 px-4 py-3 gap-2.5 print:hidden">
-        {(fullAdmin || (!isSuperAdmin && isLocalDevHost())) && (
+        {fullAdmin && (
           <View className="mx-auto w-full max-w-7xl flex-row flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-            {fullAdmin ? (
-              <View className="flex-row flex-wrap items-center gap-1.5">
-                <Text className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569] mr-1">
-                  Portal Switcher:
-                </Text>
-                {(
-                  [
-                    { label: "Admin", path: "/admin", current: true },
-                    { label: "Judge", path: "/judge", current: false },
-                    { label: "Team", path: "/team", current: false },
-                    { label: "Candidate", path: "/candidate", current: false },
-                  ] as const
-                ).map((p) => (
-                  <Pressable
-                    key={p.path}
-                    onPress={() => !p.current && router.push(p.path as never)}
-                    className={`rounded-xl px-3 py-1 border ${
-                      p.current
-                        ? "bg-[#0038FF] border-[#0038FF]"
-                        : "bg-[#F8FAFC] border-slate-200"
-                    }`}
-                  >
-                    <Text
-                      className={`text-[11px] font-extrabold ${
-                        p.current ? "text-white" : "text-[#334155]"
-                      }`}
-                    >
-                      {p.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : (
-              <Text className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
-                Stage Operations Mode
+            <View className="flex-row flex-wrap items-center gap-1.5">
+              <Text className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569] mr-1">
+                Portal Switcher:
               </Text>
-            )}
-
-            <View className="flex-row flex-wrap items-center gap-2">
-              {!isSuperAdmin && isLocalDevHost() && (
-                <DevSuperAdminButton
-                  compact
-                  label="Dev Super Admin (Localhost)"
-                />
-              )}
-
-              {fullAdmin && (
-                <Text
-                  className={`text-[11px] font-extrabold ${
-                    isDevBypass && isLocalDevHost()
-                      ? "text-amber-700"
-                      : "text-[#00A878]"
+              {(
+                [
+                  { label: "Admin", path: "/admin", current: true },
+                  { label: "Judge", path: "/judge", current: false },
+                  { label: "Team", path: "/team", current: false },
+                  { label: "Candidate", path: "/candidate", current: false },
+                ] as const
+              ).map((p) => (
+                <Pressable
+                  key={p.path}
+                  onPress={() => !p.current && router.push(p.path as never)}
+                  className={`rounded-xl px-3 py-1 border ${
+                    p.current
+                      ? "bg-[#0038FF] border-[#0038FF]"
+                      : "bg-[#F8FAFC] border-slate-200"
                   }`}
                 >
-                  {isDevBypass && isLocalDevHost()
-                    ? "Dev Super Admin (Localhost)"
-                    : profile?.role_key === "super_admin"
-                    ? "Super Admin Full Access"
-                    : "Festival Admin Shared Access"}
-                </Text>
-              )}
+                  <Text
+                    className={`text-[11px] font-extrabold ${
+                      p.current ? "text-white" : "text-[#334155]"
+                    }`}
+                  >
+                    {p.label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
+            <Text className="text-[11px] font-extrabold text-[#00A878]">
+              {profile?.role_key === "super_admin"
+                ? "Super Admin Full Access"
+                : "Festival Admin Shared Access"}
+            </Text>
           </View>
         )}
 

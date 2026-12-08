@@ -177,9 +177,11 @@ export interface Adjust {
 export interface GlassEffectConfig {
   enabled?: boolean;
   presetId?: string;
+  backdropCard?: boolean;
   blur?: number;
   transparency?: number;
   bevelShine?: number;
+  depth3d?: number;
   glareAngle?: number;
   glareIntensity?: number;
   refraction?: number;
@@ -217,6 +219,7 @@ export interface ArtboardBackground {
   fit?: "cover" | "contain";
   opacity?: number;
   position?: { x: number; y: number };
+  locked?: boolean;
   overlay?: { color: string; opacity: number };
   fx?: {
     blend?: { mode: BlendMode };
@@ -357,6 +360,25 @@ export interface FooterConfig {
   textColor?: string;
 }
 
+export type ResponsiveBreakpointKey = "mobile" | "tablet" | "desktop";
+
+export interface ResponsiveElementOverride {
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  rotation?: number;
+  opacity?: number;
+  hidden?: boolean;
+  fontSize?: number;
+  color?: string;
+}
+
+export interface ResponsiveSectionOverride {
+  width?: number;
+  height?: number;
+}
+
 export interface SiteElement {
   id: string;
   kind: SiteElementKind;
@@ -377,6 +399,7 @@ export interface SiteElement {
   pct?: { x: number; y: number; w: number; h: number };
   aspectRatio?: number;
   lockRatio?: boolean;
+  responsiveOverrides?: Partial<Record<ResponsiveBreakpointKey, ResponsiveElementOverride>>;
   anim?: {
     type: string;
     delay: number;
@@ -417,8 +440,10 @@ export interface SiteSection {
   origin?: { builtinType: HomeSectionType };
   artboards?: {
     mobile: Artboard;
+    tablet?: Artboard;
     desktop?: Artboard;
   };
+  responsiveOverrides?: Partial<Record<ResponsiveBreakpointKey, ResponsiveSectionOverride>>;
 }
 
 export type ChromeRegion = "navbar" | "footer";
@@ -485,6 +510,7 @@ export interface SiteChromeConfig {
 export interface SiteDocument {
   schema: 1;
   sections: SiteSection[];
+  responsiveSyncEnabled?: boolean;
   pageBackground?: ArtboardBackground & { scroll?: "normal" | "fixed" };
   chrome?: SiteChromeConfig;
   chromeMigrated?: boolean;

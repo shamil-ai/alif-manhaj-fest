@@ -398,10 +398,10 @@ export function AssetLibraryModal({
             onPress={() => inputRef.current?.click()}
             disabled={uploading}
             accessibilityLabel="Upload image"
-            className="min-h-[40px] flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-3"
+            className="min-h-[40px] flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-white px-3"
           >
-            <Upload size={14} color="#FFFFFF" />
-            <Text className="text-xs font-extrabold text-white">
+            <Upload size={14} color="#000000" />
+            <Text className="text-xs font-extrabold text-black">
               {uploading ? "Optimizing & Uploading..." : "Upload Image"}
             </Text>
           </Pressable>
@@ -414,12 +414,12 @@ export function AssetLibraryModal({
               padding: "0 10px",
               borderRadius: 12,
               border: showCompressSettings
-                ? "1px solid #3B82F6"
-                : "1px solid #1F2937",
+                ? "1px solid #FFFFFF"
+                : "1px solid #262626",
               backgroundColor: showCompressSettings
-                ? "rgba(59,130,246,0.18)"
-                : "#1F2937",
-              color: "#E2E8F0",
+                ? "#FFFFFF"
+                : "#121212",
+              color: showCompressSettings ? "#000000" : "#FFFFFF",
               display: "flex",
               alignItems: "center",
               gap: 5,
@@ -429,7 +429,7 @@ export function AssetLibraryModal({
             }}
             title="Image Compression Settings"
           >
-            <SlidersHorizontal size={13} color="#93C5FD" />
+            <SlidersHorizontal size={13} color={showCompressSettings ? "#000000" : "#FFFFFF"} />
             <span>Compress</span>
           </button>
 
@@ -443,11 +443,11 @@ export function AssetLibraryModal({
               minHeight: 40,
               padding: "0 10px",
               borderRadius: 12,
-              border: selectMode ? "1px solid #3B82F6" : "1px solid #1F2937",
+              border: selectMode ? "1px solid #FFFFFF" : "1px solid #262626",
               backgroundColor: selectMode
-                ? "rgba(59,130,246,0.22)"
-                : "#1F2937",
-              color: selectMode ? "#93C5FD" : "#CBD5E1",
+                ? "#FFFFFF"
+                : "#121212",
+              color: selectMode ? "#000000" : "#FFFFFF",
               fontSize: 11,
               fontWeight: 800,
               cursor: "pointer",

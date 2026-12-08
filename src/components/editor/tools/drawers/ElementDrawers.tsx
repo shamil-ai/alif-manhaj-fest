@@ -32,6 +32,7 @@ interface SmartPropsShape {
   type?: string;
   label?: string;
   labelText?: string;
+  subtitle?: string;
   href?: string;
   variant?: "filled" | "outline";
   fillColor?: string;
@@ -39,6 +40,11 @@ interface SmartPropsShape {
   borderColor?: string;
   color?: string;
   radius?: number;
+  active?: boolean;
+  showDot?: boolean;
+  navVariant?: string;
+  pointer?: string;
+  badgeStyle?: string;
 }
 
 export function ImageRelativeSizeDrawer({ ctx }: DrawerProps) {
@@ -47,7 +53,7 @@ export function ImageRelativeSizeDrawer({ ctx }: DrawerProps) {
   const ab = ctx.activeArtboard;
   if (!el || !sec || !ab || el.kind !== "image") return null;
 
-  const pageW = ctx.breakpoint === "mobile" ? 390 : 1280;
+  const pageW = ab.width || (ctx.breakpoint === "desktop" ? 1280 : ctx.breakpoint === "tablet" ? 768 : 390);
   const pageH = ab.height;
   const wPct = Math.round((el.w / pageW) * 100);
   const hPct = Math.round((el.h / pageH) * 100);
@@ -445,6 +451,111 @@ export function SmartElementDrawer({ ctx }: DrawerProps) {
             unit="px"
             onChange={(radius) =>
               patchSmart({ radius }, "Button radius", `cta_rad_${el.id}`)
+            }
+          />
+        </>
+      ) : p.type === "nav-pointer-tab" ? (
+        <>
+          <TextInput
+            value={String(p.label ?? "")}
+            onChangeText={(label) =>
+              patchSmart({ label }, "Edit nav tab label", `nav_lbl_${el.id}`)
+            }
+            placeholder="Menu label"
+            placeholderTextColor="#9AA3B2"
+            className="min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] px-3 text-xs font-bold text-[#E6E9EF]"
+          />
+          <TextInput
+            value={String(p.href ?? "")}
+            onChangeText={(href) =>
+              patchSmart({ href }, "Edit nav tab link", `nav_href_${el.id}`)
+            }
+            placeholder="/programs or https://..."
+            placeholderTextColor="#9AA3B2"
+            autoCapitalize="none"
+            className="min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] px-3 text-xs font-bold text-[#E6E9EF]"
+          />
+          <View className="flex-row gap-2">
+            <DrawerPillButton
+              label={p.active ? "Active Tab: ON" : "Active Tab: OFF"}
+              active={Boolean(p.active)}
+              onPress={() => patchSmart({ active: !p.active }, "Toggle active nav tab")}
+            />
+            <DrawerPillButton
+              label={p.showDot ? "Blue Dot: ON" : "Dot: OFF"}
+              active={Boolean(p.showDot)}
+              onPress={() => patchSmart({ showDot: !p.showDot }, "Toggle tab indicator dot")}
+            />
+          </View>
+          <ColorPickerField
+            label="Tab Fill Color"
+            value={String(p.fillColor ?? "#1D4ED8")}
+            onChange={(fillColor) =>
+              patchSmart({ fillColor }, "Nav tab fill", `nav_fc_${el.id}`)
+            }
+          />
+          <ColorPickerField
+            label="Tab Text Color"
+            value={String(p.textColor ?? "#FFFFFF")}
+            onChange={(textColor) =>
+              patchSmart({ textColor }, "Nav tab text color", `nav_tc_${el.id}`)
+            }
+          />
+        </>
+      ) : p.type === "trust-badge" ? (
+        <>
+          <TextInput
+            value={String(p.label ?? "")}
+            onChangeText={(label) =>
+              patchSmart({ label }, "Edit badge title", `bdg_lbl_${el.id}`)
+            }
+            placeholder="Badge title"
+            placeholderTextColor="#9AA3B2"
+            className="min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] px-3 text-xs font-bold text-[#E6E9EF]"
+          />
+          <TextInput
+            value={String(p.subtitle ?? "")}
+            onChangeText={(subtitle) =>
+              patchSmart({ subtitle }, "Edit badge subtitle", `bdg_sub_${el.id}`)
+            }
+            placeholder="Subtitle / Year"
+            placeholderTextColor="#9AA3B2"
+            className="min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] px-3 text-xs font-bold text-[#E6E9EF]"
+          />
+          <ColorPickerField
+            label="Badge Accent / Border"
+            value={String(p.color ?? "#1D4ED8")}
+            onChange={(col) =>
+              patchSmart({ color: col, borderColor: col }, "Badge color", `bdg_c_${el.id}`)
+            }
+          />
+        </>
+      ) : p.type === "nav-search" ? (
+        <>
+          <TextInput
+            value={String(p.label ?? "")}
+            onChangeText={(label) =>
+              patchSmart({ label }, "Search placeholder", `ns_lbl_${el.id}`)
+            }
+            placeholder="Search placeholder..."
+            placeholderTextColor="#9AA3B2"
+            className="min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] px-3 text-xs font-bold text-[#E6E9EF]"
+          />
+          <ColorPickerField
+            label="Search Icon Color"
+            value={String(p.color ?? "#1D4ED8")}
+            onChange={(color) =>
+              patchSmart({ color }, "Search icon color", `ns_c_${el.id}`)
+            }
+          />
+        </>
+      ) : p.type === "world-map-svg" ? (
+        <>
+          <ColorPickerField
+            label="World Map Dot Color"
+            value={String(p.color ?? "#CBD5E1")}
+            onChange={(color) =>
+              patchSmart({ color }, "World map watermark color", `wm_c_${el.id}`)
             }
           />
         </>

@@ -78,6 +78,19 @@ export function IconColorDrawer({ ctx }: DrawerProps) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<"All" | ElementIconDef["category"]>("All");
 
+  const filteredIcons = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return ELEMENT_ICONS.filter((item) => {
+      if (category !== "All" && item.category !== category) return false;
+      if (!q) return true;
+      return (
+        (item.label ?? "").toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q)
+      );
+    });
+  }, [search, category]);
+
   const el = ctx.selectedElement;
   const sec = ctx.selectedSection;
   if (!el || !sec) return null;
@@ -149,19 +162,6 @@ export function IconColorDrawer({ ctx }: DrawerProps) {
       coalesceKey
     );
   };
-
-  const filteredIcons = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return ELEMENT_ICONS.filter((item) => {
-      if (category !== "All" && item.category !== category) return false;
-      if (!q) return true;
-      return (
-        item.label.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
-      );
-    });
-  }, [search, category]);
 
   const applySmartAuto = () => {
     const labelStr = String(el.props?.label ?? el.props?.text ?? el.name ?? "");
@@ -250,8 +250,8 @@ export function IconColorDrawer({ ctx }: DrawerProps) {
               }}
               className={`flex-row items-center gap-2 px-2.5 py-2 rounded-xl border ${
                 active
-                  ? "border-[#3B82F6] bg-[#3B82F6]/15"
-                  : "border-[#262B36] bg-[#0F1115]"
+                  ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                  : "border-[#262626] bg-[#121212]"
               }`}
             >
               <View
@@ -275,7 +275,9 @@ export function IconColorDrawer({ ctx }: DrawerProps) {
                   }}
                 />
               </View>
-              <Text className="text-xs font-bold text-[#E5E7EB]">{pal.label}</Text>
+              <Text className={`text-xs font-bold ${active ? "text-[#000000]" : "text-[#FFFFFF]"}`}>
+                {pal?.label ?? ""}
+              </Text>
             </Pressable>
           );
         })}
@@ -335,18 +337,18 @@ export function IconColorDrawer({ ctx }: DrawerProps) {
               }}
               className={`min-w-[68px] px-2.5 py-2 rounded-xl border items-center justify-center gap-1 ${
                 active
-                  ? "border-[#3B82F6] bg-[#3B82F6]/20"
-                  : "border-[#262B36] bg-[#0F1115]"
+                  ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                  : "border-[#262626] bg-[#121212]"
               }`}
             >
-              <IconComp size={16} color={active ? "#60A5FA" : "#E5E7EB"} />
+              <IconComp size={16} color={active ? "#000000" : "#FFFFFF"} />
               <Text
                 className={`text-[10px] font-bold ${
-                  active ? "text-[#93C5FD]" : "text-[#9AA3B2]"
+                  active ? "text-[#000000]" : "text-[#A1A1AA]"
                 }`}
                 numberOfLines={1}
               >
-                {item.label}
+                {item?.label ?? ""}
               </Text>
             </Pressable>
           );

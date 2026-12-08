@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Scoreboard &amp; Leaderboard — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div id="custom-published-sections"></div>
+
+    <div class="fest-container">
+      <section class="fest-glass-section">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow" style="color:#0038FF;">• TEAM LEADERBOARD</div>
+            <h1 class="section-title">Standings</h1>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="badge-pill" style="background:rgba(0,168,120,0.12);border:1px solid rgba(0,168,120,0.3);color:#00A878;">
+              <span class="live-dot"></span> <span id="updated-time">Live</span>
+            </span>
+            <button type="button" id="lb-refresh-btn" class="btn btn-outline btn-sm">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div id="lb-podium" class="grid-podium"></div>
+        <div id="lb-rest" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;"></div>
+
+        <div style="margin-top:30px;padding-top:24px;border-top:1px solid rgba(15,23,42,0.08);">
+          <div class="section-header-row">
+            <div>
+              <div class="section-eyebrow" style="color:#FF5500;">• INDIVIDUAL STARS</div>
+              <h2 class="section-title" style="font-size:1.6rem;">Category Toppers</h2>
+              <p class="section-subtitle">Top 3 individual point scorers per category • Tap any candidate for medal breakdown</p>
+            </div>
+            <span id="topper-cat-count" class="badge-pill" style="background:rgba(255,209,0,0.25);color:#FF5500;">0 Categories Active</span>
+          </div>
+          <div id="lb-toppers" class="grid-cards-2"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <div id="topper-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #F1F5F9;padding-bottom:12px;margin-bottom:14px;">
+        <div>
+          <div id="tm-meta" style="font-size:10.5px;font-weight:800;text-transform:uppercase;color:#E6007E;"></div>
+          <h3 id="tm-name" style="margin:4px 0 2px;font-size:20px;font-weight:900;color:#0F172A;"></h3>
+          <div id="tm-team" style="font-size:12px;font-weight:700;color:#0038FF;"></div>
+        </div>
+        <button type="button" id="tm-close" class="btn btn-outline btn-sm">✕</button>
+      </div>
+      <div id="tm-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const esc = AlifAPI.escapeHtml;
+      const PODIUM = ["#FFD100", "#0038FF", "#E6007E"];
+      const modal = document.getElementById("topper-modal");
+
+      function openTopperModal(t) {
+        document.getElementById("tm-meta").textContent = `${t.category_name} • CHEST #${t.chest_number}`;
+        document.getElementById("tm-name").textContent = t.candidate_name;
+        document.getElementById("tm-team").textContent = `${t.team_name} (${t.team_code})`;
+        document.getElementById("tm-body").innerHTML = `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:rgba(0,56,255,0.08);border-radius:16px;padding:12px;text-align:center;">
+              <div class="tabular-nums" style="font-size:22px;font-weight:900;color:#0038FF;">${t.total_points}</div>
+              <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#475569;">Total Points</div>
+            </div>
+            <div style="background:rgba(255,209,0,0.2);border-radius:16px;padding:12px;text-align:center;">
+              <div class="tabular-nums" style="font-size:22px;font-weight:900;color:#FF5500;">${t.first_count} / ${t.second_count} / ${t.third_count}</div>
+              <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#475569;">1st / 2nd / 3rd</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;">
+            ${t.results.map((r) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #F1F5F9;">
+                <div>
+                  <div style="font-size:12.5px;font-weight:800;color:#0F172A;">${esc(r.item_name)}</div>
+                  <div style="font-size:10.5px;color:#475569;">${r.position ? `Place #${r.position}` : "Grade Only"}${r.grade ? ` • Grade ${esc(r.grade)}` : ""}</div>
+                </div>
+                <span class="badge-pill tabular-nums" style="background:rgba(0,168,120,0.14);color:#00A878;">+${r.points_awarded} pts</span>
+              </div>`).join("")}
+          </div>`;
+        modal.classList.add("is-open");
+      }
+
+      async function load() {
+        try {
+          const [rows, results, categories] = await Promise.all([
+            AlifAPI.getLeaderboard(),
+            AlifAPI.getResults(),
+            AlifAPI.getCategories(),
+          ]);
+
+          const now = new Date();
+          document.getElementById("updated-time").textContent = `Updated ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+
+          const maxPts = Math.max(1, ...rows.map((r) => r.total_points));
+          const podiumEl = document.getElementById("lb-podium");
+          const restEl = document.getElementById("lb-rest");
+
+          if (!rows.length) {
+            podiumEl.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:#64748B;">No teams registered yet.</div>`;
+            restEl.innerHTML = "";
+          } else {
+            podiumEl.innerHTML = rows.slice(0, 3).map((team, idx) => {
+              const accent = PODIUM[idx % 3];
+              const pct = Math.max(8, Math.round((team.total_points / maxPts) * 100));
+              return `
+                <div class="fest-squircle-card" style="padding:20px;">
+                  <div style="height:6px;border-radius:999px;background:${accent};margin-bottom:14px;"></div>
+                  <div style="display:flex;align-items:center;gap:12px;">
+                    <span style="width:36px;height:36px;border-radius:12px;background:${accent};color:${idx === 0 ? "#0038FF" : "#fff"};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">#${idx + 1}</span>
+                    <div>
+                      <div style="font-size:16px;font-weight:800;color:#0F172A;">${esc(team.team_name)}</div>
+                      <div style="font-size:11px;color:#64748B;font-weight:700;">${esc(team.team_code)} • ${team.first_count}G • ${team.second_count}S • ${team.third_count}B</div>
+                    </div>
+                  </div>
+                  <div class="tabular-nums" style="margin-top:14px;font-size:30px;font-weight:900;color:#0F172A;">${team.total_points} pts</div>
+                  <div style="margin-top:10px;height:8px;border-radius:999px;background:#F1F5F9;overflow:hidden;">
+                    <div style="height:100%;width:${pct}%;background:${accent};border-radius:999px;"></div>
+                  </div>
+                </div>`;
+            }).join("");
+
+            restEl.innerHTML = rows.slice(3).map((team, idx) => `
+              <div class="fest-squircle-card" style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-radius:18px;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <span style="font-size:12px;font-weight:900;color:#475569;">#${idx + 4}</span>
+                  <span style="width:12px;height:12px;border-radius:99px;background:${team.color_hex || "#00A878"};"></span>
+                  <div>
+                    <div style="font-size:14px;font-weight:800;color:#0F172A;text-transform:uppercase;">${esc(team.team_name)}</div>
+                    <div style="font-size:11px;color:#64748B;">${esc(team.team_code)} • 1st: ${team.first_count} • 2nd: ${team.second_count} • 3rd: ${team.third_count}</div>
+                  </div>
+                </div>
+                <span class="badge-pill tabular-nums" style="background:rgba(0,56,255,0.1);color:#0038FF;">${team.total_points} pts</span>
+              </div>`).join("");
+          }
+
+          // Toppers
+          const catSort = new Map(categories.map((c) => [c.id, c.sort_order]));
+          const byCat = new Map();
+          results.forEach((r) => {
+            if (!r.candidate_id) return;
+            const k = r.category_id || r.category_name;
+            if (!byCat.has(k)) byCat.set(k, { id: r.category_id, name: r.category_name, sort: catSort.get(r.category_id) ?? 99, cands: new Map() });
+            const grp = byCat.get(k);
+            if (!grp.cands.has(r.candidate_id)) {
+              grp.cands.set(r.candidate_id, {
+                candidate_id: r.candidate_id,
+                candidate_name: r.candidate_name,
+                chest_number: r.chest_number || "—",
+                team_name: r.team_name,
+                team_code: r.team_code,
+                category_name: r.category_name,
+                total_points: 0,
+                first_count: 0,
+                second_count: 0,
+                third_count: 0,
+                results: [],
+              });
+            }
+            const c = grp.cands.get(r.candidate_id);
+            c.total_points += Number(r.points_awarded || 0);
+            if (r.position === 1) c.first_count++;
+            else if (r.position === 2) c.second_count++;
+            else if (r.position === 3) c.third_count++;
+            c.results.push(r);
+          });
+
+          const topperGroups = Array.from(byCat.values())
+            .map((g) => ({
+              name: g.name,
+              sort: g.sort,
+              toppers: Array.from(g.cands.values())
+                .filter((c) => c.total_points > 0)
+                .sort((a, b) => b.total_points - a.total_points || b.first_count - a.first_count)
+                .slice(0, 3),
+            }))
+            .filter((g) => g.toppers.length > 0)
+            .sort((a, b) => a.sort - b.sort);
+
+          document.getElementById("topper-cat-count").textContent = `${topperGroups.length} Categories Active`;
+          const toppersEl = document.getElementById("lb-toppers");
+          toppersEl.innerHTML = "";
+          if (!topperGroups.length) {
+            toppersEl.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:#64748B;">Category toppers will appear as individual results are published.</div>`;
+          } else {
+            topperGroups.forEach((grp) => {
+              const card = document.createElement("div");
+              card.className = "fest-squircle-card";
+              card.style.padding = "18px";
+              card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F1F5F9;padding-bottom:8px;margin-bottom:10px;">
+                  <span style="font-size:13px;font-weight:900;text-transform:uppercase;color:#0038FF;">${esc(grp.name)}</span>
+                  <span style="font-size:10px;font-weight:800;text-transform:uppercase;color:#E6007E;">Top ${grp.toppers.length}</span>
+                </div>
+                <div class="topper-rows" style="display:flex;flex-direction:column;gap:8px;"></div>`;
+              const rowsWrap = card.querySelector(".topper-rows");
+              grp.toppers.forEach((t, tIdx) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:14px;background:#F8FAFC;border:1px solid #F1F5F9;cursor:pointer;text-align:left;";
+                btn.innerHTML = `
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <span style="width:30px;height:30px;border-radius:10px;background:${PODIUM[tIdx % 3]};color:${tIdx === 0 ? "#0038FF" : "#fff"};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;">#${tIdx + 1}</span>
+                    <div>
+                      <div style="font-size:13px;font-weight:800;color:#0F172A;">${esc(t.candidate_name)}</div>
+                      <div style="font-size:11px;color:#475569;">#${esc(t.chest_number)} • ${esc(t.team_name)} (${esc(t.team_code)})</div>
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <span class="badge-pill tabular-nums" style="background:rgba(0,168,120,0.14);color:#00A878;">${t.total_points} pts</span>
+                    <div style="font-size:10px;color:#64748B;font-weight:700;margin-top:2px;">${t.first_count}G • ${t.second_count}S • ${t.third_count}B</div>
+                  </div>`;
+                btn.addEventListener("click", () => openTopperModal(t));
+                rowsWrap.appendChild(btn);
+              });
+              toppersEl.appendChild(card);
+            });
+          }
+        } catch (err) {
+          AlifLayout.showToast(err.message, "error");
+        }
+      }
+
+      document.getElementById("lb-refresh-btn").addEventListener("click", load);
+      document.getElementById("tm-close").addEventListener("click", () => modal.classList.remove("is-open"));
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.classList.remove("is-open");
+      });
+
+      load();
+      AlifLayout.renderPublishedSiteCustomizations("leaderboard");
+      AlifAPI.subscribeRealtime("lb-rt", ["results", "result_entries", "grace_marks"], load);
+    });
+  </script>
+</body>
+</html>

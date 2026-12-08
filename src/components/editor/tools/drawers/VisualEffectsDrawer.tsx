@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { ColorPickerField } from "@/components/editor/ColorPickerField";
 import { updateElementInDoc } from "@/components/editor/editorHelpers";
+import { getEditorIcon } from "@/components/editor/editorIcons";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import {
   VISUAL_EFFECT_PRESETS,
@@ -11,21 +12,23 @@ import type { GlassEffectConfig } from "@/lib/siteEditor/types";
 import {
   DrawerPillButton,
   DrawerSectionLabel,
-  DrawerStepper,
   TouchSlider,
 } from "./DrawerPrimitives";
 
 const DEFAULT_GLASS: GlassEffectConfig = {
   enabled: false,
+  backdropCard: false,
   blur: 16,
   transparency: 24,
   bevelShine: 70,
+  depth3d: 55,
   glareAngle: 135,
   glareIntensity: 45,
   refraction: 0,
   prismEdge: 25,
   tintColor: "#FFFFFF",
   causticShadow: 35,
+  frostedNoise: 0,
 };
 
 const subTabMemory = new Map<string, "presets" | "glass">();
@@ -41,6 +44,11 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
 
   if (!el || !sec) return null;
 
+  const GlassIcon = getEditorIcon("fx.glass");
+  const PresetsIcon = getEditorIcon("fx.presets3d");
+  const ResetIcon = getEditorIcon("img.resetCrop");
+  const CardBoxIcon = getEditorIcon("el.addRect");
+
   const setTab = (next: "presets" | "glass") => {
     subTabMemory.set(el.id, next);
     setTabState(next);
@@ -54,24 +62,35 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
 
   const applyPreset = (preset: VisualPresetDef) => {
     ctx.commit(`Apply preset: ${preset.label}`, (d) =>
-      updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
-        ...cur,
-        fx: {
-          ...(cur.fx ?? {}),
-          preset3dId: preset.id,
-          ...(preset.glass
-            ? { glass: { ...preset.glass, enabled: true } }
-            : { glass: undefined }),
-          ...(preset.effects
-            ? { effects: { ...(cur.fx?.effects ?? {}), ...preset.effects } }
-            : {}),
-        },
-      }))
+      updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => {
+        const keepCard = Boolean(cur.fx?.glass?.backdropCard);
+        return {
+          ...cur,
+          fx: {
+            ...(cur.fx ?? {}),
+            preset3dId: preset.id,
+            ...(preset.glass
+              ? {
+                  glass: {
+                    ...DEFAULT_GLASS,
+                    ...preset.glass,
+                    enabled: true,
+                    backdropCard: keepCard,
+                  },
+                }
+              : { glass: undefined }),
+            ...(preset.effects
+              ? { effects: { ...(cur.fx?.effects ?? {}), ...preset.effects } }
+              : {}),
+          },
+        };
+      })
     );
   };
 
   const buildGlassUpdater =
-    (patch: Partial<GlassEffectConfig>) => (d: typeof ctx.doc) =>
+    (patch: Partial<GlassEffectConfig>, autoEnable = true) =>
+    (d: typeof ctx.doc) =>
       updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
         ...cur,
         fx: {
@@ -79,18 +98,22 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
           glass: {
             ...DEFAULT_GLASS,
             ...(cur.fx?.glass ?? {}),
-            enabled: true,
+            ...(autoEnable ? { enabled: true } : {}),
             ...patch,
           },
         },
       }));
 
   const previewGlass = (patch: Partial<GlassEffectConfig>) => {
-    ctx.preview(buildGlassUpdater(patch));
+    ctx.preview(buildGlassUpdater(patch, true));
   };
 
-  const patchGlass = (patch: Partial<GlassEffectConfig>, key?: string) => {
-    ctx.commit("Edit glass effect", buildGlassUpdater(patch), key);
+  const patchGlass = (
+    patch: Partial<GlassEffectConfig>,
+    key?: string,
+    autoEnable = true
+  ) => {
+    ctx.commit("Edit glass effect", buildGlassUpdater(patch, autoEnable), key);
   };
 
   const resetAllEffects = () => {
@@ -108,23 +131,82 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
     );
   };
 
+  const isSmart = el.kind === "smart";
+
   return (
     <View className="gap-3">
       <View className="flex-row items-center gap-2">
         <DrawerPillButton
           label="20 Presets"
+          icon={PresetsIcon}
           active={tab === "presets"}
           onPress={() => setTab("presets")}
         />
         <DrawerPillButton
           label="Glass Sliders"
+          icon={GlassIcon}
           active={tab === "glass"}
           onPress={() => setTab("glass")}
         />
         <View className="ml-auto">
-          <DrawerPillButton label="Reset" danger onPress={resetAllEffects} />
+          <DrawerPillButton
+            label="Reset"
+            icon={ResetIcon}
+            danger
+            onPress={resetAllEffects}
+          />
         </View>
       </View>
+
+      {/* Object Effect vs Optional Glass Card Behind (Box) Toggle */}
+      {!isSmart && (
+        <View className="rounded-xl border border-[#262626] bg-[#121212] p-2.5 gap-1.5">
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2 flex-1">
+              <CardBoxIcon
+                size={15}
+                color="#FFFFFF"
+              />
+              <View className="flex-1">
+                <Text className="text-[11px] font-extrabold text-[#FFFFFF]">
+                  Glass Card Behind (Box)
+                </Text>
+                <Text className="text-[10px] text-[#A1A1AA]">
+                  {glass.backdropCard
+                    ? "ON: Frosted card behind object + object glass"
+                    : "OFF (Default): Transforms the object itself"}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                patchGlass(
+                  {
+                    backdropCard: !glass.backdropCard,
+                    enabled: glass.enabled || !glass.backdropCard,
+                  },
+                  `gl_card_${el.id}`,
+                  false
+                );
+              }}
+              className={`min-h-[34px] px-3 rounded-lg border items-center justify-center ${
+                glass.backdropCard
+                  ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                  : "border-[#262626] bg-[#0A0A0A]"
+              }`}
+            >
+              <Text
+                className={`text-[11px] font-extrabold ${
+                  glass.backdropCard ? "text-[#000000]" : "text-[#A1A1AA]"
+                }`}
+              >
+                {glass.backdropCard ? "ON" : "OFF"}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
 
       {tab === "presets" ? (
         <View className="gap-2">
@@ -152,8 +234,8 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
                     minHeight: 44,
                     padding: "6px 8px",
                     borderRadius: 10,
-                    border: active ? "1.5px solid #3B82F6" : "1px solid #262B36",
-                    backgroundColor: active ? "rgba(59,130,246,0.18)" : "#0B1120",
+                    border: active ? "1.5px solid #FFFFFF" : "1px solid #262626",
+                    backgroundColor: active ? "#1A1A1A" : "#0A0A0A",
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
@@ -189,128 +271,133 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
       ) : (
         <View className="gap-3">
           <DrawerPillButton
-            label={glass.enabled ? "Real Glass Effect: ON" : "Enable Real Glass"}
+            label={glass.enabled ? "Object Glass Effect: ON" : "Enable Object Glass"}
+            icon={GlassIcon}
             active={Boolean(glass.enabled)}
-            onPress={() => patchGlass({ enabled: !glass.enabled })}
+            onPress={() =>
+              patchGlass({ enabled: !glass.enabled }, `gl_en_${el.id}`, false)
+            }
           />
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <DrawerStepper
-                label="Blur"
-                value={glass.blur ?? 16}
-                min={0}
-                max={48}
-                step={2}
-                unit="px"
-                onChange={(blur) => previewGlass({ blur })}
-                onChangeEnd={(blur) => patchGlass({ blur }, `gl_b_${el.id}`)}
-              />
-            </View>
-            <View className="flex-1">
-              <DrawerStepper
-                label="Opacity / Alpha"
-                value={glass.transparency ?? 24}
-                min={0}
-                max={100}
-                step={4}
-                unit="%"
-                onChange={(transparency) => previewGlass({ transparency })}
-                onChangeEnd={(transparency) =>
-                  patchGlass({ transparency }, `gl_t_${el.id}`)
-                }
-              />
-            </View>
-          </View>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <DrawerStepper
-                label="Bevel Shine"
-                value={glass.bevelShine ?? 70}
-                min={0}
-                max={100}
-                step={5}
-                unit="%"
-                onChange={(bevelShine) => previewGlass({ bevelShine })}
-                onChangeEnd={(bevelShine) =>
-                  patchGlass({ bevelShine }, `gl_bv_${el.id}`)
-                }
-              />
-            </View>
-            <View className="flex-1">
-              <DrawerStepper
-                label="Liquid Refract"
-                value={glass.refraction ?? 0}
-                min={0}
-                max={40}
-                step={2}
-                unit="px"
-                onChange={(refraction) => previewGlass({ refraction })}
-                onChangeEnd={(refraction) =>
-                  patchGlass({ refraction }, `gl_rf_${el.id}`)
-                }
-              />
-            </View>
-          </View>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <DrawerStepper
-                label="Glare Angle"
-                value={glass.glareAngle ?? 135}
-                min={0}
-                max={360}
-                step={15}
-                unit="°"
-                onChange={(glareAngle) => previewGlass({ glareAngle })}
-                onChangeEnd={(glareAngle) =>
-                  patchGlass({ glareAngle }, `gl_ga_${el.id}`)
-                }
-              />
-            </View>
-            <View className="flex-1">
-              <DrawerStepper
-                label="Glare Intensity"
-                value={glass.glareIntensity ?? 45}
-                min={0}
-                max={100}
-                step={5}
-                unit="%"
-                onChange={(glareIntensity) => previewGlass({ glareIntensity })}
-                onChangeEnd={(glareIntensity) =>
-                  patchGlass({ glareIntensity }, `gl_gi_${el.id}`)
-                }
-              />
-            </View>
-          </View>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <DrawerStepper
-                label="Prism Edge"
-                value={glass.prismEdge ?? 25}
-                min={0}
-                max={100}
-                step={5}
-                unit="%"
-                onChange={(prismEdge) => previewGlass({ prismEdge })}
-                onChangeEnd={(prismEdge) =>
-                  patchGlass({ prismEdge }, `gl_pr_${el.id}`)
-                }
-              />
-            </View>
-            <View className="flex-1">
-              <DrawerStepper
-                label="Caustic Shadow"
-                value={glass.causticShadow ?? 35}
-                min={0}
-                max={100}
-                step={5}
-                unit="%"
-                onChange={(causticShadow) => previewGlass({ causticShadow })}
-                onChangeEnd={(causticShadow) =>
-                  patchGlass({ causticShadow }, `gl_cs_${el.id}`)
-                }
-              />
-            </View>
-          </View>
+          <TouchSlider
+            label="Glass Strength / Blur"
+            value={glass.blur ?? 16}
+            min={0}
+            max={48}
+            step={1}
+            unit="px"
+            defaultValue={16}
+            onChange={(blur) => previewGlass({ blur })}
+            onChangeEnd={(blur) => patchGlass({ blur }, `gl_b_${el.id}`)}
+          />
+          <TouchSlider
+            label="Glass Transparency / Opacity"
+            value={glass.transparency ?? 24}
+            min={0}
+            max={100}
+            step={2}
+            unit="%"
+            defaultValue={24}
+            onChange={(transparency) => previewGlass({ transparency })}
+            onChangeEnd={(transparency) =>
+              patchGlass({ transparency }, `gl_t_${el.id}`)
+            }
+          />
+          <TouchSlider
+            label="Specular Shine / Rim Light"
+            value={glass.glareIntensity ?? 45}
+            min={0}
+            max={100}
+            step={2}
+            unit="%"
+            defaultValue={45}
+            onChange={(glareIntensity) => previewGlass({ glareIntensity })}
+            onChangeEnd={(glareIntensity) =>
+              patchGlass({ glareIntensity }, `gl_gi_${el.id}`)
+            }
+          />
+          <TouchSlider
+            label="3D Depth / Bevel Intensity"
+            value={glass.depth3d ?? glass.bevelShine ?? 60}
+            min={0}
+            max={100}
+            step={2}
+            unit="%"
+            defaultValue={60}
+            onChange={(depth3d) =>
+              previewGlass({ depth3d, bevelShine: Math.max(20, depth3d) })
+            }
+            onChangeEnd={(depth3d) =>
+              patchGlass(
+                { depth3d, bevelShine: Math.max(20, depth3d) },
+                `gl_d3_${el.id}`
+              )
+            }
+          />
+          <TouchSlider
+            label="Bevel Rim Sharpness"
+            value={glass.bevelShine ?? 70}
+            min={0}
+            max={100}
+            step={2}
+            unit="%"
+            defaultValue={70}
+            onChange={(bevelShine) => previewGlass({ bevelShine })}
+            onChangeEnd={(bevelShine) =>
+              patchGlass({ bevelShine }, `gl_bv_${el.id}`)
+            }
+          />
+          <TouchSlider
+            label="Liquid Refraction"
+            value={glass.refraction ?? 0}
+            min={0}
+            max={40}
+            step={1}
+            unit="px"
+            defaultValue={0}
+            onChange={(refraction) => previewGlass({ refraction })}
+            onChangeEnd={(refraction) =>
+              patchGlass({ refraction }, `gl_rf_${el.id}`)
+            }
+          />
+          <TouchSlider
+            label="Glare Angle"
+            value={glass.glareAngle ?? 135}
+            min={0}
+            max={360}
+            step={5}
+            unit="°"
+            defaultValue={135}
+            onChange={(glareAngle) => previewGlass({ glareAngle })}
+            onChangeEnd={(glareAngle) =>
+              patchGlass({ glareAngle }, `gl_ga_${el.id}`)
+            }
+          />
+          <TouchSlider
+            label="Prism Edge"
+            value={glass.prismEdge ?? 25}
+            min={0}
+            max={100}
+            step={2}
+            unit="%"
+            defaultValue={25}
+            onChange={(prismEdge) => previewGlass({ prismEdge })}
+            onChangeEnd={(prismEdge) =>
+              patchGlass({ prismEdge }, `gl_pr_${el.id}`)
+            }
+          />
+          <TouchSlider
+            label="Caustic Shadow"
+            value={glass.causticShadow ?? 35}
+            min={0}
+            max={100}
+            step={2}
+            unit="%"
+            defaultValue={35}
+            onChange={(causticShadow) => previewGlass({ causticShadow })}
+            onChangeEnd={(causticShadow) =>
+              patchGlass({ causticShadow }, `gl_cs_${el.id}`)
+            }
+          />
           <ColorPickerField
             label="Glass Tint Color"
             value={glass.tintColor ?? "#FFFFFF"}
@@ -330,7 +417,7 @@ export function VisualEffectsDrawer({ ctx }: DrawerProps) {
             }
           />
           <Text className="text-[10px] text-[#94A3B8]">
-            Glass blur and refraction are strictly isolated inside the clipped shape bounds across Editor &amp; Published site.
+            Effects apply directly to letter glyphs, PNG/sticker silhouettes, and shape geometry identically across Editor &amp; Live site.
           </Text>
         </View>
       )}

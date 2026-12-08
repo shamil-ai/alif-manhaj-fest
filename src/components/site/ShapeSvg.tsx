@@ -1,4 +1,5 @@
 import React from "react";
+import type { ObjectGlassComputed } from "@/components/site/fx/VisualEffectsEngine";
 import type { Fx, Gradient } from "@/lib/siteEditor/types";
 
 export type ShapeKind =
@@ -12,6 +13,12 @@ export type ShapeKind =
   | "heart"
   | "bubble"
   | "line";
+
+export const HEART_SVG_PATH =
+  "M50 88 C20 66 4 46 4 28 C4 14 15 4 28 4 C37 4 45 9 50 17 C55 9 63 4 72 4 C85 4 96 14 96 28 C96 46 80 66 50 88 Z";
+
+export const BUBBLE_SVG_PATH =
+  "M10 6 H90 Q96 6 96 12 V68 Q96 74 90 74 H42 L24 94 L28 74 H10 Q4 74 4 68 V12 Q4 6 10 6 Z";
 
 function buildPolygonPoints(sides: number): string {
   const n = Math.max(3, Math.min(12, Math.round(sides)));
@@ -44,12 +51,16 @@ export function ShapeSvg({
   props,
   fx,
   textureUrl,
+  objectGlass,
+  objectFilter,
 }: {
   id: string;
   shape: ShapeKind;
   props: Record<string, unknown>;
   fx?: Fx;
   textureUrl?: string;
+  objectGlass?: ObjectGlassComputed;
+  objectFilter?: string;
 }) {
   const fillRaw = props.fill;
   const fill = typeof fillRaw === "string" ? fillRaw : "#3B82F6";
@@ -75,19 +86,32 @@ export function ShapeSvg({
   const starPoints = Number(props.points ?? 5);
   const innerRadius = Number(props.innerRadius ?? 45) / 100;
 
-  const gradId = `sh-grad-${id}`;
-  const texId = `sh-tex-${id}`;
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, "");
+  const gradId = `sh-grad-${safeId}`;
+  const texId = `sh-tex-${safeId}`;
+  const glassGradId = `sh-gl-${safeId}`;
+  const glassGlossId = `sh-gls-${safeId}`;
 
-  const baseFillAttr =
-    fillGradient && fillGradient.stops?.length >= 2
-      ? `url(#${gradId})`
-      : fill;
+  const isGlassActive = Boolean(objectGlass?.enabled);
+
+  const baseFillAttr = isGlassActive
+    ? `url(#${glassGradId})`
+    : fillGradient && fillGradient.stops?.length >= 2
+    ? `url(#${gradId})`
+    : fill;
+
+  const effStroke = isGlassActive && strokeWidth <= 0
+    ? `rgba(255, 255, 255, ${(0.28 + (objectGlass?.bevel ?? 0.5) * 0.55).toFixed(2)})`
+    : strokeWidth > 0
+    ? stroke
+    : "none";
+  const effStrokeWidth = isGlassActive && strokeWidth <= 0 ? 1.6 : strokeWidth;
 
   const commonProps = {
     fill: shape === "line" ? "none" : baseFillAttr,
-    stroke: strokeWidth > 0 ? stroke : "none",
-    strokeWidth,
-    strokeOpacity,
+    stroke: effStroke,
+    strokeWidth: effStrokeWidth,
+    strokeOpacity: isGlassActive && strokeWidth <= 0 ? 1 : strokeOpacity,
     vectorEffect: "non-scaling-stroke" as const,
   };
 
@@ -110,7 +134,7 @@ export function ShapeSvg({
           y2="50"
           {...overrideProps}
           strokeWidth={Math.max(2, strokeWidth || 4)}
-          stroke={fill}
+          stroke={isGlassActive ? (objectGlass?.tintColor ?? fill) : fill}
         />
       );
     }
@@ -145,23 +169,20 @@ export function ShapeSvg({
       );
     }
     if (shape === "heart") {
-      return (
-        <path
-          d="M50 88 C20 66 4 46 4 28 C4 14 15 4 28 4 C37 4 45 9 50 17 C55 9 63 4 72 4 C85 4 96 14 96 28 C96 46 80 66 50 88 Z"
-          {...overrideProps}
-        />
-      );
+      return <path d={HEART_SVG_PATH} {...overrideProps} />;
     }
     if (shape === "bubble") {
-      return (
-        <path
-          d="M10 6 H90 Q96 6 96 12 V68 Q96 74 90 74 H42 L24 94 L28 74 H10 Q4 74 4 68 V12 Q4 6 10 6 Z"
-          {...overrideProps}
-        />
-      );
+      return <path d={BUBBLE_SVG_PATH} {...overrideProps} />;
     }
     return null;
   };
+
+  const glassAlpha1 = objectGlass
+    ? Math.min(0.72, 0.22 + (objectGlass.transparency / 100) * 0.42 + objectGlass.glareInt * 0.22)
+    : 0.45;
+  const glassAlpha2 = objectGlass
+    ? Math.min(0.55, 0.08 + (objectGlass.transparency / 100) * 0.36)
+    : 0.18;
 
   return (
     <svg
@@ -169,9 +190,50 @@ export function ShapeSvg({
       height="100%"
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
-      style={{ display: "block", overflow: "visible" }}
+      style={{
+        display: "block",
+        overflow: "visible",
+        ...(objectFilter ? { filter: objectFilter } : {}),
+      }}
     >
       <defs>
+        {isGlassActive && objectGlass && (
+          <>
+            <linearGradient
+              id={glassGradId}
+              gradientTransform={`rotate(${objectGlass.glareAngle}, 0.5, 0.5)`}
+            >
+              <stop
+                offset="0%"
+                stopColor="#FFFFFF"
+                stopOpacity={glassAlpha1.toFixed(2)}
+              />
+              <stop
+                offset="48%"
+                stopColor={objectGlass.tintColor}
+                stopOpacity={glassAlpha2.toFixed(2)}
+              />
+              <stop
+                offset="100%"
+                stopColor={objectGlass.tintColor}
+                stopOpacity={Math.min(0.68, glassAlpha2 + 0.14).toFixed(2)}
+              />
+            </linearGradient>
+            <radialGradient id={glassGlossId} cx="30%" cy="24%" r="60%">
+              <stop
+                offset="0%"
+                stopColor="#FFFFFF"
+                stopOpacity={(0.25 + objectGlass.glareInt * 0.6).toFixed(2)}
+              />
+              <stop
+                offset="55%"
+                stopColor="#FFFFFF"
+                stopOpacity={(0.08 * objectGlass.glareInt).toFixed(2)}
+              />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </radialGradient>
+          </>
+        )}
         {fillGradient && fillGradient.stops?.length >= 2 && (
           fillGradient.kind === "radial" ? (
             <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
@@ -215,6 +277,13 @@ export function ShapeSvg({
       </defs>
 
       {renderShapeGeom(commonProps)}
+      {isGlassActive && objectGlass && shape !== "line" && (
+        renderShapeGeom({
+          fill: `url(#${glassGlossId})`,
+          stroke: "none",
+          pointerEvents: "none",
+        })
+      )}
       {textureUrl && fx?.texture && shape !== "line" &&
         renderShapeGeom({
           fill: `url(#${texId})`,

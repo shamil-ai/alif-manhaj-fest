@@ -46,8 +46,8 @@ export function PagesManagerDrawer({ ctx }: DrawerProps) {
               key={pg.slug}
               className={`flex-row items-center justify-between rounded-xl border px-3 py-2 ${
                 active
-                  ? "border-[#3B82F6] bg-[#3B82F6]/15"
-                  : "border-[#262B36] bg-[#0F1115]"
+                  ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                  : "border-[#262626] bg-[#121212]"
               }`}
             >
               <Pressable
@@ -59,12 +59,12 @@ export function PagesManagerDrawer({ ctx }: DrawerProps) {
               >
                 <Text
                   className={`text-xs font-extrabold ${
-                    active ? "text-[#3B82F6]" : "text-[#E6E9EF]"
+                    active ? "text-[#000000]" : "text-[#FFFFFF]"
                   }`}
                 >
                   {idx + 1}. {pg.title || pg.slug}
                 </Text>
-                <Text className="text-[10px] text-[#9AA3B2]">
+                <Text className={`text-[10px] ${active ? "text-[#333333]" : "text-[#A1A1AA]"}`}>
                   /{pg.slug === "home" ? "" : isCustom ? `p/${pg.slug}` : pg.slug}
                   {pg.published_version_id ? " • Published" : ""}
                 </Text>
@@ -137,14 +137,22 @@ export function PageRenameDrawer({ ctx }: DrawerProps) {
 }
 
 export function PageHeightDrawer({ ctx }: DrawerProps) {
-  const resolved = ctx.ensureEditableArtboard();
-  const section = resolved?.section ?? ctx.selectedSection;
-  const artboard = resolved?.artboard ?? ctx.activeArtboard;
+  const section = ctx.selectedSection;
+  const artboard = ctx.activeArtboard;
   if (!section || section.kind !== "artboard" || !artboard) {
     return (
-      <Text className="text-xs text-[#9AA3B2]">
-        Tap any section to edit its height.
-      </Text>
+      <View className="gap-2">
+        <Text className="text-xs text-[#A1A1AA]">
+          Convert this built-in section to an editable artboard to customize its height.
+        </Text>
+        <DrawerPillButton
+          label="Make Section Editable"
+          active
+          onPress={() => {
+            ctx.ensureEditableArtboard();
+          }}
+        />
+      </View>
     );
   }
 

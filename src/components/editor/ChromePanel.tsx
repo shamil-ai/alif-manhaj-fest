@@ -158,7 +158,7 @@ export function ChromePanel({
     <ScrollView className="flex-1 p-3">
       <View className="gap-3.5 pb-10">
         {/* Region Switcher */}
-        <View className="flex-row gap-1.5 rounded-xl bg-slate-100 p-1">
+        <View className="flex-row gap-1.5 rounded-xl bg-[#121212] border border-[#262626] p-1">
           <Pressable
             onPress={() => {
               setLocalRegion("navbar");
@@ -166,13 +166,13 @@ export function ChromePanel({
               onSelectItem?.("navbar", null);
             }}
             className={`flex-1 min-h-[40px] flex-row items-center justify-center gap-1.5 rounded-lg ${
-              region === "navbar" ? "bg-[#0038FF]" : ""
+              region === "navbar" ? "bg-[#FFFFFF]" : ""
             }`}
           >
-            <PanelTop size={14} color={region === "navbar" ? "#FFFFFF" : "#475569"} />
+            <PanelTop size={14} color={region === "navbar" ? "#000000" : "#FFFFFF"} />
             <Text
               className={`text-xs font-extrabold ${
-                region === "navbar" ? "text-white" : "text-slate-600"
+                region === "navbar" ? "text-[#000000]" : "text-[#A1A1AA]"
               }`}
             >
               Navbar
@@ -185,13 +185,13 @@ export function ChromePanel({
               onSelectItem?.("footer", null);
             }}
             className={`flex-1 min-h-[40px] flex-row items-center justify-center gap-1.5 rounded-lg ${
-              region === "footer" ? "bg-[#0038FF]" : ""
+              region === "footer" ? "bg-[#FFFFFF]" : ""
             }`}
           >
-            <PanelBottom size={14} color={region === "footer" ? "#FFFFFF" : "#475569"} />
+            <PanelBottom size={14} color={region === "footer" ? "#000000" : "#FFFFFF"} />
             <Text
               className={`text-xs font-extrabold ${
-                region === "footer" ? "text-white" : "text-slate-600"
+                region === "footer" ? "text-[#000000]" : "text-[#A1A1AA]"
               }`}
             >
               Footer
@@ -200,9 +200,9 @@ export function ChromePanel({
         </View>
 
         {/* Bar Level Surface & Frosted Glass */}
-        <View className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 gap-3">
+        <View className="rounded-2xl border border-[#262626] bg-[#121212] p-3 gap-3">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+            <Text className="text-[11px] font-black uppercase tracking-wider text-[#A1A1AA]">
               {region === "navbar" ? "Header Container" : "Footer Container"}
             </Text>
             <Pressable
@@ -214,18 +214,18 @@ export function ChromePanel({
               }
               className={`flex-row items-center gap-1 rounded-xl px-2.5 py-1.5 border ${
                 bar.visible
-                  ? "bg-emerald-50 border-emerald-200"
-                  : "bg-amber-50 border-amber-200"
+                  ? "bg-[#FFFFFF] border-[#FFFFFF]"
+                  : "bg-[#0A0A0A] border-[#333333]"
               }`}
             >
               {bar.visible ? (
-                <Eye size={13} color="#00A878" />
+                <Eye size={13} color="#000000" />
               ) : (
-                <EyeOff size={13} color="#D97706" />
+                <EyeOff size={13} color="#FFFFFF" />
               )}
               <Text
                 className={`text-[10px] font-extrabold ${
-                  bar.visible ? "text-[#00A878]" : "text-amber-700"
+                  bar.visible ? "text-[#000000]" : "text-[#A1A1AA]"
                 }`}
               >
                 {bar.visible ? "Visible" : "Hidden"}
@@ -255,13 +255,13 @@ export function ChromePanel({
               }
               className={`flex-1 min-h-[40px] items-center justify-center rounded-xl border ${
                 bar.frosted !== false
-                  ? "border-[#0038FF] bg-[#0038FF]/10"
-                  : "border-slate-200 bg-white"
+                  ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                  : "border-[#262626] bg-[#0A0A0A]"
               }`}
             >
               <Text
                 className={`text-[11px] font-extrabold ${
-                  bar.frosted !== false ? "text-[#0038FF]" : "text-slate-600"
+                  bar.frosted !== false ? "text-[#000000]" : "text-[#A1A1AA]"
                 }`}
               >
                 {bar.frosted !== false ? "Frosted Glass: ON" : "Frosted Glass: OFF"}
@@ -276,9 +276,9 @@ export function ChromePanel({
                   return { ...b, opacity: next / 100 };
                 })
               }
-              className="min-h-[40px] px-3 items-center justify-center rounded-xl border border-slate-200 bg-white"
+              className="min-h-[40px] px-3 items-center justify-center rounded-xl border border-[#262626] bg-[#0A0A0A]"
             >
-              <Text className="text-[11px] font-extrabold text-slate-700 tabular-nums">
+              <Text className="text-[11px] font-extrabold text-[#FFFFFF] tabular-nums">
                 {Math.round((bar.opacity ?? 0.88) * 100)}% Alpha
               </Text>
             </Pressable>
@@ -286,7 +286,7 @@ export function ChromePanel({
 
           {bar.frosted !== false && (
             <View className="flex-row items-center justify-between gap-2">
-              <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                 Blur Strength
               </Text>
               <View className="flex-row items-center gap-1">
@@ -298,11 +298,15 @@ export function ChromePanel({
                     }
                     className={`rounded-lg px-2.5 py-1 border ${
                       Math.round(bar.blurPx ?? 18) === px
-                        ? "border-[#0038FF] bg-[#0038FF]/10"
-                        : "border-slate-200 bg-white"
+                        ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                        : "border-[#262626] bg-[#0A0A0A]"
                     }`}
                   >
-                    <Text className="text-[10px] font-extrabold text-slate-700">
+                    <Text
+                      className={`text-[10px] font-extrabold ${
+                        Math.round(bar.blurPx ?? 18) === px ? "text-[#000000]" : "text-[#FFFFFF]"
+                      }`}
+                    >
                       {px}px
                     </Text>
                   </Pressable>
@@ -312,8 +316,8 @@ export function ChromePanel({
           )}
 
           {/* Brand Logo URL + Size + Gradient + Layout Alignment */}
-          <View className="gap-2 pt-2 border-t border-slate-200">
-            <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+          <View className="gap-2 pt-2 border-t border-[#262626]">
+            <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
               Brand Logo Image URL (optional)
             </Text>
             <TextInput
@@ -326,11 +330,11 @@ export function ChromePanel({
                 )
               }
               placeholder="https://... (uses default Crest if empty)"
-              placeholderTextColor="#94A3B8"
-              className="min-h-[38px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900"
+              placeholderTextColor="#71717A"
+              className="min-h-[38px] rounded-xl border border-[#262626] bg-[#0A0A0A] px-3 text-xs font-semibold text-[#FFFFFF]"
             />
             <View className="flex-row items-center justify-between gap-2">
-              <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                 Logo Size ({bar.logoSize ?? 42}px)
               </Text>
               <View className="flex-row gap-1">
@@ -340,11 +344,17 @@ export function ChromePanel({
                     onPress={() => updateBar("Logo size", (b) => ({ ...b, logoSize: sz }))}
                     className={`rounded-lg px-2 py-1 border ${
                       (bar.logoSize ?? 42) === sz
-                        ? "border-[#0038FF] bg-[#0038FF]/10"
-                        : "border-slate-200 bg-white"
+                        ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                        : "border-[#262626] bg-[#0A0A0A]"
                     }`}
                   >
-                    <Text className="text-[10px] font-extrabold text-slate-700">{sz}</Text>
+                    <Text
+                      className={`text-[10px] font-extrabold ${
+                        (bar.logoSize ?? 42) === sz ? "text-[#000000]" : "text-[#FFFFFF]"
+                      }`}
+                    >
+                      {sz}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -352,9 +362,9 @@ export function ChromePanel({
           </View>
 
           {region === "footer" && (
-            <View className="gap-2.5 pt-2 border-t border-slate-200">
+            <View className="gap-2.5 pt-2 border-t border-[#262626]">
               <View className="flex-row items-center justify-between">
-                <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                   Footer Alignment
                 </Text>
                 <View className="flex-row gap-1">
@@ -366,11 +376,15 @@ export function ChromePanel({
                       }
                       className={`rounded-lg px-2.5 py-1 border ${
                         (bar.alignment ?? "split") === al
-                          ? "border-[#0038FF] bg-[#0038FF]/10"
-                          : "border-slate-200 bg-white"
+                          ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                          : "border-[#262626] bg-[#0A0A0A]"
                       }`}
                     >
-                      <Text className="text-[10px] font-extrabold uppercase text-slate-700">
+                      <Text
+                        className={`text-[10px] font-extrabold uppercase ${
+                          (bar.alignment ?? "split") === al ? "text-[#000000]" : "text-[#FFFFFF]"
+                        }`}
+                      >
                         {al}
                       </Text>
                     </Pressable>
@@ -379,7 +393,7 @@ export function ChromePanel({
               </View>
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                   Footer Padding ({bar.paddingY ?? 32}px)
                 </Text>
                 <View className="flex-row gap-1">
@@ -391,18 +405,24 @@ export function ChromePanel({
                       }
                       className={`rounded-lg px-2 py-1 border ${
                         (bar.paddingY ?? 32) === py
-                          ? "border-[#0038FF] bg-[#0038FF]/10"
-                          : "border-slate-200 bg-white"
+                          ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                          : "border-[#262626] bg-[#0A0A0A]"
                       }`}
                     >
-                      <Text className="text-[10px] font-extrabold text-slate-700">{py}</Text>
+                      <Text
+                        className={`text-[10px] font-extrabold ${
+                          (bar.paddingY ?? 32) === py ? "text-[#000000]" : "text-[#FFFFFF]"
+                        }`}
+                      >
+                        {py}
+                      </Text>
                     </Pressable>
                   ))}
                 </View>
               </View>
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                   Gradient Background
                 </Text>
                 <View className="flex-row flex-wrap gap-1">
@@ -419,12 +439,16 @@ export function ChromePanel({
                       }
                       className={`rounded-lg px-2 py-1 border ${
                         (bar.gradientBg ?? undefined) === g.val
-                          ? "border-[#0038FF] bg-[#0038FF]/10"
-                          : "border-slate-200 bg-white"
+                          ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                          : "border-[#262626] bg-[#0A0A0A]"
                       }`}
                     >
-                      <Text className="text-[10px] font-extrabold text-slate-700">
-                        {g.label}
+                      <Text
+                        className={`text-[10px] font-extrabold ${
+                          (bar.gradientBg ?? undefined) === g.val ? "text-[#000000]" : "text-[#FFFFFF]"
+                        }`}
+                      >
+                        {g?.label ?? ""}
                       </Text>
                     </Pressable>
                   ))}
@@ -440,13 +464,13 @@ export function ChromePanel({
                 }
                 className={`min-h-[38px] rounded-xl border items-center justify-center ${
                   bar.backToTopVisible !== false
-                    ? "border-emerald-300 bg-emerald-50"
-                    : "border-slate-200 bg-white"
+                    ? "border-[#FFFFFF] bg-[#FFFFFF]"
+                    : "border-[#262626] bg-[#0A0A0A]"
                 }`}
               >
                 <Text
                   className={`text-[11px] font-extrabold ${
-                    bar.backToTopVisible !== false ? "text-[#059669]" : "text-slate-600"
+                    bar.backToTopVisible !== false ? "text-[#000000]" : "text-[#A1A1AA]"
                   }`}
                 >
                   {bar.backToTopVisible !== false
@@ -455,7 +479,7 @@ export function ChromePanel({
                 </Text>
               </Pressable>
 
-              <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                 Add Social Action Button
               </Text>
               <View className="flex-row flex-wrap gap-1.5">
@@ -491,9 +515,9 @@ export function ChromePanel({
                       }));
                       onSelectItem?.("footer", newId);
                     }}
-                    className="rounded-xl px-2.5 py-1.5 border border-slate-200 bg-white"
+                    className="rounded-xl px-2.5 py-1.5 border border-[#262626] bg-[#0A0A0A]"
                   >
-                    <Text className="text-[10px] font-extrabold text-slate-700">
+                    <Text className="text-[10px] font-extrabold text-[#FFFFFF]">
                       + {soc.label}
                     </Text>
                   </Pressable>
@@ -507,19 +531,19 @@ export function ChromePanel({
         <View className="flex-row gap-2">
           <Pressable
             onPress={handleAddLink}
-            className="flex-1 min-h-[40px] flex-row items-center justify-center gap-1 rounded-xl border border-[#0038FF]/30 bg-[#0038FF]/8 px-2.5"
+            className="flex-1 min-h-[40px] flex-row items-center justify-center gap-1 rounded-xl border border-[#FFFFFF] bg-[#FFFFFF] px-2.5"
           >
-            <Plus size={13} color="#0038FF" />
-            <Text className="text-[11px] font-extrabold text-[#0038FF]">
+            <Plus size={13} color="#000000" />
+            <Text className="text-[11px] font-extrabold text-[#000000]">
               Add Link
             </Text>
           </Pressable>
           <Pressable
             onPress={handleAddCustomText}
-            className="flex-1 min-h-[40px] flex-row items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5"
+            className="flex-1 min-h-[40px] flex-row items-center justify-center gap-1 rounded-xl border border-[#262626] bg-[#121212] px-2.5"
           >
-            <Plus size={13} color="#0F172A" />
-            <Text className="text-[11px] font-extrabold text-[#0F172A]">
+            <Plus size={13} color="#FFFFFF" />
+            <Text className="text-[11px] font-extrabold text-[#FFFFFF]">
               Add Text
             </Text>
           </Pressable>
@@ -527,9 +551,9 @@ export function ChromePanel({
 
         {/* Active Selected Item Inspector */}
         {activeItem && (
-          <View className="rounded-2xl border-2 border-[#0038FF]/35 bg-white p-3 gap-2.5 shadow-sm">
+          <View className="rounded-2xl border border-[#FFFFFF] bg-[#121212] p-3 gap-2.5">
             <View className="flex-row items-center justify-between">
-              <Text className="text-[10px] font-black uppercase tracking-wider text-[#0038FF]">
+              <Text className="text-[10px] font-black uppercase tracking-wider text-[#FFFFFF]">
                 Editing: {activeItem.kind}
               </Text>
               <Pressable
@@ -539,21 +563,21 @@ export function ChromePanel({
                     items: splitChromeLayerItem(b.items, activeItem.id),
                   }))
                 }
-                className="flex-row items-center gap-1 rounded-lg bg-[#E6007E]/10 px-2.5 py-1"
+                className="flex-row items-center gap-1 rounded-lg bg-[#0A0A0A] border border-[#333333] px-2.5 py-1"
               >
-                <Split size={12} color="#E6007E" />
-                <Text className="text-[10px] font-extrabold text-[#E6007E]">
+                <Split size={12} color="#FFFFFF" />
+                <Text className="text-[10px] font-extrabold text-[#FFFFFF]">
                   Split / Ungroup
                 </Text>
               </Pressable>
             </View>
 
             <View className="gap-1">
-              <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                 Label / Text
               </Text>
               <TextInput
-                value={activeItem.label}
+                value={activeItem?.label ?? ""}
                 onChangeText={(txt) =>
                   updateItem(
                     activeItem.id,
@@ -562,7 +586,7 @@ export function ChromePanel({
                     `chr-lbl-${activeItem.id}`
                   )
                 }
-                className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-[#0F172A]"
+                className="min-h-[40px] rounded-xl border border-[#262626] bg-[#0A0A0A] px-3 text-xs font-bold text-[#FFFFFF]"
               />
             </View>
 
@@ -570,7 +594,7 @@ export function ChromePanel({
               activeItem.kind === "organizer" ||
               activeItem.kind === "subtitle") && (
               <View className="gap-1">
-                <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                   Sub-label / Prefix
                 </Text>
                 <TextInput
@@ -583,7 +607,7 @@ export function ChromePanel({
                       `chr-sub-${activeItem.id}`
                     )
                   }
-                  className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-[#0F172A]"
+                  className="min-h-[40px] rounded-xl border border-[#262626] bg-[#0A0A0A] px-3 text-xs font-bold text-[#FFFFFF]"
                 />
               </View>
             )}
@@ -593,12 +617,13 @@ export function ChromePanel({
               activeItem.kind === "find-me" ||
               activeItem.kind === "social") && (
               <View className="gap-1">
-                <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                   Link URL / Route
                 </Text>
                 <TextInput
                   value={activeItem.href ?? ""}
                   placeholder="/results or https://..."
+                  placeholderTextColor="#71717A"
                   onChangeText={(txt) =>
                     updateItem(
                       activeItem.id,
@@ -607,7 +632,7 @@ export function ChromePanel({
                       `chr-href-${activeItem.id}`
                     )
                   }
-                  className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-[#0F172A]"
+                  className="min-h-[40px] rounded-xl border border-[#262626] bg-[#0A0A0A] px-3 text-xs font-semibold text-[#FFFFFF]"
                 />
               </View>
             )}
@@ -645,7 +670,7 @@ export function ChromePanel({
             )}
 
             <View className="flex-row items-center justify-between">
-              <Text className="text-[10px] font-extrabold uppercase text-slate-500">
+              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
                 Font Size
               </Text>
               <View className="flex-row items-center gap-1.5">
@@ -656,11 +681,11 @@ export function ChromePanel({
                       fontSize: Math.max(9, (cur.fontSize ?? 14) - 1),
                     }))
                   }
-                  className="h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50"
+                  className="h-8 w-8 items-center justify-center rounded-lg border border-[#262626] bg-[#0A0A0A]"
                 >
-                  <Text className="text-xs font-black">-</Text>
+                  <Text className="text-xs font-black text-white">-</Text>
                 </Pressable>
-                <Text className="text-xs font-extrabold tabular-nums w-8 text-center">
+                <Text className="text-xs font-extrabold text-white tabular-nums w-8 text-center">
                   {activeItem.fontSize ?? 14}
                 </Text>
                 <Pressable
@@ -670,9 +695,9 @@ export function ChromePanel({
                       fontSize: Math.min(36, (cur.fontSize ?? 14) + 1),
                     }))
                   }
-                  className="h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50"
+                  className="h-8 w-8 items-center justify-center rounded-lg border border-[#262626] bg-[#0A0A0A]"
                 >
-                  <Text className="text-xs font-black">+</Text>
+                  <Text className="text-xs font-black text-white">+</Text>
                 </Pressable>
               </View>
             </View>
@@ -681,7 +706,7 @@ export function ChromePanel({
 
         {/* Independent Layer Stack */}
         <View className="gap-1.5">
-          <Text className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+          <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#A1A1AA]">
             Independent {region} Layers ({orderedItems.length})
           </Text>
           {orderedItems.map((item, idx) => {
@@ -691,8 +716,8 @@ export function ChromePanel({
                 key={item.id}
                 className={`rounded-2xl border p-2 gap-1 ${
                   selected
-                    ? "border-[#0038FF] bg-[#0038FF]/6"
-                    : "border-slate-200 bg-white"
+                    ? "border-[#FFFFFF] bg-[#1A1A1A]"
+                    : "border-[#262626] bg-[#121212]"
                 }`}
               >
                 <View className="flex-row items-center justify-between gap-2">
@@ -701,18 +726,18 @@ export function ChromePanel({
                     className="flex-1 min-h-[38px] justify-center"
                   >
                     <View className="flex-row items-center gap-1.5">
-                      <View className="rounded-md bg-slate-100 px-1.5 py-0.5">
-                        <Text className="text-[9px] font-black uppercase text-[#0038FF]">
+                      <View className="rounded-md bg-[#262626] px-1.5 py-0.5">
+                        <Text className="text-[9px] font-black uppercase text-[#FFFFFF]">
                           {item.kind}
                         </Text>
                       </View>
                       <Text
                         numberOfLines={1}
                         className={`text-xs font-bold flex-1 ${
-                          item.visible ? "text-[#0F172A]" : "text-slate-400 line-through"
+                          item.visible ? "text-[#FFFFFF]" : "text-[#A1A1AA] line-through"
                         }`}
                       >
-                        {item.label}
+                        {item?.label ?? ""}
                       </Text>
                     </View>
                   </Pressable>
@@ -726,12 +751,12 @@ export function ChromePanel({
                         visible: !cur.visible,
                       }))
                     }
-                    className="h-8 w-8 items-center justify-center rounded-lg bg-slate-50"
+                    className="h-8 w-8 items-center justify-center rounded-lg bg-[#0A0A0A] border border-[#262626]"
                   >
                     {item.visible ? (
-                      <Eye size={13} color="#0F172A" />
+                      <Eye size={13} color="#FFFFFF" />
                     ) : (
-                      <EyeOff size={13} color="#94A3B8" />
+                      <EyeOff size={13} color="#A1A1AA" />
                     )}
                   </Pressable>
                   <Pressable
@@ -741,29 +766,29 @@ export function ChromePanel({
                         locked: !cur.locked,
                       }))
                     }
-                    className="h-8 w-8 items-center justify-center rounded-lg bg-slate-50"
+                    className="h-8 w-8 items-center justify-center rounded-lg bg-[#0A0A0A] border border-[#262626]"
                   >
                     {item.locked ? (
-                      <Lock size={13} color="#FF5500" />
+                      <Lock size={13} color="#FFFFFF" />
                     ) : (
-                      <Unlock size={13} color="#64748B" />
+                      <Unlock size={13} color="#A1A1AA" />
                     )}
                   </Pressable>
                   <Pressable
                     disabled={idx === 0}
                     onPress={() => moveItem(item.id, -1)}
-                    className="h-8 w-8 items-center justify-center rounded-lg bg-slate-50"
+                    className="h-8 w-8 items-center justify-center rounded-lg bg-[#0A0A0A] border border-[#262626]"
                   >
-                    <ChevronUp size={13} color={idx === 0 ? "#CBD5E1" : "#0F172A"} />
+                    <ChevronUp size={13} color={idx === 0 ? "#52525B" : "#FFFFFF"} />
                   </Pressable>
                   <Pressable
                     disabled={idx === orderedItems.length - 1}
                     onPress={() => moveItem(item.id, 1)}
-                    className="h-8 w-8 items-center justify-center rounded-lg bg-slate-50"
+                    className="h-8 w-8 items-center justify-center rounded-lg bg-[#0A0A0A] border border-[#262626]"
                   >
                     <ChevronDown
                       size={13}
-                      color={idx === orderedItems.length - 1 ? "#CBD5E1" : "#0F172A"}
+                      color={idx === orderedItems.length - 1 ? "#52525B" : "#FFFFFF"}
                     />
                   </Pressable>
                   <Pressable
@@ -774,9 +799,9 @@ export function ChromePanel({
                       }))
                     }
                     accessibilityLabel="Split layer"
-                    className="h-8 px-2 items-center justify-center rounded-lg bg-[#E6007E]/8"
+                    className="h-8 px-2 items-center justify-center rounded-lg bg-[#0A0A0A] border border-[#262626]"
                   >
-                    <Split size={12} color="#E6007E" />
+                    <Split size={12} color="#FFFFFF" />
                   </Pressable>
                   <Pressable
                     disabled={Boolean(item.locked)}
@@ -787,9 +812,9 @@ export function ChromePanel({
                       }));
                       if (selectedItemId === item.id) onSelectItem?.(region, null);
                     }}
-                    className="h-8 w-8 items-center justify-center rounded-lg bg-rose-50"
+                    className="h-8 w-8 items-center justify-center rounded-lg bg-[#0A0A0A] border border-[#262626]"
                   >
-                    <Trash2 size={13} color={item.locked ? "#CBD5E1" : "#E11D48"} />
+                    <Trash2 size={13} color={item.locked ? "#52525B" : "#FFFFFF"} />
                   </Pressable>
                 </View>
               </View>
@@ -799,9 +824,9 @@ export function ChromePanel({
 
         <Pressable
           onPress={handleResetChrome}
-          className="min-h-[40px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50"
+          className="min-h-[40px] items-center justify-center rounded-xl border border-[#262626] bg-[#121212]"
         >
-          <Text className="text-[11px] font-extrabold text-slate-600">
+          <Text className="text-[11px] font-extrabold text-[#A1A1AA]">
             Reset {region} layers to default
           </Text>
         </Pressable>

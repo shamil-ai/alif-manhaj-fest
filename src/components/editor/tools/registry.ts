@@ -52,6 +52,7 @@ export interface ToolContext {
   onStartEditText: (elementId: string) => void;
   onShowToast: (text: string, href?: string) => void;
   onOpenLayers: () => void;
+  onToggleResponsivePanel?: () => void;
   keepRatio: boolean;
   onToggleKeepRatio: () => void;
   homeData?: HomeDataContextValue;

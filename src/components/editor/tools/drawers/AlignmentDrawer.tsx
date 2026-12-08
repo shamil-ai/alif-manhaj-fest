@@ -202,9 +202,9 @@ export function AlignmentDrawer({ ctx }: DrawerProps) {
                 minHeight: 36,
                 padding: "0 10px",
                 borderRadius: 10,
-                border: "1px solid #262B36",
-                backgroundColor: "#0F1115",
-                color: "#E6E9EF",
+                border: "1px solid #262626",
+                backgroundColor: "#121212",
+                color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -213,8 +213,8 @@ export function AlignmentDrawer({ ctx }: DrawerProps) {
                 cursor: "pointer",
               }}
             >
-              <Icon size={14} color="#60A5FA" />
-              <span>{btn.label}</span>
+              <Icon size={14} color="#FFFFFF" />
+              <span>{btn?.label ?? ""}</span>
             </button>
           );
         })}
@@ -235,9 +235,9 @@ export function AlignmentDrawer({ ctx }: DrawerProps) {
                 minHeight: 36,
                 padding: "0 10px",
                 borderRadius: 10,
-                border: "1px solid #262B36",
-                backgroundColor: "#0F1115",
-                color: "#E6E9EF",
+                border: "1px solid #262626",
+                backgroundColor: "#121212",
+                color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -246,8 +246,8 @@ export function AlignmentDrawer({ ctx }: DrawerProps) {
                 cursor: "pointer",
               }}
             >
-              <Icon size={14} color="#FBBF24" />
-              <span>{btn.label}</span>
+              <Icon size={14} color="#FFFFFF" />
+              <span>{btn?.label ?? ""}</span>
             </button>
           );
         })}

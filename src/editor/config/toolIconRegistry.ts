@@ -56,6 +56,7 @@ import Icon_pages_moveDown from "lucide-react-native/dist/esm/icons/chevron-down
 import Icon_pages_rename from "lucide-react-native/dist/esm/icons/file-pen-line.js";
 import Icon_pages_height from "lucide-react-native/dist/esm/icons/move-vertical.js";
 import Icon_pages_layers from "lucide-react-native/dist/esm/icons/layers-2.js";
+import Icon_pages_responsive from "lucide-react-native/dist/esm/icons/monitor-smartphone.js";
 import Icon_pages_delete from "lucide-react-native/dist/esm/icons/file-x.js";
 import Icon_pages_templates from "lucide-react-native/dist/esm/icons/layout-dashboard.js";
 
@@ -223,14 +224,14 @@ export function hexToRgbaTint(hex: string, alpha = 0.16): string {
 function entry(
   icon: unknown,
   iconName: string,
-  color: string,
+  _color: string,
   label: string
 ): ToolIconRegistryEntry {
   return {
     icon: icon as EditorIconComponent,
     iconName,
-    color,
-    bgTint: hexToRgbaTint(color, 0.16),
+    color: "#FFFFFF",
+    bgTint: "rgba(255, 255, 255, 0.10)",
     label,
   };
 }
@@ -300,6 +301,7 @@ export const TOOL_ICON_REGISTRY = {
   "pages.rename": entry(Icon_pages_rename, "file-pen-line", "#F59E0B", "Rename Page"),
   "pages.height": entry(Icon_pages_height, "move-vertical", "#14B8A6", "Section Height"),
   "pages.layers": entry(Icon_pages_layers, "layers-2", "#8B5CF6", "Page Layers"),
+  "pages.responsive": entry(Icon_pages_responsive, "monitor-smartphone", "#FFFFFF", "Check"),
   "pages.delete": entry(Icon_pages_delete, "file-x", "#EF4444", "Delete Section"),
   "pages.templates": entry(Icon_pages_templates, "layout-dashboard", "#EC4899", "Templates"),
 

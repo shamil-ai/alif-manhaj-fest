@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Media Gallery — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div id="custom-published-sections"></div>
+
+    <div class="fest-container">
+      <section class="fest-glass-section">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow" style="color:#00A878;">• LIVE PHOTO ARCHIVE</div>
+            <h1 class="section-title">Media Gallery</h1>
+          </div>
+          <button type="button" id="gal-refresh-btn" class="btn btn-outline btn-sm">↻ Refresh</button>
+        </div>
+
+        <div id="gal-day-pills" class="filter-pills-row" style="margin-bottom:20px;"></div>
+
+        <div id="gal-grid" class="grid-cards-3">
+          <div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;">Loading gallery...</div>
+        </div>
+
+        <div style="text-align:center;margin-top:20px;">
+          <button type="button" id="gal-more-btn" class="btn btn-outline hidden">Load More</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <div id="gal-lightbox" class="modal-backdrop">
+    <div class="modal-card modal-card--wide" style="text-align:center;">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+        <button type="button" id="lb-close" class="btn btn-outline btn-sm">✕</button>
+      </div>
+      <img id="lb-img" src="" alt="" style="width:100%;max-height:60vh;object-fit:contain;border-radius:16px;background:#F1F5F9;" />
+      <div id="lb-title" style="margin-top:12px;font-size:16px;font-weight:800;color:#0F172A;"></div>
+      <div style="display:flex;justify-content:center;gap:12px;margin-top:14px;">
+        <button type="button" id="lb-prev" class="btn btn-outline">← Prev</button>
+        <button type="button" id="lb-next" class="btn btn-outline">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const esc = AlifAPI.escapeHtml;
+      let allItems = [], selectedDay = "all", visibleLimit = 12, filtered = [], activeIdx = null;
+      const modal = document.getElementById("gal-lightbox");
+
+      function openLightbox(idx) {
+        activeIdx = idx;
+        const item = filtered[idx];
+        if (!item) return;
+        document.getElementById("lb-img").src = item.public_url;
+        document.getElementById("lb-title").textContent = item.title;
+        modal.classList.add("is-open");
+      }
+
+      function render() {
+        const photos = allItems.filter((i) => (i.day_label || "").trim().toLowerCase() !== "downloads");
+        const days = Array.from(new Set(photos.map((i) => i.day_label).filter(Boolean)));
+        const pills = document.getElementById("gal-day-pills");
+        pills.innerHTML = [
+          `<button type="button" class="filter-pill ${selectedDay === "all" ? "is-active" : ""}" data-day="all">All Moments</button>`,
+          ...days.map((d) => `<button type="button" class="filter-pill ${selectedDay === d ? "is-active" : ""}" data-day="${esc(d)}">${esc(d)}</button>`),
+        ].join("");
+        pills.querySelectorAll("[data-day]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedDay = btn.getAttribute("data-day");
+            visibleLimit = 12;
+            render();
+          });
+        });
+
+        filtered = selectedDay === "all" ? photos : photos.filter((i) => i.day_label === selectedDay);
+        const grid = document.getElementById("gal-grid");
+        grid.innerHTML = "";
+        if (!filtered.length) {
+          grid.innerHTML = `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#64748B;">Gallery photos uploaded by admins will appear here live.</div>`;
+        } else {
+          filtered.slice(0, visibleLimit).forEach((item, idx) => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "fest-squircle-card";
+            card.style.cssText = "overflow:hidden;padding:0;text-align:left;cursor:pointer;";
+            card.innerHTML = `
+              <div style="aspect-ratio:16/10;background:#F1F5F9;overflow:hidden;">
+                <img src="${esc(item.thumbnail_url || item.public_url)}" alt="${esc(item.title)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;"/>
+              </div>
+              <div style="padding:14px;">
+                ${item.day_label ? `<div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#E6007E;">• ${esc(item.day_label)}</div>` : ""}
+                <div style="font-size:14px;font-weight:800;color:#0F172A;margin-top:3px;">${esc(item.title)}</div>
+              </div>`;
+            card.addEventListener("click", () => openLightbox(idx));
+            grid.appendChild(card);
+          });
+        }
+
+        const moreBtn = document.getElementById("gal-more-btn");
+        if (filtered.length > visibleLimit) {
+          moreBtn.classList.remove("hidden");
+          moreBtn.textContent = `Load More (${filtered.length - visibleLimit} remaining)`;
+        } else {
+          moreBtn.classList.add("hidden");
+        }
+      }
+
+      async function load() {
+        allItems = await AlifAPI.getGallery();
+        render();
+      }
+
+      document.getElementById("gal-more-btn").addEventListener("click", () => { visibleLimit += 12; render(); });
+      document.getElementById("gal-refresh-btn").addEventListener("click", load);
+      document.getElementById("lb-close").addEventListener("click", () => modal.classList.remove("is-open"));
+      document.getElementById("lb-prev").addEventListener("click", () => {
+        if (activeIdx !== null && filtered.length) openLightbox((activeIdx - 1 + filtered.length) % filtered.length);
+      });
+      document.getElementById("lb-next").addEventListener("click", () => {
+        if (activeIdx !== null && filtered.length) openLightbox((activeIdx + 1) % filtered.length);
+      });
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("is-open"); });
+
+      load();
+      AlifLayout.renderPublishedSiteCustomizations("gallery");
+      AlifAPI.subscribeRealtime("gal-rt", ["gallery"], load);
+    });
+  </script>
+</body>
+</html>

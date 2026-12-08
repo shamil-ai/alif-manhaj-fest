@@ -21,6 +21,20 @@ import {
   updateArtboardInDoc,
   updateElementInDoc,
 } from "@/components/editor/editorHelpers";
+import {
+  Circle,
+  CropIcon,
+  EditIcon,
+  Maximize2,
+  Minus,
+  MousePointerClick,
+  Radio,
+  RotateCcw,
+  SpinningLoader,
+  Square,
+  Ungroup,
+} from "@/components/editor/icons";
+import { getEditorIcon } from "@/components/editor/editorIcons";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 import {
   DrawerPillButton,
@@ -104,6 +118,8 @@ const GridRulersDrawer = lazy(() => import("./GridRulersDrawer").then((m) => ({ 
 const ResponsiveLayoutDrawer = lazy(() => import("./ResponsiveLayoutDrawer").then((m) => ({ default: m.ResponsiveLayoutDrawer })));
 const NavbarEditorDrawer = lazy(() => import("./SiteChromeDrawer").then((m) => ({ default: m.NavbarEditorDrawer })));
 const FooterEditorDrawer = lazy(() => import("./SiteChromeDrawer").then((m) => ({ default: m.FooterEditorDrawer })));
+const NavbarPresetsDrawer = lazy(() => import("./SiteChromePresetsDrawer").then((m) => ({ default: m.NavbarPresetsDrawer })));
+const FooterPresetsDrawer = lazy(() => import("./SiteChromePresetsDrawer").then((m) => ({ default: m.FooterPresetsDrawer })));
 const VisualEffectsDrawer = lazy(() => import("./VisualEffectsDrawer").then((m) => ({ default: m.VisualEffectsDrawer })));
 const AlignmentDrawer = lazy(() => import("./AlignmentDrawer").then((m) => ({ default: m.AlignmentDrawer })));
 const TypographyDrawer = lazy(() => import("./TypographyDrawer").then((m) => ({ default: m.TypographyDrawer })));
@@ -135,8 +151,8 @@ class SubTabErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <View className="p-3 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10">
-          <Text className="text-xs font-bold text-[#EF4444]">
+        <View className="p-3 rounded-xl border border-[#333333] bg-[#121212]">
+          <Text className="text-xs font-bold text-[#FFFFFF]">
             Could not load this option. Try switching sub-tabs.
           </Text>
         </View>
@@ -156,9 +172,12 @@ function LazyWrap({
   return (
     <Suspense
       fallback={
-        <Text className="text-xs text-[#9AA3B2] py-3 text-center">
-          Loading...
-        </Text>
+        <View className="py-4 flex-row items-center justify-center gap-2">
+          <SpinningLoader size={15} color="#FFFFFF" />
+          <Text className="text-xs font-semibold text-[#A1A1AA]">
+            Loading...
+          </Text>
+        </View>
       }
     >
       <Comp ctx={ctx} />
@@ -198,17 +217,17 @@ function HubShell({
                 className={
                   "min-h-[34px] px-3 rounded-full border items-center justify-center " +
                   (active
-                    ? "bg-[#181B22] border-white/55"
-                    : "bg-transparent border-transparent")
+                    ? "bg-[#FFFFFF] border-[#FFFFFF]"
+                    : "bg-[#121212] border-[#262626]")
                 }
               >
                 <Text
                   className={
                     "text-[11px] font-extrabold " +
-                    (active ? "text-white" : "text-[#9AA3B2]")
+                    (active ? "text-[#000000]" : "text-[#A1A1AA]")
                   }
                 >
-                  {t.label}
+                  {t?.label ?? ""}
                 </Text>
               </Pressable>
             );
@@ -392,9 +411,9 @@ export function AddShapeHubDrawer({ ctx }: DrawerProps) {
             <View className="gap-2">
               <DrawerSectionLabel>Tap to insert shape</DrawerSectionLabel>
               <View className="flex-row flex-wrap gap-2">
-                <DrawerPillButton label="Rectangle" onPress={() => addPreset(c, "rect", "Rectangle")} />
-                <DrawerPillButton label="Circle / Ellipse" onPress={() => addPreset(c, "ellipse", "Ellipse")} />
-                <DrawerPillButton label="Divider Line" onPress={() => addPreset(c, "line", "Line")} />
+                <DrawerPillButton label="Rectangle" icon={Square} onPress={() => addPreset(c, "rect", "Rectangle")} />
+                <DrawerPillButton label="Circle / Ellipse" icon={Circle} onPress={() => addPreset(c, "ellipse", "Ellipse")} />
+                <DrawerPillButton label="Divider Line" icon={Minus} onPress={() => addPreset(c, "line", "Line")} />
               </View>
             </View>
           ),
@@ -429,8 +448,8 @@ export function AddWidgetHubDrawer({ ctx }: DrawerProps) {
             <View className="gap-2">
               <DrawerSectionLabel>Festival Interactive Blocks</DrawerSectionLabel>
               <View className="flex-row flex-wrap gap-2">
-                <DrawerPillButton label="CTA Button" onPress={() => addPreset(c, "cta-button", "Button")} />
-                <DrawerPillButton label="Live Status" onPress={() => addPreset(c, "live-status", "Live Data")} />
+                <DrawerPillButton label="CTA Button" icon={MousePointerClick} onPress={() => addPreset(c, "cta-button", "Button")} />
+                <DrawerPillButton label="Live Status" icon={Radio} onPress={() => addPreset(c, "live-status", "Live Data")} />
               </View>
             </View>
           ),
@@ -458,6 +477,7 @@ export function ImageCropHubDrawer({ ctx }: DrawerProps) {
                 <DrawerPillButton
                   active
                   label="Free Crop"
+                  icon={CropIcon}
                   onPress={() => {
                     if (c.selectedElement) {
                       c.closeDrawer(true);
@@ -467,6 +487,7 @@ export function ImageCropHubDrawer({ ctx }: DrawerProps) {
                 />
                 <DrawerPillButton
                   label="Fit Frame"
+                  icon={Maximize2}
                   onPress={() => {
                     if (!c.selectedElement || !c.selectedSection) return;
                     c.commit("Fit frame to image", (d) =>
@@ -478,6 +499,7 @@ export function ImageCropHubDrawer({ ctx }: DrawerProps) {
                 />
                 <DrawerPillButton
                   label="Reset Crop"
+                  icon={RotateCcw}
                   onPress={() => {
                     if (!c.selectedElement || !c.selectedSection) return;
                     c.commit("Reset crop", (d) =>
@@ -655,6 +677,20 @@ export function ElementEffectsHubDrawer({ ctx }: DrawerProps) {
             <View className="gap-3">
               {c.selectedElement?.kind === "image" && <LazyWrap Comp={ImageShadowDrawer} ctx={c} />}
               <LazyWrap Comp={TextShadowProDrawer} ctx={c} />
+              <LazyWrap Comp={InnerShadowDrawer} ctx={c} />
+            </View>
+          ),
+        },
+        {
+          id: "glow",
+          label: "Glow & Outline",
+          render: (c) => (
+            <View className="gap-3">
+              <LazyWrap Comp={GlowDrawer} ctx={c} />
+              <LazyWrap Comp={EmbossDrawer} ctx={c} />
+              {c.selectedElement?.kind !== "shape" && (
+                <LazyWrap Comp={ImageStrokeDrawer} ctx={c} />
+              )}
             </View>
           ),
         },
@@ -802,6 +838,7 @@ export function ElementArrangeHubDrawer({ ctx }: DrawerProps) {
                 {wholeGroup && groupId && (
                   <DrawerPillButton
                     label="Edit Children"
+                    icon={EditIcon}
                     active
                     onPress={() => {
                       enterGroup(groupId);
@@ -810,20 +847,22 @@ export function ElementArrangeHubDrawer({ ctx }: DrawerProps) {
                   />
                 )}
                 {groupId && (
-                  <DrawerPillButton label="Ungroup" onPress={handleUngroup} />
+                  <DrawerPillButton label="Ungroup" icon={Ungroup} onPress={handleUngroup} />
                 )}
-                <DrawerPillButton label="To Front" onPress={bringFront} />
-                <DrawerPillButton label="To Back" onPress={sendBack} />
-                <DrawerPillButton label="Duplicate" onPress={duplicateEl} />
+                <DrawerPillButton label="To Front" icon={getEditorIcon("el.bringFront")} onPress={bringFront} />
+                <DrawerPillButton label="To Back" icon={getEditorIcon("el.sendBack")} onPress={sendBack} />
+                <DrawerPillButton label="Duplicate" icon={getEditorIcon("el.duplicate")} onPress={duplicateEl} />
                 <DrawerPillButton
                   label={ctx.selectedElement?.locked ? "Unlock" : "Lock"}
+                  icon={getEditorIcon(ctx.selectedElement?.locked ? "action.unlock" : "action.lock")}
                   onPress={toggleLock}
                 />
                 <DrawerPillButton
                   label={ctx.selectedElement?.hidden ? "Show" : "Hide"}
+                  icon={getEditorIcon(ctx.selectedElement?.hidden ? "action.visible" : "action.hidden")}
                   onPress={toggleVisibility}
                 />
-                <DrawerPillButton danger label="Delete" onPress={deleteEl} />
+                <DrawerPillButton danger label="Delete" icon={getEditorIcon("action.delete")} onPress={deleteEl} />
               </View>
               <LazyWrap Comp={RelativePositionDrawer} ctx={c} />
               <LazyWrap Comp={PositionDrawer} ctx={c} />
@@ -927,10 +966,10 @@ export function PageSetupHubDrawer({ ctx }: DrawerProps) {
           render: (c) => (
             <View className="gap-3">
               <View className="flex-row flex-wrap gap-2">
-                <DrawerPillButton label="Move Up" onPress={() => moveSection(-1)} />
-                <DrawerPillButton label="Move Down" onPress={() => moveSection(1)} />
-                <DrawerPillButton label="Duplicate" onPress={duplicateSection} />
-                <DrawerPillButton danger label="Delete" onPress={deleteSection} />
+                <DrawerPillButton label="Move Up" icon={getEditorIcon("pages.moveUp")} onPress={() => moveSection(-1)} />
+                <DrawerPillButton label="Move Down" icon={getEditorIcon("pages.moveDown")} onPress={() => moveSection(1)} />
+                <DrawerPillButton label="Duplicate" icon={getEditorIcon("el.duplicate")} onPress={duplicateSection} />
+                <DrawerPillButton danger label="Delete" icon={getEditorIcon("action.delete")} onPress={deleteSection} />
               </View>
               <LazyWrap Comp={PageRenameDrawer} ctx={c} />
               <LazyWrap Comp={PageHeightDrawer} ctx={c} />
@@ -948,8 +987,10 @@ export function SiteChromeHubDrawer({ ctx }: DrawerProps) {
     <HubShell
       ctx={ctx}
       tabs={[
-        { id: "navbar", label: "Navbar", render: (c) => <LazyWrap Comp={NavbarEditorDrawer} ctx={c} /> },
-        { id: "footer", label: "Footer", render: (c) => <LazyWrap Comp={FooterEditorDrawer} ctx={c} /> },
+        { id: "nav-presets", label: "Navbar Presets", render: (c) => <LazyWrap Comp={NavbarPresetsDrawer} ctx={c} /> },
+        { id: "footer-presets", label: "Footer Presets", render: (c) => <LazyWrap Comp={FooterPresetsDrawer} ctx={c} /> },
+        { id: "navbar", label: "Nav Layers", render: (c) => <LazyWrap Comp={NavbarEditorDrawer} ctx={c} /> },
+        { id: "footer", label: "Footer Layers", render: (c) => <LazyWrap Comp={FooterEditorDrawer} ctx={c} /> },
       ]}
     />
   );

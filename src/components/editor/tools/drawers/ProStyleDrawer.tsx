@@ -184,9 +184,9 @@ export function ProStyleDrawer({ ctx }: DrawerProps) {
             flex: 1,
             minHeight: 38,
             borderRadius: 10,
-            border: "1px solid #262B36",
-            backgroundColor: "#0F1115",
-            color: "#E6E9EF",
+            border: "1px solid #262626",
+            backgroundColor: "#121212",
+            color: "#FFFFFF",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -196,7 +196,7 @@ export function ProStyleDrawer({ ctx }: DrawerProps) {
             cursor: "pointer",
           }}
         >
-          <CopyIcon size={13} color="#60A5FA" />
+          <CopyIcon size={13} color="#FFFFFF" />
           <span>Copy Style</span>
         </button>
 
@@ -211,9 +211,9 @@ export function ProStyleDrawer({ ctx }: DrawerProps) {
             flex: 1,
             minHeight: 38,
             borderRadius: 10,
-            border: copiedStyle ? "1px solid #3B82F6" : "1px solid #262B36",
-            backgroundColor: copiedStyle ? "rgba(59,130,246,0.18)" : "#0F1115",
-            color: copiedStyle ? "#93C5FD" : "#64748B",
+            border: copiedStyle ? "1px solid #FFFFFF" : "1px solid #262626",
+            backgroundColor: copiedStyle ? "#1A1A1A" : "#0A0A0A",
+            color: copiedStyle ? "#FFFFFF" : "#71717A",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -223,7 +223,7 @@ export function ProStyleDrawer({ ctx }: DrawerProps) {
             cursor: copiedStyle ? "pointer" : "not-allowed",
           }}
         >
-          <PasteIcon size={13} color={copiedStyle ? "#93C5FD" : "#64748B"} />
+          <PasteIcon size={13} color={copiedStyle ? "#FFFFFF" : "#71717A"} />
           <span>Paste Style</span>
         </button>
       </View>

@@ -2,41 +2,88 @@ import React from "react";
 
 export {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Award,
+  Check,
   CheckCircle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Circle,
   Clock,
   Copy,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
+  Home,
   ImageIcon,
+  Laptop,
+  Link2,
+  Loader2,
   Lock,
+  Maximize2,
+  Menu,
+  Minus,
   Monitor,
+  MonitorSmartphone,
+  MousePointerClick,
   Palette,
+  PanelBottom,
+  PanelTop,
   Plus,
+  Quote,
+  Radio,
   Redo2,
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Split,
   Square,
+  Star,
+  Tablet,
   Trash2,
   Undo2,
+  Ungroup,
+  Unlink,
   Unlock,
   Upload,
   X,
   ZoomIn,
   ZoomOut,
 } from "@/components/ui/Icons";
+import { Loader2 as Loader2Icon } from "@/components/ui/Icons";
+
+export function SpinningLoader({
+  size = 18,
+  color = "#FFFFFF",
+}: {
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        animation: "ed-spin 0.85s linear infinite",
+      }}
+    >
+      <Loader2Icon size={size} color={color} />
+    </span>
+  );
+}
 
 interface IconProps {
   size?: number;

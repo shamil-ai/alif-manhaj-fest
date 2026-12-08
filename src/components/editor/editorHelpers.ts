@@ -1,8 +1,14 @@
 import type { HomeDataContextValue } from "@/components/home/HomeDataContext";
+import {
+  classifyViewportBreakpoint,
+  getCanonicalArtboardWidth,
+} from "@/components/editor/responsiveDevices";
 import { makeEditorId, type EditorBreakpoint } from "@/components/editor/useEditorStore";
 import { convertBuiltinSection } from "@/lib/siteEditor/convert";
 import type {
   Artboard,
+  ResponsiveBreakpointKey,
+  ResponsiveElementOverride,
   SiteDocument,
   SiteElement,
   SiteSection,
@@ -20,8 +26,11 @@ export function getActiveArtboard(
   if (!section || section.kind !== "artboard" || !section.artboards) {
     return undefined;
   }
-  if (breakpoint === "desktop" && section.artboards.desktop) {
-    return section.artboards.desktop;
+  if (breakpoint === "desktop") {
+    return section.artboards.desktop ?? section.artboards.tablet ?? section.artboards.mobile;
+  }
+  if (breakpoint === "tablet") {
+    return section.artboards.tablet ?? section.artboards.desktop ?? section.artboards.mobile;
   }
   return section.artboards.mobile;
 }
@@ -29,15 +38,118 @@ export function getActiveArtboard(
 export function getEditableBreakpointKey(
   section: SiteSection | undefined,
   breakpoint: EditorBreakpoint
-): "mobile" | "desktop" {
-  if (
-    breakpoint === "desktop" &&
-    section?.kind === "artboard" &&
-    section.artboards?.desktop
-  ) {
-    return "desktop";
+): ResponsiveBreakpointKey {
+  if (!section || section.kind !== "artboard" || !section.artboards) {
+    return "mobile";
+  }
+  if (breakpoint === "desktop") {
+    return section.artboards.desktop ? "desktop" : "mobile";
+  }
+  if (breakpoint === "tablet") {
+    return section.artboards.tablet
+      ? "tablet"
+      : section.artboards.desktop
+      ? "desktop"
+      : "mobile";
   }
   return "mobile";
+}
+
+function buildElementOverrideSnapshot(
+  el: SiteElement
+): ResponsiveElementOverride {
+  const ov: ResponsiveElementOverride = {
+    x: el.x,
+    y: el.y,
+    w: el.w,
+    h: el.h,
+    rotation: el.rotation,
+    opacity: el.opacity,
+    hidden: el.hidden,
+  };
+  if (typeof el.props?.fontSize === "number" && Number.isFinite(el.props.fontSize)) {
+    ov.fontSize = el.props.fontSize;
+  }
+  if (typeof el.props?.color === "string" && el.props.color.startsWith("#")) {
+    ov.color = el.props.color;
+  }
+  return ov;
+}
+
+export function cloneAndScaleArtboard(
+  source: Artboard,
+  targetWidth: number
+): Artboard {
+  const cloned = JSON.parse(JSON.stringify(source)) as Artboard;
+  const srcW = Math.max(1, cloned.width);
+  const dstW = Math.max(240, Math.round(targetWidth));
+  if (Math.abs(srcW - dstW) <= 1) {
+    return cloned;
+  }
+  const sx = dstW / srcW;
+  const sy = Math.min(1.4, Math.max(0.7, Math.sqrt(sx)));
+  const fontFactor = Math.min(1.35, Math.max(0.78, Math.sqrt(sx)));
+
+  const scaledEls = cloned.elements.map((el) => {
+    const nextX = Math.round(el.x * sx);
+    const nextW = Math.max(12, Math.round(el.w * sx));
+    const nextY = Math.max(0, Math.round(el.y * sy));
+    const nextH = Math.max(10, Math.round(el.h * sy));
+    let nextProps = el.props;
+    if (
+      (el.kind === "text" || el.kind === "smart") &&
+      typeof el.props?.fontSize === "number" &&
+      Number.isFinite(el.props.fontSize)
+    ) {
+      nextProps = {
+        ...el.props,
+        fontSize: Math.min(400, Math.max(8, Math.round(el.props.fontSize * fontFactor))),
+      };
+    }
+    return withSyncedPct(
+      { ...el, x: nextX, y: nextY, w: nextW, h: nextH, props: nextProps },
+      dstW,
+      Math.max(120, Math.round(cloned.height * sy))
+    );
+  });
+
+  const maxBottom = scaledEls.reduce((m, e) => Math.max(m, e.y + e.h), 0);
+  const nextHeight = Math.max(
+    Math.round(cloned.height * sy),
+    Math.round(maxBottom + 16),
+    120
+  );
+
+  return {
+    ...cloned,
+    width: dstW,
+    height: nextHeight,
+    elements: scaledEls.map((e) => withSyncedPct(e, dstW, nextHeight)),
+  };
+}
+
+export function ensureConcreteBreakpointArtboard(
+  sec: SiteSection,
+  breakpoint: EditorBreakpoint
+): SiteSection {
+  if (sec.kind !== "artboard" || !sec.artboards) return sec;
+  if (sec.artboards[breakpoint]) return sec;
+
+  const source =
+    breakpoint === "tablet"
+      ? sec.artboards.desktop ?? sec.artboards.mobile
+      : sec.artboards.mobile;
+  const created = cloneAndScaleArtboard(
+    source,
+    getCanonicalArtboardWidth(breakpoint)
+  );
+  return {
+    ...sec,
+    artboards: {
+      ...sec.artboards,
+      [breakpoint]: created,
+    },
+  };
 }
 
 export function updateArtboardInDoc(
@@ -52,19 +164,299 @@ export function updateArtboardInDoc(
       if (sec.id !== sectionId || sec.kind !== "artboard" || !sec.artboards) {
         return sec;
       }
-      const key = getEditableBreakpointKey(sec, breakpoint);
-      const current = sec.artboards[key];
-      if (!current) return sec;
+      const concrete = ensureConcreteBreakpointArtboard(sec, breakpoint);
+      const current = concrete.artboards?.[breakpoint];
+      if (!current || !concrete.artboards) return sec;
+      const updatedAb = updater(current);
       return {
-        ...sec,
+        ...concrete,
         artboards: {
-          ...sec.artboards,
-          [key]: updater(current),
+          ...concrete.artboards,
+          [breakpoint]: updatedAb,
+        },
+        responsiveOverrides: {
+          ...(concrete.responsiveOverrides ?? {}),
+          [breakpoint]: { width: updatedAb.width, height: updatedAb.height },
         },
       };
     }),
   };
 }
+
+function syncSiblingArtboardFromEdit(
+  sibAb: Artboard,
+  prevActive: Artboard | undefined,
+  nextActive: Artboard,
+  activeBp: ResponsiveBreakpointKey
+): Artboard {
+  const srcW = Math.max(1, nextActive.width);
+  const dstW = Math.max(1, sibAb.width);
+  const sx = dstW / srcW;
+  const sy = Math.min(1.4, Math.max(0.7, Math.sqrt(sx)));
+  const fontFactor = Math.min(1.35, Math.max(0.78, Math.sqrt(sx)));
+
+  const prevById = new Map((prevActive?.elements ?? []).map((e) => [e.id, e]));
+  const sibById = new Map(sibAb.elements.map((e) => [e.id, e]));
+
+  const nextSibElements: SiteElement[] = [];
+
+  for (const nextEl of nextActive.elements) {
+    const prevEl = prevById.get(nextEl.id);
+    const existingSib = sibById.get(nextEl.id);
+
+    const activeOverride = buildElementOverrideSnapshot(nextEl);
+    const mergedOverrides = {
+      ...(existingSib?.responsiveOverrides ?? {}),
+      ...(nextEl.responsiveOverrides ?? {}),
+      [activeBp]: activeOverride,
+    };
+
+    if (!existingSib) {
+      // Newly added element -> clone & scale into sibling artboard
+      const nextProps: Record<string, unknown> = { ...nextEl.props };
+      if (
+        (nextEl.kind === "text" || nextEl.kind === "smart") &&
+        typeof nextEl.props?.fontSize === "number" &&
+        Number.isFinite(nextEl.props.fontSize)
+      ) {
+        nextProps.fontSize = Math.min(
+          400,
+          Math.max(8, Math.round(nextEl.props.fontSize * fontFactor))
+        );
+      }
+      nextSibElements.push(
+        withSyncedPct(
+          {
+            ...JSON.parse(JSON.stringify(nextEl)),
+            x: Math.round(nextEl.x * sx),
+            y: Math.max(0, Math.round(nextEl.y * sy)),
+            w: Math.max(12, Math.round(nextEl.w * sx)),
+            h: Math.max(10, Math.round(nextEl.h * sy)),
+            props: nextProps,
+            responsiveOverrides: mergedOverrides,
+          },
+          dstW,
+          sibAb.height
+        )
+      );
+      continue;
+    }
+
+    if (prevEl && prevEl === nextEl) {
+      nextSibElements.push({
+        ...existingSib,
+        responsiveOverrides: mergedOverrides,
+      });
+      continue;
+    }
+
+    // Propagate position/size deltas & content/style changes proportionally
+    const dx = prevEl ? nextEl.x - prevEl.x : 0;
+    const dy = prevEl ? nextEl.y - prevEl.y : 0;
+    const dw = prevEl ? nextEl.w - prevEl.w : 0;
+    const dh = prevEl ? nextEl.h - prevEl.h : 0;
+
+    const syncedX =
+      dx !== 0 ? Math.round(existingSib.x + dx * sx) : existingSib.x;
+    const syncedY =
+      dy !== 0 ? Math.max(0, Math.round(existingSib.y + dy * sy)) : existingSib.y;
+    const syncedW =
+      dw !== 0 ? Math.max(12, Math.round(existingSib.w + dw * sx)) : existingSib.w;
+    const syncedH =
+      dh !== 0 ? Math.max(10, Math.round(existingSib.h + dh * sy)) : existingSib.h;
+
+    const syncedProps: Record<string, unknown> = { ...nextEl.props };
+    if (
+      typeof prevEl?.props?.fontSize === "number" &&
+      typeof nextEl.props?.fontSize === "number" &&
+      typeof existingSib.props?.fontSize === "number"
+    ) {
+      if (nextEl.props.fontSize === prevEl.props.fontSize) {
+        syncedProps.fontSize = existingSib.props.fontSize;
+      } else {
+        const fsRatio = nextEl.props.fontSize / Math.max(6, prevEl.props.fontSize);
+        syncedProps.fontSize = Math.min(
+          400,
+          Math.max(6, Math.round(existingSib.props.fontSize * fsRatio))
+        );
+      }
+    }
+
+    nextSibElements.push(
+      withSyncedPct(
+        {
+          ...existingSib,
+          kind: nextEl.kind,
+          name: nextEl.name,
+          x: syncedX,
+          y: syncedY,
+          w: syncedW,
+          h: syncedH,
+          rotation: nextEl.rotation,
+          opacity: nextEl.opacity,
+          z: nextEl.z,
+          locked: nextEl.locked,
+          hidden: nextEl.hidden,
+          groupId: nextEl.groupId,
+          layout: nextEl.layout,
+          typography: nextEl.typography,
+          proStyle: nextEl.proStyle,
+          anim: nextEl.anim,
+          fx: nextEl.fx,
+          props: syncedProps,
+          responsiveOverrides: mergedOverrides,
+        },
+        dstW,
+        sibAb.height
+      )
+    );
+  }
+
+  let nextSibHeight = sibAb.height;
+  if (prevActive && nextActive.height !== prevActive.height) {
+    nextSibHeight = Math.max(
+      120,
+      Math.round(sibAb.height + (nextActive.height - prevActive.height) * sy)
+    );
+  }
+  const maxBottom = nextSibElements.reduce((m, e) => Math.max(m, e.y + e.h), 0);
+  if (maxBottom > nextSibHeight) {
+    nextSibHeight = Math.round(maxBottom + 16);
+  }
+
+  const bgChanged = prevActive?.background !== nextActive.background;
+  const groupsChanged = prevActive?.groups !== nextActive.groups;
+
+  return {
+    ...sibAb,
+    height: nextSibHeight,
+    background: bgChanged ? nextActive.background : sibAb.background,
+    groups: groupsChanged ? nextActive.groups : sibAb.groups,
+    elements: nextSibElements.map((e) => withSyncedPct(e, dstW, nextSibHeight)),
+  };
+}
+
+/**
+ * Synchronizes active breakpoint changes to sibling breakpoints when Auto-Sync is ON,
+ * or isolates them cleanly & records `responsiveOverrides` when Auto-Sync is OFF.
+ */
+export function reconcileResponsiveDoc(
+  prevDoc: SiteDocument,
+  nextDoc: SiteDocument,
+  activeBp: EditorBreakpoint,
+  syncEnabled: boolean
+): SiteDocument {
+  if (nextDoc === prevDoc) return nextDoc;
+  const prevBySec = new Map(prevDoc.sections.map((s) => [s.id, s]));
+  let mutated = false;
+
+  const nextSections = nextDoc.sections.map((nextSec) => {
+    if (nextSec.kind !== "artboard" || !nextSec.artboards) return nextSec;
+    const prevSec = prevBySec.get(nextSec.id);
+    const prevActive = prevSec?.artboards?.[activeBp];
+    const nextActive = nextSec.artboards[activeBp];
+    if (!nextActive || prevActive === nextActive) return nextSec;
+
+    // Attach breakpoint override metadata onto active artboard elements cleanly
+    const nextActiveStamped: Artboard = {
+      ...nextActive,
+      elements: nextActive.elements.map((el) => ({
+        ...el,
+        responsiveOverrides: {
+          ...(el.responsiveOverrides ?? {}),
+          [activeBp]: buildElementOverrideSnapshot(el),
+        },
+      })),
+    };
+
+    const nextArtboards: NonNullable<SiteSection["artboards"]> = {
+      ...nextSec.artboards,
+      [activeBp]: nextActiveStamped,
+    };
+
+    if (syncEnabled) {
+      const siblingKeys: ResponsiveBreakpointKey[] = (
+        ["mobile", "tablet", "desktop"] as const
+      ).filter((k) => {
+        if (k === activeBp) return false;
+        if (k === "mobile" || k === "desktop") return true;
+        return Boolean(nextSec.artboards?.[k]);
+      });
+
+      for (const sibKey of siblingKeys) {
+        const existingSib =
+          nextSec.artboards[sibKey] ??
+          cloneAndScaleArtboard(
+            nextActiveStamped,
+            getCanonicalArtboardWidth(sibKey)
+          );
+        nextArtboards[sibKey] = syncSiblingArtboardFromEdit(
+          existingSib,
+          prevActive,
+          nextActiveStamped,
+          activeBp
+        );
+      }
+    }
+
+    mutated = true;
+    return {
+      ...nextSec,
+      artboards: nextArtboards,
+      responsiveOverrides: {
+        ...(nextSec.responsiveOverrides ?? {}),
+        [activeBp]: { width: nextActiveStamped.width, height: nextActiveStamped.height },
+      },
+    };
+  });
+
+  if (!mutated) return nextDoc;
+  return {
+    ...nextDoc,
+    sections: nextSections,
+  };
+}
+
+export function copyBreakpointLayoutInDoc(
+  doc: SiteDocument,
+  fromBp: EditorBreakpoint,
+  toBp: EditorBreakpoint
+): SiteDocument {
+  if (fromBp === toBp) return doc;
+  const targetWidth = getCanonicalArtboardWidth(toBp);
+  return {
+    ...doc,
+    sections: doc.sections.map((sec) => {
+      if (sec.kind !== "artboard" || !sec.artboards) return sec;
+      const srcAb = getActiveArtboard(sec, fromBp);
+      if (!srcAb) return sec;
+      const copied = cloneAndScaleArtboard(srcAb, targetWidth);
+      const nextOverrides = { ...(sec.responsiveOverrides ?? {}) };
+      delete nextOverrides[toBp];
+      return {
+        ...sec,
+        artboards: {
+          ...sec.artboards,
+          [toBp]: copied,
+        },
+        ...(Object.keys(nextOverrides).length > 0
+          ? { responsiveOverrides: nextOverrides }
+          : { responsiveOverrides: undefined }),
+      };
+    }),
+  };
+}
+
+export function resetBreakpointLayoutInDoc(
+  doc: SiteDocument,
+  targetBp: EditorBreakpoint
+): SiteDocument {
+  const sourceBp: EditorBreakpoint =
+    targetBp === "mobile" ? "desktop" : "mobile";
+  return copyBreakpointLayoutInDoc(doc, sourceBp, targetBp);
+}
+
+export { classifyViewportBreakpoint, getCanonicalArtboardWidth };
 
 export function withSyncedPct(
   el: SiteElement,
@@ -537,8 +929,8 @@ export function moveTargetElementsInDoc(
         y: Math.max(0, Math.round(cur.y + dy)),
       };
     });
-    const maxBottom = moved.reduce((m, e) => Math.max(m, e.y + e.h), ab.height);
-    const nextH = Math.max(ab.height, Math.round(maxBottom + 16));
+    const maxBottom = moved.reduce((m, e) => Math.max(m, e.y + e.h), 0);
+    const nextH = maxBottom > ab.height ? Math.round(maxBottom + 16) : ab.height;
     return {
       ...ab,
       height: nextH,

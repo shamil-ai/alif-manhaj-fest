@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Downloads Hub — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/layout.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div id="custom-published-sections"></div>
+
+    <div class="fest-container print-hidden">
+      <section class="fest-glass-section" style="display:flex;flex-direction:column;gap:26px;">
+        <div class="section-header-row" style="margin-bottom:0;">
+          <div>
+            <div class="section-eyebrow" style="color:#FF5500;">• BROCHURES, RULES &amp; EXPORTS</div>
+            <h1 class="section-title">Downloads Hub</h1>
+            <p class="section-subtitle">Official Alif 2k26 festival brochures, live program catalogs, and printable schedules</p>
+          </div>
+          <button type="button" id="dl-refresh-btn" class="btn btn-outline btn-sm">↻ Refresh</button>
+        </div>
+
+        <div>
+          <div id="dl-live-label" style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.14em;color:#0038FF;margin-bottom:12px;">Live Generated Exports</div>
+          <div class="grid-cards-3">
+            <div class="fest-squircle-card" style="padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="width:46px;height:46px;border-radius:15px;background:#0038FF;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;margin-bottom:10px;">📖</div>
+                <h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Programs Directory</h3>
+                <p id="dl-prog-desc" style="margin:0;font-size:12.5px;color:#475569;">Complete list of stage &amp; off-stage events.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btn-csv-prog" class="btn btn-primary btn-sm">Download CSV</button>
+                <button type="button" id="btn-print-prog" class="btn btn-outline btn-sm">Print / PDF</button>
+              </div>
+            </div>
+
+            <div class="fest-squircle-card" style="padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="width:46px;height:46px;border-radius:15px;background:#00A878;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;margin-bottom:10px;">📅</div>
+                <h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Master Schedule</h3>
+                <p id="dl-sched-desc" style="margin:0;font-size:12.5px;color:#475569;">Chronological stage timetable ready for printing.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btn-csv-sched" class="btn btn-secondary btn-sm">Download CSV</button>
+                <button type="button" id="btn-print-sched" class="btn btn-outline btn-sm">Print / PDF</button>
+              </div>
+            </div>
+
+            <div class="fest-squircle-card" style="padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="width:46px;height:46px;border-radius:15px;background:#FF5500;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;margin-bottom:10px;">🏆</div>
+                <h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Team Standings</h3>
+                <p id="dl-lb-desc" style="margin:0;font-size:12.5px;color:#475569;">Live team leaderboard with 1st, 2nd &amp; 3rd counts.</p>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="btn-csv-lb" class="btn btn-orange btn-sm">Download CSV</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div id="brochure-count-label" style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.14em;color:#E6007E;margin-bottom:12px;">Festival Brochures &amp; Rulebooks</div>
+          <div id="brochures-grid" class="grid-cards-2"></div>
+        </div>
+
+        <div>
+          <div id="notices-count-label" style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.14em;color:#00A878;margin-bottom:12px;">Official Announcements &amp; Circulars</div>
+          <div id="notices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Clean A4 Printable Sheet -->
+    <div id="print-sheet-wrap" class="fest-container hidden">
+      <div class="print-surface" style="background:#fff;border-radius:18px;padding:24px;border:1px solid #E2E8F0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;">ALIF 2K26 — MANHAJ ART FIESTA</div>
+            <h2 id="print-sheet-title" style="margin:2px 0 0;font-size:18px;font-weight:900;"></h2>
+          </div>
+          <button type="button" id="hide-print-btn" class="btn btn-primary btn-sm print-hidden">Hide Print Sheet</button>
+        </div>
+        <div id="print-sheet-table" style="overflow-x:auto;"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const esc = AlifAPI.escapeHtml;
+      let items = [], categories = [], schedules = [], leaderboard = [], gallery = [], notifications = [];
+
+      function render() {
+        const catMap = new Map(categories.map((c) => [c.id, c.name]));
+        document.getElementById("dl-live-label").textContent = `Live Generated Exports (${items.length} Programs • ${schedules.length} Stage Slots)`;
+        document.getElementById("dl-prog-desc").textContent = `Complete list of ${items.length} stage & off-stage events across ${categories.length} categories.`;
+        document.getElementById("dl-sched-desc").textContent = `Chronological stage timetable (${schedules.length} scheduled slots) ready for printing.`;
+        document.getElementById("dl-lb-desc").textContent = `Live team leaderboard with 1st, 2nd, and 3rd place counts (${leaderboard.length} teams).`;
+
+        const brochures = gallery.filter((g) => (g.day_label || "").trim().toLowerCase() === "downloads");
+        document.getElementById("brochure-count-label").textContent = `Festival Brochures & Rulebooks (${brochures.length})`;
+        const bGrid = document.getElementById("brochures-grid");
+        bGrid.innerHTML = brochures.length
+          ? brochures.map((f, idx) => {
+              const col = ["#0038FF", "#E6007E", "#FF5500", "#00A878"][idx % 4];
+              return `
+                <a href="${esc(f.public_url)}" target="_blank" rel="noopener" class="fest-squircle-card" style="display:flex;align-items:center;gap:14px;padding:16px;">
+                  <span style="width:46px;height:46px;border-radius:15px;background:${col};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0;">PDF</span>
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:14px;font-weight:800;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(f.title)}</div>
+                    <div style="font-size:11px;color:#64748B;">${new Date(f.created_at).toLocaleDateString()} • Official Document</div>
+                  </div>
+                  <span style="color:#0038FF;font-weight:900;">↗</span>
+                </a>`;
+            }).join("")
+          : `<div style="grid-column:1/-1;padding:18px;border-radius:18px;background:#fff;border:1px solid #E2E8F0;font-size:12.5px;color:#475569;">Brochures &amp; rulebooks uploaded by admins under Day Label <strong style="color:#0038FF;">downloads</strong> appear here automatically.</div>`;
+
+        document.getElementById("notices-count-label").textContent = `Official Announcements & Circulars (${notifications.length})`;
+        const nList = document.getElementById("notices-list");
+        nList.innerHTML = notifications.length
+          ? notifications.map((n) => {
+              const urgent = n.priority === "urgent";
+              const link = AlifAPI.extractFirstUrl(n.body);
+              return `
+                <div style="border-radius:20px;padding:16px;background:#fff;border:1px solid ${urgent ? "rgba(230,0,126,0.4)" : "#E2E8F0"};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                    <strong style="font-size:14px;color:#0F172A;">${esc(n.title)}</strong>
+                    <span class="badge-pill" style="background:${urgent ? "rgba(230,0,126,0.12)" : "rgba(0,168,120,0.12)"};color:${urgent ? "#E6007E" : "#00A878"};">${esc(n.priority)}</span>
+                  </div>
+                  <p style="margin:0;font-size:12.5px;color:#475569;">${esc(n.body)}</p>
+                  ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" style="margin-top:8px;">Open Attachment Link ↗</a>` : ""}
+                </div>`;
+            }).join("")
+          : `<div style="padding:18px;border-radius:18px;background:#fff;border:1px solid #E2E8F0;font-size:12.5px;color:#64748B;">No active announcements published yet.</div>`;
+
+        document.getElementById("btn-csv-prog").onclick = () => {
+          AlifAPI.downloadCsvFile("alif-2k26-programs-list.csv", ["Code", "Program", "Category", "Type", "Format", "Max"],
+            items.map((it) => [it.code, it.name, catMap.get(it.category_id) || "General", it.item_type, it.is_group ? "Group" : "Individual", it.max_participants]));
+        };
+        document.getElementById("btn-csv-sched").onclick = () => {
+          AlifAPI.downloadCsvFile("alif-2k26-master-schedule.csv", ["Day", "Start", "End", "Stage", "Program", "Category", "Status"],
+            schedules.map((sc) => [sc.day_label, sc.start_time, sc.end_time, sc.stage_name, sc.item_name, sc.category_name, sc.status]));
+        };
+        document.getElementById("btn-csv-lb").onclick = () => {
+          AlifAPI.downloadCsvFile("alif-2k26-team-standings.csv", ["Rank", "Team", "Code", "1st", "2nd", "3rd", "Points"],
+            leaderboard.map((t, i) => [i + 1, t.team_name, t.team_code, t.first_count, t.second_count, t.third_count, t.total_points]));
+        };
+        document.getElementById("btn-print-prog").onclick = () => openPrintSheet("programs", catMap);
+        document.getElementById("btn-print-sched").onclick = () => openPrintSheet("schedule", catMap);
+      }
+
+      function openPrintSheet(mode, catMap) {
+        const wrap = document.getElementById("print-sheet-wrap");
+        const title = document.getElementById("print-sheet-title");
+        const tbl = document.getElementById("print-sheet-table");
+        if (mode === "programs") {
+          title.textContent = `Official Programs Directory (${items.length})`;
+          tbl.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead><tr style="background:#E2E8F0;"><th style="border:1px solid #000;padding:6px;text-align:left;">Code</th><th style="border:1px solid #000;padding:6px;text-align:left;">Program</th><th style="border:1px solid #000;padding:6px;text-align:left;">Category</th><th style="border:1px solid #000;padding:6px;text-align:left;">Type</th><th style="border:1px solid #000;padding:6px;text-align:left;">Format</th></tr></thead>
+            <tbody>${items.map((it) => `<tr><td style="border:1px solid #666;padding:6px;">${esc(it.code)}</td><td style="border:1px solid #666;padding:6px;font-weight:700;">${esc(it.name)}</td><td style="border:1px solid #666;padding:6px;">${esc(catMap.get(it.category_id) || "General")}</td><td style="border:1px solid #666;padding:6px;">${it.item_type === "stage" ? "Stage" : "Off-Stage"}</td><td style="border:1px solid #666;padding:6px;">${it.is_group ? `Group (${it.max_participants})` : "Individual"}</td></tr>`).join("")}</tbody>
+          </table>`;
+        } else {
+          title.textContent = `Official Master Schedule (${schedules.length})`;
+          tbl.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead><tr style="background:#E2E8F0;"><th style="border:1px solid #000;padding:6px;text-align:left;">Day</th><th style="border:1px solid #000;padding:6px;text-align:left;">Time</th><th style="border:1px solid #000;padding:6px;text-align:left;">Stage</th><th style="border:1px solid #000;padding:6px;text-align:left;">Program</th><th style="border:1px solid #000;padding:6px;text-align:left;">Category</th></tr></thead>
+            <tbody>${schedules.map((sc) => `<tr><td style="border:1px solid #666;padding:6px;">${esc(sc.day_label)}</td><td style="border:1px solid #666;padding:6px;">${esc(AlifAPI.formatTimeRange(sc.start_time, sc.end_time))}</td><td style="border:1px solid #666;padding:6px;">${esc(sc.stage_name)}</td><td style="border:1px solid #666;padding:6px;font-weight:700;">${esc(sc.item_name)}</td><td style="border:1px solid #666;padding:6px;">${esc(sc.category_name)}</td></tr>`).join("")}</tbody>
+          </table>`;
+        }
+        wrap.classList.remove("hidden");
+        setTimeout(() => window.print(), 150);
+      }
+
+      document.getElementById("hide-print-btn").addEventListener("click", () => {
+        document.getElementById("print-sheet-wrap").classList.add("hidden");
+      });
+
+      async function load() {
+        [items, categories, schedules, leaderboard, gallery, notifications] = await Promise.all([
+          AlifAPI.getItems(),
+          AlifAPI.getCategories(),
+          AlifAPI.getSchedule(),
+          AlifAPI.getLeaderboard(),
+          AlifAPI.getGallery(),
+          AlifAPI.getPublicNotifications(),
+        ]);
+        render();
+      }
+
+      document.getElementById("dl-refresh-btn").addEventListener("click", load);
+      load();
+      AlifLayout.renderPublishedSiteCustomizations("downloads");
+    });
+  </script>
+</body>
+</html>

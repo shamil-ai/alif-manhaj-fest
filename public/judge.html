@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Judge Scoring Portal — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+</head>
+<body class="public-body public-soft-backdrop">
+  <div class="portal-topbar">
+    <div class="portal-topbar-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="index.html" class="btn btn-outline btn-sm">← Public</a>
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#0F172A;">Judge Scoring Portal</div>
+          <div id="judge-user-badge" style="font-size:11px;font-weight:700;color:#00A878;">Token &amp; Tablet Scoring</div>
+        </div>
+      </div>
+      <div id="judge-topbar-actions" style="display:flex;gap:8px;">
+        <a href="login.html" class="btn btn-primary btn-sm">Staff Login</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="page-main" style="padding:24px 0 40px;">
+    <div class="fest-container">
+      <div id="judge-feedback" class="feedback-banner hidden"></div>
+
+      <!-- Token Access Card -->
+      <section class="portal-section-card">
+        <h2 style="margin:0 0 4px;font-size:17px;font-weight:900;">Judge Token Access</h2>
+        <p style="margin:0 0 14px;font-size:12.5px;color:#64748B;">Enter an admin-issued Judge Token (e.g. JDG-XXXX-123) for blind scoring</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <input type="text" id="judge-token-input" class="form-control" style="flex:1;min-width:220px;text-transform:uppercase;font-weight:800;" placeholder="JDG-XXXX-123" />
+          <button type="button" id="connect-token-btn" class="btn btn-primary">Connect Token</button>
+          <button type="button" id="disconnect-token-btn" class="btn btn-outline hidden">Disconnect</button>
+        </div>
+        <div id="token-status-box" class="hidden" style="margin-top:12px;padding:12px;border-radius:14px;background:#F8FAFC;border:1px solid rgba(0,56,255,0.16);font-size:12.5px;"></div>
+      </section>
+
+      <!-- Auth Judge Selector (if logged in as judge/admin) -->
+      <section id="auth-judge-card" class="portal-section-card hidden">
+        <h2 style="margin:0 0 10px;font-size:17px;font-weight:900;">Authenticated Judge Workspace</h2>
+        <label class="form-label" for="auth-judge-select">Select Judge Profile</label>
+        <select id="auth-judge-select" class="form-control" style="max-width:360px;"></select>
+      </section>
+
+      <!-- Workspace -->
+      <section id="judge-workspace-wrap" class="hidden">
+        <div class="portal-section-card">
+          <h2 id="judge-ws-title" style="margin:0 0 4px;font-size:17px;font-weight:900;">Assigned Events</h2>
+          <p style="margin:0 0 12px;font-size:12.5px;color:#64748B;">Blind scoring mode: participants are identified strictly by Code Letter</p>
+          <div id="assigned-events-pills" class="filter-pills-row"></div>
+        </div>
+
+        <div id="scoring-sheet-card" class="portal-section-card hidden">
+          <div class="section-header-row" style="margin-bottom:14px;">
+            <div>
+              <h3 id="sheet-item-title" style="margin:0;font-size:18px;font-weight:900;"></h3>
+              <div id="sheet-item-sub" style="font-size:12px;color:#64748B;"></div>
+            </div>
+            <button type="button" id="lock-submit-btn" class="btn btn-secondary">Lock &amp; Submit Final Marks</button>
+          </div>
+          <div id="scoring-entries-list" style="display:flex;flex-direction:column;gap:14px;"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const esc = AlifAPI.escapeHtml;
+      let activeToken = null;
+      let authJudgeId = null;
+      let workspace = null;
+      let selectedScheduleId = null;
+
+      function showMsg(text, isErr = false) {
+        const el = document.getElementById("judge-feedback");
+        el.textContent = text;
+        el.className = `feedback-banner ${isErr ? "is-error" : "is-success"}`;
+      }
+
+      const auth = await AlifAPI.getCurrentAuth();
+      if (auth.profile) {
+        document.getElementById("judge-user-badge").textContent = `${auth.profile.full_name} • ${auth.profile.role_key.replace("_", " ")}`;
+        const acts = document.getElementById("judge-topbar-actions");
+        acts.innerHTML = `${AlifAPI.isStageOpsRole(auth.profile.role_key) ? `<a href="admin.html" class="btn btn-outline btn-sm">Admin</a>` : ""}
+          <button type="button" id="j-signout-btn" class="btn btn-sm" style="background:rgba(230,0,126,0.1);color:#E6007E;">Sign Out</button>`;
+        document.getElementById("j-signout-btn").addEventListener("click", async () => {
+          await AlifAPI.signOut();
+          window.location.replace("login.html");
+        });
+      }
+
+      function renderWorkspace() {
+        const wrap = document.getElementById("judge-workspace-wrap");
+        if (!workspace) {
+          wrap.classList.add("hidden");
+          return;
+        }
+        wrap.classList.remove("hidden");
+        document.getElementById("judge-ws-title").textContent = `Assigned Events — ${workspace.judge.full_name}`;
+
+        if (!workspace.assignments.length) {
+          document.getElementById("assigned-events-pills").innerHTML = `<span style="font-size:12.5px;color:#64748B;">No competition schedules assigned to this judge yet.</span>`;
+          document.getElementById("scoring-sheet-card").classList.add("hidden");
+          return;
+        }
+
+        if (!selectedScheduleId || !workspace.assignments.some((a) => a.schedule_id === selectedScheduleId)) {
+          selectedScheduleId = workspace.assignments[0].schedule_id;
+        }
+
+        const pillsEl = document.getElementById("assigned-events-pills");
+        pillsEl.innerHTML = workspace.assignments.map((a) => `
+          <button type="button" class="filter-pill ${a.schedule_id === selectedScheduleId ? "is-active" : ""}" data-sid="${esc(a.schedule_id)}">
+            ${esc(a.item_code)} ${esc(a.item_name)}${a.is_submitted ? " (Submitted)" : ""}
+          </button>`).join("");
+        pillsEl.querySelectorAll("[data-sid]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedScheduleId = btn.getAttribute("data-sid");
+            renderWorkspace();
+          });
+        });
+
+        const activeAssign = workspace.assignments.find((a) => a.schedule_id === selectedScheduleId);
+        const sheetCard = document.getElementById("scoring-sheet-card");
+        if (!activeAssign) { sheetCard.classList.add("hidden"); return; }
+
+        sheetCard.classList.remove("hidden");
+        document.getElementById("sheet-item-title").textContent = `${activeAssign.item_name} (${activeAssign.category_name})`;
+        document.getElementById("sheet-item-sub").textContent = `${activeAssign.day_label} • ${activeAssign.stage_name}`;
+        const submitBtn = document.getElementById("lock-submit-btn");
+        submitBtn.classList.toggle("hidden", activeAssign.is_submitted);
+
+        const criteria = (workspace.criteria || []).filter((c) => c.item_id === activeAssign.item_id);
+        const entries = (workspace.entries || []).filter((e) => e.item_id === activeAssign.item_id);
+        const marksMap = new Map((workspace.marks || []).filter((m) => m.schedule_id === selectedScheduleId).map((m) => [m.entry_id, m]));
+
+        const listEl = document.getElementById("scoring-entries-list");
+        if (!entries.length) {
+          listEl.innerHTML = `<div style="font-size:12.5px;color:#64748B;">No entries registered for this item yet.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = "";
+        entries.forEach((entry, idx) => {
+          const existing = marksMap.get(entry.id);
+          const locked = Boolean(existing?.is_locked) || activeAssign.is_submitted;
+          const card = document.createElement("div");
+          card.style.cssText = "border:1px solid #E2E8F0;border-radius:18px;background:#fff;padding:16px;";
+
+          const criteriaHtml = criteria.length
+            ? `<div class="grid-cards-3" style="margin:12px 0;">
+                ${criteria.map((c) => {
+                  const v = existing?.criteria_scores_json?.[c.id] ?? "";
+                  return `<div>
+                    <label class="form-label">${esc(c.label)} (/${c.max_marks})</label>
+                    <input type="number" step="0.5" min="0" max="${c.max_marks}" data-crit="${esc(c.id)}" value="${v}" ${locked ? "disabled" : ""} class="form-control"/>
+                  </div>`;
+                }).join("")}
+              </div>`
+            : `<div style="margin:12px 0;">
+                <label class="form-label">Total Marks (0 – 100)</label>
+                <input type="number" step="0.5" min="0" max="100" data-total="1" value="${existing?.total_marks ?? ""}" ${locked ? "disabled" : ""} class="form-control" style="max-width:200px;"/>
+              </div>`;
+
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="width:40px;height:40px;border-radius:12px;background:#0038FF;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;">${esc(entry.code_letter || `#${idx + 1}`)}</span>
+                <div>
+                  <div style="font-size:14px;font-weight:800;">Code ${esc(entry.code_letter || `Entry ${idx + 1}`)}</div>
+                  <div style="font-size:11px;color:#64748B;">${esc(entry.entry_kind)} • ${esc(entry.checkin_status)}</div>
+                </div>
+              </div>
+              <span class="tabular-nums entry-total-lbl" style="font-size:17px;font-weight:900;color:#00A878;">${Number(existing?.total_marks || 0).toFixed(1)} pts</span>
+            </div>
+            ${criteriaHtml}
+            ${locked ? `<div style="font-size:11.5px;font-weight:800;color:#00A878;">✓ Locked &amp; Submitted</div>`
+                     : `<button type="button" class="btn btn-primary btn-sm save-mark-btn">Save Mark</button>`}
+          `;
+
+          const totalLbl = card.querySelector(".entry-total-lbl");
+          function computeTotals() {
+            const scores = {};
+            let sum = 0;
+            if (criteria.length) {
+              criteria.forEach((c) => {
+                const inp = card.querySelector(`[data-crit="${c.id}"]`);
+                const val = Math.max(0, Math.min(Number(c.max_marks), Number(inp.value || 0)));
+                scores[c.id] = val;
+                sum += val;
+              });
+            } else {
+              const inp = card.querySelector("[data-total]");
+              sum = Math.max(0, Math.min(100, Number(inp.value || 0)));
+            }
+            totalLbl.textContent = `${sum.toFixed(1)} pts`;
+            return { scores, total: Number(sum.toFixed(2)) };
+          }
+
+          card.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", computeTotals));
+          card.querySelector(".save-mark-btn")?.addEventListener("click", async (ev) => {
+            const btn = ev.target;
+            btn.disabled = true;
+            try {
+              const { scores, total } = computeTotals();
+              if (activeToken) {
+                await AlifAPI.judgeApi.upsertJudgeMarkByToken({
+                  tokenCode: activeToken,
+                  scheduleId: activeAssign.schedule_id,
+                  entryId: entry.id,
+                  criteriaScores: scores,
+                  totalMarks: total,
+                });
+              } else {
+                await AlifAPI.judgeApi.upsertAuthJudgeMark({
+                  scheduleId: activeAssign.schedule_id,
+                  judgeId: workspace.judge.id,
+                  entryId: entry.id,
+                  criteriaScores: scores,
+                  totalMarks: total,
+                });
+              }
+              showMsg("Marks saved.");
+              await reloadWorkspace();
+            } catch (err) {
+              showMsg(err.message, true);
+            } finally {
+              btn.disabled = false;
+            }
+          });
+
+          listEl.appendChild(card);
+        });
+      }
+
+      async function reloadWorkspace() {
+        if (activeToken) {
+          const st = await AlifAPI.judgeApi.checkJudgeTokenStatus(activeToken);
+          const box = document.getElementById("token-status-box");
+          if (st) {
+            box.classList.remove("hidden");
+            box.innerHTML = `<strong>Judge:</strong> ${esc(st.judge_name || "Unknown")} • <strong>Token:</strong> ${esc(st.token_code)} • <strong>Status:</strong> <span style="color:#0038FF;font-weight:900;text-transform:uppercase;">${esc(st.approval_status)}</span>`;
+            if (st.approval_status === "approved") {
+              workspace = await AlifAPI.judgeApi.getJudgeWorkspaceByToken(activeToken);
+            } else {
+              workspace = null;
+            }
+          } else {
+            box.classList.remove("hidden");
+            box.innerHTML = `<span style="color:#E11D48;font-weight:700;">Token not found or expired.</span>`;
+            workspace = null;
+          }
+        } else if (authJudgeId) {
+          workspace = await AlifAPI.judgeApi.getAuthJudgeWorkspace(authJudgeId);
+        }
+        renderWorkspace();
+      }
+
+      document.getElementById("connect-token-btn").addEventListener("click", async () => {
+        const val = document.getElementById("judge-token-input").value.trim().toUpperCase();
+        if (!val) return;
+        activeToken = val;
+        document.getElementById("disconnect-token-btn").classList.remove("hidden");
+        try { await reloadWorkspace(); } catch (err) { showMsg(err.message, true); }
+      });
+
+      document.getElementById("disconnect-token-btn").addEventListener("click", () => {
+        activeToken = null;
+        workspace = null;
+        document.getElementById("judge-token-input").value = "";
+        document.getElementById("disconnect-token-btn").classList.add("hidden");
+        document.getElementById("token-status-box").classList.add("hidden");
+        renderWorkspace();
+      });
+
+      document.getElementById("lock-submit-btn").addEventListener("click", async () => {
+        if (!selectedScheduleId || !workspace) return;
+        if (!confirm("Lock and submit final marks for this schedule? You will not be able to edit marks afterwards.")) return;
+        try {
+          if (activeToken) await AlifAPI.judgeApi.submitJudgeScheduleByToken(activeToken, selectedScheduleId);
+          else await AlifAPI.judgeApi.submitAuthJudgeSchedule(selectedScheduleId, workspace.judge.id);
+          showMsg("Schedule marks locked & submitted!");
+          await reloadWorkspace();
+        } catch (err) {
+          showMsg(err.message, true);
+        }
+      });
+
+      // Check URL ?token= or authenticated Judge role
+      const urlTok = new URLSearchParams(window.location.search).get("token");
+      if (urlTok) {
+        activeToken = urlTok.trim().toUpperCase();
+        document.getElementById("judge-token-input").value = activeToken;
+        document.getElementById("disconnect-token-btn").classList.remove("hidden");
+        reloadWorkspace();
+      } else if (auth.profile && (auth.profile.role_key === "judge" || AlifAPI.isAdminRole(auth.profile.role_key))) {
+        const judges = await AlifAPI.judgeApi.getJudgesForAuthPortal().catch(() => []);
+        if (judges.length) {
+          document.getElementById("auth-judge-card").classList.remove("hidden");
+          const sel = document.getElementById("auth-judge-select");
+          sel.innerHTML = judges.map((j) => `<option value="${esc(j.id)}">${esc(j.full_name)}</option>`).join("");
+          authJudgeId = judges[0].id;
+          sel.addEventListener("change", () => {
+            authJudgeId = sel.value;
+            reloadWorkspace();
+          });
+          reloadWorkspace();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

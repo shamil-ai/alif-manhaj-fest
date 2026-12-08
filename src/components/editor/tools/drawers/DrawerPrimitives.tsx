@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import type { EditorIconComponent } from "@/components/editor/tools/registry";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 
 export function DrawerSectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#9AA3B2] mb-1.5">
+    <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#A1A1AA] mb-1.5">
       {children}
     </Text>
   );
@@ -171,13 +172,13 @@ export function TouchSlider({
         >
           <Text
             className={`text-[11px] font-bold ${
-              isModified ? "text-[#E6E9EF]" : "text-[#9AA3B2]"
+              isModified ? "text-[#FFFFFF]" : "text-[#A1A1AA]"
             }`}
           >
             {label}
           </Text>
           {isModified && (
-            <Text className="text-[9px] font-extrabold uppercase text-[#3B82F6]">
+            <Text className="text-[9px] font-extrabold uppercase text-[#FFFFFF]">
               Reset
             </Text>
           )}
@@ -189,14 +190,14 @@ export function TouchSlider({
               fontSize: 11,
               fontWeight: 800,
               fontVariantNumeric: "tabular-nums",
-              color: "#E6E9EF",
+              color: "#FFFFFF",
             }}
           >
             {min < 0 && activeValue > 0 ? `+${displayVal}` : displayVal}
             {unit}
           </span>
         ) : (
-          <Text className="text-[11px] font-extrabold tabular-nums text-[#E6E9EF]">
+          <Text className="text-[11px] font-extrabold tabular-nums text-[#FFFFFF]">
             {min < 0 && activeValue > 0 ? `+${displayVal}` : displayVal}
             {unit}
           </Text>
@@ -281,8 +282,8 @@ export function TouchSlider({
               width: "100%",
               height: 6,
               borderRadius: 999,
-              background: gradientTrack ?? "#0F1115",
-              border: "1px solid #262B36",
+              background: gradientTrack ?? "#0A0A0A",
+              border: "1px solid #262626",
               overflow: "hidden",
             }}
           >
@@ -295,7 +296,7 @@ export function TouchSlider({
                   bottom: 0,
                   left: `${fillLeft}%`,
                   width: `${fillWidth}%`,
-                  backgroundColor: accentColor,
+                  backgroundColor: "#FFFFFF",
                   borderRadius: 999,
                 }}
               />
@@ -311,10 +312,10 @@ export function TouchSlider({
               height: 20,
               borderRadius: 999,
               backgroundColor: "#FFFFFF",
-              border: `2.5px solid ${accentColor}`,
+              border: "2.5px solid #000000",
               boxShadow: dragging
-                ? `0 0 0 6px ${accentColor}33, 0 2px 8px rgba(0,0,0,0.45)`
-                : "0 2px 6px rgba(0,0,0,0.45)",
+                ? "0 0 0 5px rgba(255,255,255,0.22), 0 2px 8px rgba(0,0,0,0.65)"
+                : "0 2px 6px rgba(0,0,0,0.55)",
               transition: dragging ? "none" : "transform 120ms ease",
               pointerEvents: "none",
             }}
@@ -390,33 +391,37 @@ export function DrawerPillButton({
   active,
   onPress,
   danger,
+  icon: Icon,
 }: {
   label: string;
   active?: boolean;
   onPress: () => void;
   danger?: boolean;
+  icon?: EditorIconComponent;
 }) {
+  const iconColor = active && !danger ? "#000000" : "#FFFFFF";
   return (
     <Pressable
       onPress={(e) => {
         e.stopPropagation();
         onPress();
       }}
-      className={`min-h-[40px] px-3 rounded-xl border items-center justify-center ${
+      className={`min-h-[40px] px-3 rounded-xl border flex-row items-center justify-center gap-1.5 ${
         danger
-          ? "border-[#EF4444]/40 bg-[#EF4444]/15"
+          ? "border-[#FFFFFF]/45 bg-[#141414]"
           : active
-          ? "border-white/60 bg-[#1A1D24]"
-          : "border-[#232732] bg-[#0B0D11]"
+          ? "border-[#FFFFFF] bg-[#FFFFFF]"
+          : "border-[#262626] bg-[#121212]"
       }`}
     >
+      {Icon && <Icon size={14} color={iconColor} />}
       <Text
         className={`text-xs font-bold ${
           danger
-            ? "text-[#EF4444]"
+            ? "text-[#FFFFFF]"
             : active
-            ? "text-[#E6E9EF]"
-            : "text-[#9AA3B2]"
+            ? "text-[#000000]"
+            : "text-[#FFFFFF]"
         }`}
       >
         {label}

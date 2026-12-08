@@ -278,13 +278,13 @@ export function UploadCompressionModal({
                     onPress={() => setSelectedFormat(fmt.id)}
                     className={`flex-1 min-h-[34px] rounded-lg items-center justify-center border ${
                       active
-                        ? "bg-[#3B82F6] border-[#3B82F6]"
-                        : "bg-[#111827] border-[#334155]"
+                        ? "bg-white border-white"
+                        : "bg-[#121212] border-[#262626]"
                     }`}
                   >
                     <Text
                       className={`text-[11px] font-extrabold ${
-                        active ? "text-white" : "text-[#94A3B8]"
+                        active ? "text-black" : "text-[#A1A1AA]"
                       }`}
                     >
                       {fmt.label}
@@ -306,12 +306,12 @@ export function UploadCompressionModal({
               {formatBytes(file.size)}
             </Text>
           </View>
-          <Text className="text-xs font-black text-[#3B82F6]">→</Text>
+          <Text className="text-xs font-black text-white">→</Text>
           <View className="items-end">
-            <Text className="text-[10px] font-bold uppercase text-[#94A3B8]">
+            <Text className="text-[10px] font-bold uppercase text-[#A1A1AA]">
               Compressed Preview
             </Text>
-            <Text className="text-sm font-black text-[#22C55E]">
+            <Text className="text-sm font-black text-white">
               {estimating
                 ? "Calculating..."
                 : estimate
@@ -328,10 +328,10 @@ export function UploadCompressionModal({
         {/* Quality Slider */}
         <View className="gap-1">
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs font-extrabold text-[#CBD5E1]">
+            <Text className="text-xs font-extrabold text-white">
               WebP Quality
             </Text>
-            <Text className="text-xs font-black text-[#60A5FA]">{quality}%</Text>
+            <Text className="text-xs font-black text-white">{quality}%</Text>
           </View>
           <input
             type="range"
@@ -360,11 +360,11 @@ export function UploadCompressionModal({
                 borderRadius: 8,
                 border:
                   maxDimension === dim
-                    ? "1px solid #3B82F6"
-                    : "1px solid #1F2937",
+                    ? "1px solid #FFFFFF"
+                    : "1px solid #262626",
                 backgroundColor:
-                  maxDimension === dim ? "rgba(59,130,246,0.2)" : "#0B1120",
-                color: "#E2E8F0",
+                  maxDimension === dim ? "#FFFFFF" : "#121212",
+                color: maxDimension === dim ? "#000000" : "#FFFFFF",
                 fontSize: 11,
                 fontWeight: 800,
                 cursor: "pointer",
@@ -401,9 +401,9 @@ export function UploadCompressionModal({
           <Pressable
             onPress={() => void handleCompressUpload()}
             disabled={uploading}
-            className="min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#3B82F6] px-3"
+            className="min-h-[44px] flex-1 items-center justify-center rounded-xl bg-white px-3"
           >
-            <Text className="text-xs font-extrabold text-white">
+            <Text className="text-xs font-extrabold text-black">
               {uploading ? "Uploading..." : "Compress"}
             </Text>
           </Pressable>

@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { EyeOff, Split, Ungroup } from "@/components/ui/Icons";
+import {
+  ArrowDown,
+  ArrowUp,
+  EyeOff,
+  RefreshCw,
+  Split,
+  Ungroup,
+} from "@/components/editor/icons";
 import { getEditorIconMeta } from "@/components/editor/editorIcons";
 import type { SiteElement } from "@/lib/siteEditor/types";
 
@@ -25,6 +32,7 @@ export function SelectionToolbar({
   onReplaceImage,
   onCopyStyle,
   onAlignCenter,
+  onMoveNudge,
 }: {
   element: SiteElement;
   zoom: number;
@@ -46,8 +54,10 @@ export function SelectionToolbar({
   onReplaceImage?: () => void;
   onCopyStyle?: () => void;
   onAlignCenter: () => void;
+  onMoveNudge?: () => void;
 }) {
   const EditVec = getEditorIconMeta("action.edit").icon;
+  const MoveVec = getEditorIconMeta("align.nudge").icon;
   const DupVec = getEditorIconMeta("el.duplicate").icon;
   const CopyStyleVec = getEditorIconMeta("action.copyStyle").icon;
   const LockVec = getEditorIconMeta("action.lock").icon;
@@ -56,6 +66,8 @@ export function SelectionToolbar({
   const MoreVec = getEditorIconMeta("action.more").icon;
   const CropVec = getEditorIconMeta("img.crop").icon;
   const AlignVec = getEditorIconMeta("el.align").icon;
+  const ForwardVec = getEditorIconMeta("el.bringFront").icon;
+  const BackwardVec = getEditorIconMeta("el.sendBack").icon;
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
@@ -95,12 +107,12 @@ export function SelectionToolbar({
     display: "flex",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0E1015",
-    border: "1px solid rgba(255, 255, 255, 0.2)",
+    backgroundColor: "#0A0A0A",
+    border: "1px solid #333333",
     borderRadius: 999,
     padding: "3px 6px",
     gap: 2,
-    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.5)",
+    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.65)",
   };
 
   if (element.locked) {
@@ -115,10 +127,10 @@ export function SelectionToolbar({
             <DupVec size={16} color="#FFFFFF" />
           </Pressable>
           <Pressable onPress={onToggleLock} accessibilityLabel="Unlock element" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
-            <LockVec size={16} color="#FBBF24" />
+            <LockVec size={16} color="#FFFFFF" />
           </Pressable>
           <Pressable onPress={onDelete} accessibilityLabel="Delete locked element" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
-            <DelVec size={16} color="#F87171" />
+            <DelVec size={16} color="#FFFFFF" />
           </Pressable>
         </div>
       </div>
@@ -134,8 +146,8 @@ export function SelectionToolbar({
       <div style={pillStyle}>
         {groupBox && onEnterGroup ? (
           <Pressable onPress={onEnterGroup} accessibilityLabel="Edit group children" className="px-2.5 h-9 flex-row items-center gap-1 rounded-full active:opacity-70">
-            <EditVec size={15} color="#38BDF8" />
-            <Text className="text-[11px] font-bold text-[#38BDF8]">Edit</Text>
+            <EditVec size={15} color="#FFFFFF" />
+            <Text className="text-[11px] font-bold text-white">Edit</Text>
           </Pressable>
         ) : element.kind === "text" && onEditText ? (
           <Pressable onPress={onEditText} accessibilityLabel="Edit text" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
@@ -149,22 +161,27 @@ export function SelectionToolbar({
         )}
         {onUngroup && element.groupId && (
           <Pressable onPress={onUngroup} accessibilityLabel="Ungroup" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
-            <Ungroup size={15} color="#FBBF24" />
+            <Ungroup size={15} color="#FFFFFF" />
+          </Pressable>
+        )}
+        {onMoveNudge && (
+          <Pressable onPress={onMoveNudge} accessibilityLabel="Move and nudge element" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
+            <MoveVec size={16} color="#FFFFFF" />
           </Pressable>
         )}
         <Pressable onPress={onDuplicate} accessibilityLabel="Duplicate" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
           <DupVec size={16} color="#FFFFFF" />
         </Pressable>
         <Pressable onPress={onToggleLock} accessibilityLabel="Lock" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
-          <UnlockVec size={16} color="#D1D5DB" />
+          <UnlockVec size={16} color="#FFFFFF" />
         </Pressable>
         {onToggleHidden && (
           <Pressable onPress={onToggleHidden} accessibilityLabel="Hide layer" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
-            <EyeOff size={15} color="#94A3B8" />
+            <EyeOff size={15} color="#FFFFFF" />
           </Pressable>
         )}
         <Pressable onPress={onDelete} accessibilityLabel="Delete" className="w-9 h-9 items-center justify-center rounded-full active:opacity-70">
-          <DelVec size={16} color="#F87171" />
+          <DelVec size={16} color="#FFFFFF" />
         </Pressable>
         <Pressable onPress={() => setMoreOpen((v) => !v)} accessibilityLabel="More actions" className="w-8 h-9 items-center justify-center rounded-full active:opacity-70">
           <MoreVec size={16} color="#FFFFFF" />
@@ -172,38 +189,41 @@ export function SelectionToolbar({
       </div>
 
       {moreOpen && (
-        <View className="mt-1.5 rounded-2xl border border-white/15 bg-[#0E1015] p-1.5 shadow-2xl gap-1 min-w-[160px]">
+        <View className="mt-1.5 rounded-2xl border border-[#333333] bg-[#0A0A0A] p-1.5 shadow-2xl gap-1 min-w-[160px]">
           {onCopyStyle && (
-            <Pressable onPress={() => { setMoreOpen(false); onCopyStyle(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#161922]">
-              <CopyStyleVec size={14} color="#E5E7EB" />
+            <Pressable onPress={() => { setMoreOpen(false); onCopyStyle(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+              <CopyStyleVec size={14} color="#FFFFFF" />
               <Text className="text-xs font-semibold text-white">Copy Style</Text>
             </Pressable>
           )}
           {element.kind === "text" && onSplitText && (
-            <Pressable onPress={() => { setMoreOpen(false); onSplitText(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#161922]">
-              <Split size={14} color="#E5E7EB" />
+            <Pressable onPress={() => { setMoreOpen(false); onSplitText(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+              <Split size={14} color="#FFFFFF" />
               <Text className="text-xs font-semibold text-white">Split Text</Text>
             </Pressable>
           )}
           {element.kind === "image" && onReplaceImage && (
-            <Pressable onPress={() => { setMoreOpen(false); onReplaceImage(); }} className="min-h-[36px] px-3 justify-center rounded-xl bg-[#161922]">
+            <Pressable onPress={() => { setMoreOpen(false); onReplaceImage(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+              <RefreshCw size={14} color="#FFFFFF" />
               <Text className="text-xs font-semibold text-white">Replace Image</Text>
             </Pressable>
           )}
-          <Pressable onPress={() => { setMoreOpen(false); onForward(); }} className="min-h-[36px] px-3 justify-center rounded-xl bg-[#161922]">
+          <Pressable onPress={() => { setMoreOpen(false); onForward(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+            <ForwardVec size={14} color="#FFFFFF" />
             <Text className="text-xs font-semibold text-white">Bring Forward</Text>
           </Pressable>
-          <Pressable onPress={() => { setMoreOpen(false); onBackward(); }} className="min-h-[36px] px-3 justify-center rounded-xl bg-[#161922]">
+          <Pressable onPress={() => { setMoreOpen(false); onBackward(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+            <BackwardVec size={14} color="#FFFFFF" />
             <Text className="text-xs font-semibold text-white">Send Backward</Text>
           </Pressable>
           {onUngroup && element.groupId && (
-            <Pressable onPress={() => { setMoreOpen(false); onUngroup(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#161922]">
-              <Ungroup size={14} color="#FBBF24" />
+            <Pressable onPress={() => { setMoreOpen(false); onUngroup(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+              <Ungroup size={14} color="#FFFFFF" />
               <Text className="text-xs font-semibold text-white">Ungroup</Text>
             </Pressable>
           )}
-          <Pressable onPress={() => { setMoreOpen(false); onAlignCenter(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#161922]">
-            <AlignVec size={14} color="#E5E7EB" />
+          <Pressable onPress={() => { setMoreOpen(false); onAlignCenter(); }} className="min-h-[36px] px-3 flex-row items-center gap-2 rounded-xl bg-[#121212]">
+            <AlignVec size={14} color="#FFFFFF" />
             <Text className="text-xs font-semibold text-white">Center Page</Text>
           </Pressable>
         </View>

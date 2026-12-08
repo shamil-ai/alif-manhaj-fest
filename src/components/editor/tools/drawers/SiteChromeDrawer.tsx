@@ -9,7 +9,7 @@ function ChromeDrawerWrapper({ initialRegion }: { initialRegion: ChromeRegion })
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
   return (
-    <View className="rounded-xl bg-white overflow-hidden">
+    <View className="rounded-xl bg-[#0A0A0A] border border-[#262626] overflow-hidden">
       <ChromePanel
         selectedRegion={region}
         selectedItemId={selectedItemId}

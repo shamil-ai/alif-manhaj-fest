@@ -96,6 +96,13 @@ export const PageBackgroundLayer = React.memo(function PageBackgroundLayer({
           inset: 0,
           zIndex: 0,
           overflow: "hidden",
+          pointerEvents: "none",
+          touchAction: "none",
+          userSelect: "none",
+          WebkitUserSelect: "none",
+          backgroundAttachment: isEditorStage ? "local" : undefined,
+          transform: "translateZ(0)",
+          willChange: "auto",
           backgroundColor: !isGrad ? colorStr ?? fallbackColor : fallbackColor,
           backgroundImage: isGrad ? colorStr : undefined,
           opacity: background?.opacity ?? 1,
@@ -142,9 +149,12 @@ export const PageBackgroundLayer = React.memo(function PageBackgroundLayer({
                 bgBlend && bgBlend !== "normal" ? bgBlend : undefined,
               display: "block",
               pointerEvents: "none",
+              touchAction: "none",
               userSelect: "none",
               WebkitUserSelect: "none",
               WebkitTouchCallout: "none",
+              transform: "translateZ(0)",
+              willChange: "auto",
             }}
           />
         )

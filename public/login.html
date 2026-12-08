@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Portal Sign In — Alif 2K26</title>
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-client.js"></script>
+</head>
+<body class="alif-botanical-canvas" style="justify-content:center;align-items:center;padding:24px 16px;">
+  <div class="fest-glass-section" style="width:min(100%, 440px);margin:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <a href="index.html" class="btn btn-outline btn-sm">← Public Site</a>
+      <div style="background:#fff;border:1px solid #F1F5F9;border-radius:12px;padding:6px 10px;">
+        <img src="assets/brand/logo.webp" alt="Alif 2K26" style="height:24px;width:auto;" />
+      </div>
+    </div>
+
+    <div class="section-eyebrow" style="color:#E6007E;">• ALIF 2K26 PORTAL ACCESS</div>
+    <h1 id="auth-heading" class="section-title" style="margin-bottom:4px;">Portal Sign In</h1>
+    <p class="section-subtitle" style="margin-bottom:18px;">Admin, Stage Ops, Team Leader, Judge &amp; Candidate workspace</p>
+
+    <div class="segmented-tabs" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:18px;">
+      <button type="button" id="tab-signin" class="segmented-tab is-active">Sign In</button>
+      <button type="button" id="tab-signup" class="segmented-tab">Create Account</button>
+    </div>
+
+    <form id="auth-form" style="display:flex;flex-direction:column;gap:14px;">
+      <div id="fullname-wrap" class="hidden">
+        <label class="form-label" for="auth-fullname">Full Name</label>
+        <input type="text" id="auth-fullname" class="form-control" placeholder="Enter your full name" />
+      </div>
+
+      <div>
+        <label class="form-label" for="auth-email">Email Address</label>
+        <input type="email" id="auth-email" class="form-control" placeholder="name@campus.edu" required />
+      </div>
+
+      <div>
+        <label class="form-label" for="auth-password">Password</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="password" id="auth-password" class="form-control" placeholder="••••••••" required />
+          <button type="button" id="toggle-pw-btn" class="btn btn-outline btn-sm" style="height:42px;flex-shrink:0;">Show</button>
+        </div>
+      </div>
+
+      <label id="claim-admin-wrap" class="hidden" style="display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:16px;background:rgba(255,209,0,0.22);border:1px solid #FFD100;cursor:pointer;">
+        <input type="checkbox" id="claim-admin-chk" checked style="margin-top:3px;" />
+        <div>
+          <div style="font-size:12px;font-weight:800;color:#0F172A;">Initialize as First Festival Admin</div>
+          <div style="font-size:11px;color:#475569;">No admin exists yet. Check to claim initial admin setup.</div>
+        </div>
+      </label>
+
+      <div id="auth-feedback" class="feedback-banner hidden"></div>
+
+      <button type="submit" id="auth-submit-btn" class="btn btn-primary" style="height:46px;font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;background:linear-gradient(135deg,#0038FF,#0055FF);">
+        Sign In
+      </button>
+    </form>
+
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(15,23,42,0.08);text-align:center;">
+      <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.14em;color:#64748B;margin-bottom:8px;">
+        Judging on a Campus Tablet?
+      </div>
+      <a href="judge.html" class="btn btn-outline" style="width:100%;border-color:rgba(230,0,126,0.35);color:#E6007E;background:rgba(230,0,126,0.06);">
+        Open Judge Tablet Token →
+      </a>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      let mode = "signin";
+      let adminExists = true;
+
+      const tabIn = document.getElementById("tab-signin");
+      const tabUp = document.getElementById("tab-signup");
+      const nameWrap = document.getElementById("fullname-wrap");
+      const claimWrap = document.getElementById("claim-admin-wrap");
+      const heading = document.getElementById("auth-heading");
+      const submitBtn = document.getElementById("auth-submit-btn");
+      const feedback = document.getElementById("auth-feedback");
+      const pwInput = document.getElementById("auth-password");
+
+      function showMsg(text, isErr = true) {
+        feedback.textContent = text;
+        feedback.className = `feedback-banner ${isErr ? "is-error" : "is-success"}`;
+      }
+      function hideMsg() {
+        feedback.className = "feedback-banner hidden";
+      }
+
+      function syncMode() {
+        hideMsg();
+        if (mode === "signin") {
+          tabIn.classList.add("is-active");
+          tabUp.classList.remove("is-active");
+          nameWrap.classList.add("hidden");
+          claimWrap.classList.add("hidden");
+          heading.textContent = "Portal Sign In";
+          submitBtn.textContent = "Sign In";
+        } else {
+          tabUp.classList.add("is-active");
+          tabIn.classList.remove("is-active");
+          nameWrap.classList.remove("hidden");
+          if (!adminExists) claimWrap.classList.remove("hidden");
+          heading.textContent = "Create Account";
+          submitBtn.textContent = "Create Account";
+        }
+      }
+
+      tabIn.addEventListener("click", () => { mode = "signin"; syncMode(); });
+      tabUp.addEventListener("click", () => { mode = "signup"; syncMode(); });
+      document.getElementById("toggle-pw-btn").addEventListener("click", (e) => {
+        const show = pwInput.type === "password";
+        pwInput.type = show ? "text" : "password";
+        e.target.textContent = show ? "Hide" : "Show";
+      });
+
+      function getSafeRedirect(roleKey) {
+        const raw = new URLSearchParams(window.location.search).get("redirect") || "";
+        if (raw === "/editor" || raw === "/editor/" || raw === "editor") {
+          return "/editor";
+        }
+        if (/^[a-z0-9_-]+\.html(\?[a-z0-9_=&-]+)?$/i.test(raw)) {
+          return raw;
+        }
+        return AlifAPI.routeForRole(roleKey);
+      }
+
+      // Redirect if already signed in
+      try {
+        const auth = await AlifAPI.getCurrentAuth();
+        if (auth.profile) {
+          window.location.replace(getSafeRedirect(auth.profile.role_key));
+          return;
+        }
+        adminExists = await AlifAPI.hasTenantAdmin();
+      } catch {}
+
+      document.getElementById("auth-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        hideMsg();
+        const email = document.getElementById("auth-email").value.trim();
+        const password = pwInput.value;
+        const fullName = document.getElementById("auth-fullname").value.trim();
+        if (!email || !password) return showMsg("Please enter your email and password.");
+
+        submitBtn.disabled = true;
+        try {
+          if (mode === "signin") {
+            const res = await AlifAPI.signIn(email, password);
+            if (res?.profile) {
+              window.location.replace(getSafeRedirect(res.profile.role_key));
+            }
+          } else {
+            if (!fullName) return showMsg("Please enter your full name.");
+            if (password.length < 6) return showMsg("Password must be at least 6 characters.");
+            const claimInitialAdmin = !adminExists && document.getElementById("claim-admin-chk").checked;
+            const res = await AlifAPI.signUp({ email, password, fullName, claimInitialAdmin });
+            if (res.needsEmailVerification) {
+              showMsg("Account created! Please verify your email, then sign in.", false);
+              mode = "signin";
+              syncMode();
+            } else if (res.profile) {
+              window.location.replace(getSafeRedirect(res.profile.role_key));
+            }
+          }
+        } catch (err) {
+          showMsg(err.message || "Authentication failed.");
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

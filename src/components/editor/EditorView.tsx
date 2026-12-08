@@ -8,20 +8,51 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import {
+  BookOpen,
   Eye,
+  Laptop,
   Monitor,
+  MonitorSmartphone,
   Redo2,
   Save,
+  Shapes,
   Share2,
   Smartphone,
+  Tablet,
+  Type,
   Undo2,
   ZoomIn,
 } from "@/components/ui/Icons";
 import { EDITOR_THEME_VARS } from "@/components/editor/editorTheme";
 import { EditorStage } from "@/components/editor/EditorStage";
 import {
+  computeAutoFitZoom,
+  getDeviceBadgeLabel,
+} from "@/components/editor/responsiveDevices";
+import {
+  AlertTriangle,
+  CheckCircle,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Download,
+  ExternalLink,
+  GridIcon,
+  Home,
+  ImageIcon,
+  LayersIcon,
+  MoreIcon,
+  MoveIcon,
+  Plus,
+  Quote,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  SpinningLoader,
+  Square,
+  Upload,
+  X,
 } from "@/components/editor/icons";
 import { PropertyDrawer } from "@/components/editor/PropertyDrawer";
 
@@ -40,6 +71,11 @@ const LazyPublishDialog = lazy(() =>
 const LazyUploadCompressionModal = lazy(() =>
   import("@/components/editor/UploadCompressionModal").then((m) => ({
     default: m.UploadCompressionModal,
+  }))
+);
+const LazyResponsiveViewportPanel = lazy(() =>
+  import("@/components/editor/ResponsiveViewportPanel").then((m) => ({
+    default: m.ResponsiveViewportPanel,
   }))
 );
 import { registerAllTools } from "@/components/editor/tools/registerAllTools";
@@ -140,6 +176,10 @@ function EditorWorkspace() {
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const breakpoint = useEditorStore((s) => s.breakpoint);
   const zoom = useEditorStore((s) => s.zoom);
+  const viewportPresetId = useEditorStore((s) => s.viewportPresetId);
+  const viewportWidth = useEditorStore((s) => s.viewportWidth);
+  const autoFitViewport = useEditorStore((s) => s.autoFitViewport);
+  const setAutoFitViewport = useEditorStore((s) => s.setAutoFitViewport);
   const dirty = useEditorStore((s) => s.dirty);
   const saveStatus = useEditorStore((s) => s.saveStatus);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
@@ -150,6 +190,7 @@ function EditorWorkspace() {
   const canRedo = useEditorStore((s) => s.canRedo);
   const undoLabel = useEditorStore((s) => s.undoLabel);
   const redoLabel = useEditorStore((s) => s.redoLabel);
+  const tripleSync = useEditorStore((s) => s.tripleSync);
 
   const loadDraft = useEditorStore((s) => s.loadDraft);
   const switchPage = useEditorStore((s) => s.switchPage);
@@ -184,6 +225,7 @@ function EditorWorkspace() {
     return saved && TABS.some((t) => t.id === saved) ? saved : "pages";
   });
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
+  const [responsivePanelOpen, setResponsivePanelOpen] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
@@ -320,16 +362,8 @@ function EditorWorkspace() {
     }
   }, [selectedElement?.id, selectedElement?.kind]);
 
-  // Scroll selected element into view when drawer opens (without jumping whole section center)
-  useEffect(() => {
-    if (!activeToolId || !selectedElement || typeof document === "undefined") return;
-    const node = document.querySelector(
-      `[data-element-id="${selectedElement.id}"]`
-    ) as HTMLElement | null;
-    if (node) {
-      node.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [activeToolId, selectedElement?.id]);
+  // Intentionally avoid auto-calling scrollIntoView when opening tool drawers
+  // so the canvas/background never jumps unexpectedly on mobile or desktop.
 
   // Soft keyboard detection via visualViewport -> CSS var --kb
   useEffect(() => {
@@ -352,21 +386,24 @@ function EditorWorkspace() {
 
   const fitWidth = useCallback(
     (manual = false) => {
-      if (manual) manualZoomRef.current = false;
-      const targetAbWidth = breakpoint === "mobile" ? 390 : 1280;
-      const avail = isWide
-        ? Math.max(320, width - (layersOpen ? 360 : 80))
-        : Math.max(280, width - 32);
-      setZoom(Math.min(1.5, Math.max(0.25, avail / targetAbWidth)));
+      if (manual) {
+        manualZoomRef.current = false;
+        setAutoFitViewport(true);
+      }
+      setZoom(computeAutoFitZoom(viewportWidth, width, isWide, layersOpen));
     },
-    [breakpoint, isWide, layersOpen, width, setZoom]
+    [viewportWidth, isWide, layersOpen, width, setZoom, setAutoFitViewport]
   );
 
+  const lastFittedRef = useRef<{ vw: number; w: number } | null>(null);
   useEffect(() => {
-    if (!manualZoomRef.current) {
+    if (gestureActive || manualZoomRef.current || !autoFitViewport) return;
+    const prev = lastFittedRef.current;
+    if (!prev || prev.vw !== viewportWidth || Math.abs(prev.w - width) > 24) {
+      lastFittedRef.current = { vw: viewportWidth, w: width };
       fitWidth(false);
     }
-  }, [width, breakpoint, fitWidth]);
+  }, [width, viewportWidth, autoFitViewport, gestureActive, fitWidth]);
 
   // Autosave with 2s debounce, 15s maxWait, backoff retry
   useEffect(() => {
@@ -464,10 +501,11 @@ function EditorWorkspace() {
     (toolId: string) => {
       const tool = getToolById(toolId);
       if (!tool || tool.kind !== "drawer") return;
+      setResponsivePanelOpen(false);
       if (activeToolId && activeToolId !== toolId) {
         endTransaction();
       }
-      beginTransaction(tool.label);
+      beginTransaction(tool?.label ?? "Edit");
       setActiveToolId(toolId);
     },
     [activeToolId, beginTransaction, endTransaction]
@@ -741,10 +779,19 @@ function EditorWorkspace() {
     [pagesList, currentPageIdx, switchPage]
   );
 
+  const layerCount = useMemo(
+    () =>
+      doc.sections.reduce(
+        (acc, sec) => acc + (getActiveArtboard(sec, breakpoint)?.elements.length ?? 0),
+        0
+      ),
+    [doc.sections, breakpoint]
+  );
+
   if (Platform.OS !== "web") {
     return (
-      <View className="flex-1 items-center justify-center bg-[#0F1115] p-6">
-        <Text className="text-base font-extrabold text-[#E6E9EF]">
+      <View className="flex-1 items-center justify-center bg-[#000000] p-6">
+        <Text className="text-base font-extrabold text-[#FFFFFF]">
           The visual page editor is web-only.
         </Text>
       </View>
@@ -753,8 +800,9 @@ function EditorWorkspace() {
 
   if (!initialized) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#0F1115] p-6">
-        <Text className="text-xs font-extrabold uppercase tracking-wider text-[#9AA3B2]">
+      <View className="flex-1 items-center justify-center bg-[#000000] p-6 gap-3">
+        <SpinningLoader size={24} color="#FFFFFF" />
+        <Text className="text-xs font-extrabold uppercase tracking-wider text-[#A1A1AA]">
           Checking editor permissions...
         </Text>
       </View>
@@ -763,9 +811,9 @@ function EditorWorkspace() {
 
   if (initialized && !isSuperAdmin) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#FFFDF7] p-6 gap-4">
-        <Text className="text-lg font-black text-[#0F172A]">Super Admin Only</Text>
-        <Text className="text-xs text-slate-600">
+      <View className="flex-1 items-center justify-center bg-[#000000] p-6 gap-4">
+        <Text className="text-lg font-black text-[#FFFFFF]">Super Admin Only</Text>
+        <Text className="text-xs text-[#A1A1AA]">
           Only Super Admin accounts can access the Visual Site Editor.
         </Text>
         <Pressable
@@ -778,9 +826,9 @@ function EditorWorkspace() {
                 : "/") as never
             )
           }
-          className="min-h-[44px] items-center justify-center rounded-xl bg-[#3B82F6] px-5"
+          className="min-h-[44px] items-center justify-center rounded-xl bg-[#FFFFFF] px-5"
         >
-          <Text className="text-xs font-extrabold text-white">Back to Home</Text>
+          <Text className="text-xs font-extrabold text-[#000000]">Back to Home</Text>
         </Pressable>
       </View>
     );
@@ -1004,7 +1052,7 @@ function EditorWorkspace() {
   ) => {
     applyPickedSource(
       { builtinId: builtin.id },
-      { width: builtin.width, height: builtin.height, alt: builtin.label },
+      { width: builtin.width, height: builtin.height, alt: builtin?.label ?? "Artwork" },
       modeOverride
     );
   };
@@ -1106,22 +1154,18 @@ function EditorWorkspace() {
     onStartEditText: (elId) => setEditingElementId(elId),
     onShowToast: showToast,
     onOpenLayers: () => setLayersOpen(true),
+    onToggleResponsivePanel: () => {
+      if (activeToolId) closeDrawer(true);
+      setResponsivePanelOpen((v) => !v);
+    },
     keepRatio,
     onToggleKeepRatio: () => setKeepRatio((v) => !v),
     homeData,
     ensureEditableArtboard,
   };
 
-  const subTools = getToolsFor(activeTab, toolCtx);
+  const subTools = getToolsFor(activeTab, toolCtx).filter(Boolean);
   const activeTool = activeToolId ? getToolById(activeToolId) : undefined;
-  const layerCount = useMemo(
-    () =>
-      doc.sections.reduce(
-        (acc, sec) => acc + (getActiveArtboard(sec, breakpoint)?.elements.length ?? 0),
-        0
-      ),
-    [doc.sections, breakpoint]
-  );
 
   return (
     <div
@@ -1148,6 +1192,7 @@ function EditorWorkspace() {
         }
         closeAllMenus();
         if (activeToolId) closeDrawer(true);
+        if (responsivePanelOpen) setResponsivePanelOpen(false);
       }}
       onWheel={(e) => {
         if (e.ctrlKey || e.metaKey) {
@@ -1157,18 +1202,18 @@ function EditorWorkspace() {
         }
       }}
     >
-      {/* Minimalist 2-Row Dark Icon Bar (PixelLab Style) */}
+      {/* Minimalist 2-Row Monochrome Black & White Icon Bar */}
         {!previewMode && (
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              backgroundColor: "#090A0D",
-              borderBottom: "1px solid #1C1F26",
+              backgroundColor: "#000000",
+              borderBottom: "1px solid #262626",
               position: "relative",
               zIndex: 60,
             }}
           >
-            {/* Row 1: + | Save | Share/Publish | Quotes | More */}
+            {/* Row 1: Home | + Add | Save | Publish | Quotes | More */}
             <div
               style={{
                 height: 44,
@@ -1179,6 +1224,18 @@ function EditorWorkspace() {
                 paddingRight: 6,
               }}
             >
+              {/* 0. Home */}
+              <Pressable
+                onPress={() => {
+                  closeAllMenus();
+                  handleBackToHome();
+                }}
+                accessibilityLabel="Back to Home"
+                className="min-h-[38px] min-w-[38px] flex-row items-center gap-1 justify-center rounded-lg px-2 active:opacity-70"
+              >
+                <Home size={17} color="#FFFFFF" />
+              </Pressable>
+
               {/* 1. + Add */}
               <Pressable
                 onPress={() => {
@@ -1187,12 +1244,10 @@ function EditorWorkspace() {
                   setAddMenuOpen(next);
                 }}
                 accessibilityLabel="Add element or page"
-                className="min-h-[40px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                className="min-h-[38px] min-w-[44px] flex-row items-center gap-1 justify-center rounded-lg px-2 active:opacity-70"
               >
-                <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19" />
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
+                <Plus size={18} color="#FFFFFF" />
+                <Text className="text-[11px] font-bold text-white">Add</Text>
               </Pressable>
 
               {/* 2. Save */}
@@ -1202,39 +1257,48 @@ function EditorWorkspace() {
                   closeAllMenus();
                   setSaveMenuOpen(next);
                 }}
-                accessibilityLabel="Save project"
-                className="min-h-[40px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70 relative"
+                accessibilityLabel="Save & triple sync"
+                className="min-h-[38px] min-w-[44px] flex-row items-center gap-1 justify-center rounded-lg px-2 active:opacity-70 relative"
               >
-                <Save size={19} color="#FFFFFF" />
+                {saveStatus === "saving" ? (
+                  <SpinningLoader size={16} color="#FFFFFF" />
+                ) : (
+                  <Save size={17} color="#FFFFFF" />
+                )}
+                <Text className="text-[11px] font-bold text-white">Save</Text>
                 <span
                   style={{
                     position: "absolute",
-                    top: 8,
-                    right: 10,
+                    top: 6,
+                    right: 4,
                     width: 6,
                     height: 6,
                     borderRadius: 999,
-                    backgroundColor:
-                      saveStatus === "saving"
-                        ? "#3B82F6"
-                        : dirty
-                        ? "#F59E0B"
-                        : "#22C55E",
+                    backgroundColor: dirty ? "#A1A1AA" : "#FFFFFF",
                   }}
                 />
               </Pressable>
 
-              {/* 3. Share / Publish */}
+              {/* 3. Publish (High-contrast inverted White CTA) */}
               <Pressable
                 onPress={() => {
                   const next = !publishOpen;
                   closeAllMenus();
                   setPublishOpen(next);
                 }}
-                accessibilityLabel="Publish and share"
-                className="min-h-[40px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                accessibilityLabel="Publish and sync"
+                style={{
+                  height: 32,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  backgroundColor: "#FFFFFF",
+                }}
+                className="flex-row items-center gap-1 justify-center active:opacity-80"
               >
-                <Share2 size={19} color="#FFFFFF" />
+                <Upload size={15} color="#000000" />
+                <Text className="text-[11px] font-extrabold text-[#000000]">
+                  Publish
+                </Text>
               </Pressable>
 
               {/* 4. Quotes */}
@@ -1244,11 +1308,9 @@ function EditorWorkspace() {
                   openDrawer("text.quotes");
                 }}
                 accessibilityLabel="Insert quote"
-                className="min-h-[40px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                className="min-h-[38px] min-w-[38px] items-center justify-center rounded-lg active:opacity-70"
               >
-                <svg width={18} height={18} viewBox="0 0 24 24" fill="#FFFFFF">
-                  <path d="M10 7H5v6h3v4h2V7zm9 0h-5v6h3v4h2V7z" />
-                </svg>
+                <Quote size={17} color="#FFFFFF" />
               </Pressable>
 
               {/* 5. More (3 dots) */}
@@ -1259,26 +1321,24 @@ function EditorWorkspace() {
                   setMoreMenuOpen(next);
                 }}
                 accessibilityLabel="More options"
-                className="min-h-[40px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                className="min-h-[38px] min-w-[38px] items-center justify-center rounded-lg active:opacity-70"
               >
-                <svg width={18} height={18} viewBox="0 0 24 24" fill="#FFFFFF">
-                  <circle cx="12" cy="5" r="2" />
-                  <circle cx="12" cy="12" r="2" />
-                  <circle cx="12" cy="19" r="2" />
-                </svg>
+                <MoreIcon size={18} color="#FFFFFF" />
               </Pressable>
             </div>
 
-            {/* Row 2: Page Pill | Undo | Zoom | Grid | Layers */}
+            {/* Row 2: Page Pill | Undo | Redo | Next | Move | Zoom | Grid | Layers */}
             <div
               style={{
-                height: 42,
+                minHeight: 44,
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-around",
+                justifyContent: "space-between",
+                gap: 4,
+                overflowX: "auto",
                 paddingLeft: 6,
                 paddingRight: 6,
-                paddingBottom: 2,
+                paddingBottom: 4,
               }}
             >
               {/* 1. Sleek Page Pill */}
@@ -1291,18 +1351,18 @@ function EditorWorkspace() {
                 accessibilityLabel="Switch page"
                 style={{
                   borderWidth: 1,
-                  borderColor: "rgba(255, 255, 255, 0.42)",
-                  backgroundColor: "#14161C",
+                  borderColor: "#FFFFFF",
+                  backgroundColor: "#121212",
                   borderRadius: 999,
-                  paddingHorizontal: 12,
-                  height: 30,
+                  paddingHorizontal: 10,
+                  height: 32,
                 }}
-                className="items-center justify-center active:opacity-80"
+                className="items-center justify-center active:opacity-80 shrink-0"
               >
                 <Text
                   numberOfLines={1}
-                  style={{ maxWidth: 88 }}
-                  className="text-[11px] font-extrabold text-white tracking-tight"
+                  style={{ maxWidth: 82 }}
+                  className="text-[10px] font-extrabold text-white tracking-tight"
                 >
                   {pagesList.length > 1
                     ? `${currentPageTitle} ${currentPageIdx + 1}/${pagesList.length}`
@@ -1310,7 +1370,55 @@ function EditorWorkspace() {
                 </Text>
               </Pressable>
 
-              {/* 2. Undo */}
+              {/* Active Device Viewport Badge */}
+              <Pressable
+                onPress={() => {
+                  closeAllMenus();
+                  if (activeToolId) closeDrawer(true);
+                  setActiveTab("pages");
+                  setResponsivePanelOpen((v) => !v);
+                }}
+                accessibilityLabel="Active viewport device"
+                style={{
+                  borderWidth: 1,
+                  borderColor: responsivePanelOpen ? "#FFFFFF" : "#262626",
+                  backgroundColor: responsivePanelOpen ? "#FFFFFF" : "#121212",
+                  borderRadius: 999,
+                  paddingHorizontal: 8,
+                  height: 30,
+                }}
+                className="flex-row items-center gap-1 justify-center active:opacity-80 shrink-0"
+              >
+                {breakpoint === "desktop" ? (
+                  <Laptop
+                    size={12}
+                    color={responsivePanelOpen ? "#000000" : "#FFFFFF"}
+                  />
+                ) : breakpoint === "tablet" ? (
+                  <Tablet
+                    size={12}
+                    color={responsivePanelOpen ? "#000000" : "#FFFFFF"}
+                  />
+                ) : (
+                  <Smartphone
+                    size={12}
+                    color={responsivePanelOpen ? "#000000" : "#FFFFFF"}
+                  />
+                )}
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "700",
+                    color: responsivePanelOpen ? "#000000" : "#A1A1AA",
+                    maxWidth: 96,
+                  }}
+                >
+                  {getDeviceBadgeLabel(viewportPresetId, viewportWidth)}
+                </Text>
+              </Pressable>
+
+              {/* 2. Prominent Undo */}
               <Pressable
                 onPress={() => {
                   const lbl = undo();
@@ -1318,12 +1426,125 @@ function EditorWorkspace() {
                 }}
                 disabled={!canUndo}
                 accessibilityLabel={undoLabel ? `Undo: ${undoLabel}` : "Undo"}
-                className="min-h-[38px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                style={{
+                  height: 32,
+                  paddingHorizontal: 8,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: canUndo ? "#FFFFFF" : "#262626",
+                  backgroundColor: canUndo ? "#141414" : "#0A0A0A",
+                  opacity: canUndo ? 1 : 0.4,
+                }}
+                className="flex-row items-center gap-1 justify-center active:opacity-75 shrink-0"
               >
-                <Undo2 size={19} color={canUndo ? "#FFFFFF" : "#4B5563"} />
+                <Undo2 size={15} color={canUndo ? "#FFFFFF" : "#71717A"} />
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "800",
+                    color: canUndo ? "#FFFFFF" : "#71717A",
+                  }}
+                >
+                  Undo
+                </Text>
               </Pressable>
 
-              {/* 3. Zoom */}
+              {/* 3. Prominent Redo */}
+              <Pressable
+                onPress={() => {
+                  const lbl = redo();
+                  if (lbl) showToast(`Redid: ${lbl}`);
+                }}
+                disabled={!canRedo}
+                accessibilityLabel={redoLabel ? `Redo: ${redoLabel}` : "Redo"}
+                style={{
+                  height: 32,
+                  paddingHorizontal: 8,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: canRedo ? "#FFFFFF" : "#262626",
+                  backgroundColor: canRedo ? "#141414" : "#0A0A0A",
+                  opacity: canRedo ? 1 : 0.4,
+                }}
+                className="flex-row items-center gap-1 justify-center active:opacity-75 shrink-0"
+              >
+                <Redo2 size={15} color={canRedo ? "#FFFFFF" : "#71717A"} />
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "800",
+                    color: canRedo ? "#FFFFFF" : "#71717A",
+                  }}
+                >
+                  Redo
+                </Text>
+              </Pressable>
+
+              {/* 4. Next Page (Inverted high-contrast pill) */}
+              <Pressable
+                onPress={() => {
+                  closeAllMenus();
+                  if (pagesList.length > 1) {
+                    goPageDelta(1);
+                  } else {
+                    setActiveTab("pages");
+                    openDrawer("pages.switch");
+                  }
+                }}
+                accessibilityLabel="Next page"
+                style={{
+                  height: 32,
+                  paddingHorizontal: 9,
+                  borderRadius: 8,
+                  backgroundColor: "#FFFFFF",
+                  borderWidth: 1,
+                  borderColor: "#FFFFFF",
+                }}
+                className="flex-row items-center gap-0.5 justify-center active:opacity-80 shrink-0"
+              >
+                <Text
+                  style={{ fontSize: 10, fontWeight: "800", color: "#000000" }}
+                >
+                  Next
+                </Text>
+                <ChevronRight size={14} color="#000000" />
+              </Pressable>
+
+              {/* 5. Move / Nudge */}
+              <Pressable
+                onPress={() => {
+                  closeAllMenus();
+                  if (!selectedElement) {
+                    showToast("Select an element on the canvas to move it");
+                    return;
+                  }
+                  openDrawer(
+                    selectedElement.kind === "text"
+                      ? "text.position"
+                      : "el.position"
+                  );
+                }}
+                accessibilityLabel="Move or nudge selected element"
+                style={{
+                  height: 32,
+                  paddingHorizontal: 7,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: selectedElement ? "#FFFFFF" : "#262626",
+                  backgroundColor: "#121212",
+                  opacity: selectedElement ? 1 : 0.55,
+                }}
+                className="flex-row items-center gap-1 justify-center active:opacity-75 shrink-0"
+              >
+                <MoveIcon size={14} color="#FFFFFF" />
+                <Text
+                  style={{ fontSize: 10, fontWeight: "700", color: "#FFFFFF" }}
+                >
+                  Move
+                </Text>
+              </Pressable>
+
+              {/* 6. Zoom */}
               <Pressable
                 onPress={() => {
                   const next = !zoomOpen;
@@ -1331,64 +1552,48 @@ function EditorWorkspace() {
                   setZoomOpen(next);
                 }}
                 accessibilityLabel="Zoom controls"
-                className="min-h-[38px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                className="min-h-[34px] min-w-[34px] items-center justify-center rounded-lg active:opacity-70 shrink-0"
               >
-                <ZoomIn size={19} color="#FFFFFF" />
+                <ZoomIn size={17} color="#FFFFFF" />
               </Pressable>
 
-              {/* 4. Grid */}
+              {/* 7. Grid */}
               <Pressable
                 onPress={() => setShowGrid((g) => !g)}
                 accessibilityLabel="Toggle grid"
-                className="min-h-[38px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70"
+                style={{
+                  backgroundColor: showGrid ? "#FFFFFF" : "transparent",
+                }}
+                className="min-h-[34px] min-w-[34px] items-center justify-center rounded-lg active:opacity-70 shrink-0"
               >
-                <svg
-                  width={18}
-                  height={18}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={showGrid ? "#60A5FA" : "#FFFFFF"}
-                  strokeWidth={2}
-                >
-                  <rect x="3" y="3" width="18" height="18" rx="1.5" />
-                  <line x1="9" y1="3" x2="9" y2="21" />
-                  <line x1="15" y1="3" x2="15" y2="21" />
-                  <line x1="3" y1="9" x2="21" y2="9" />
-                  <line x1="3" y1="15" x2="21" y2="15" />
-                </svg>
+                <GridIcon
+                  size={17}
+                  color={showGrid ? "#000000" : "#FFFFFF"}
+                />
               </Pressable>
 
-              {/* 5. Layers */}
+              {/* 8. Layers */}
               <Pressable
                 onPress={() => setLayersOpen((v) => !v)}
                 accessibilityLabel="Toggle layers"
-                className="min-h-[38px] min-w-[44px] items-center justify-center rounded-lg active:opacity-70 relative"
+                style={{
+                  backgroundColor: layersOpen ? "#FFFFFF" : "transparent",
+                }}
+                className="min-h-[34px] min-w-[36px] items-center justify-center rounded-lg active:opacity-70 relative shrink-0"
               >
-                <svg
-                  width={19}
-                  height={19}
-                  viewBox="0 0 24 24"
-                  fill={layersOpen ? "#60A5FA" : "#FFFFFF"}
-                >
-                  <polygon points="12 3 2 9 12 15 22 9 12 3" />
-                  <polyline
-                    points="2 14 12 20 22 14"
-                    fill="none"
-                    stroke={layersOpen ? "#60A5FA" : "#FFFFFF"}
-                    strokeWidth={2.2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <LayersIcon
+                  size={17}
+                  color={layersOpen ? "#000000" : "#FFFFFF"}
+                />
                 {layerCount > 0 && (
                   <span
                     style={{
                       position: "absolute",
-                      top: 5,
-                      right: 6,
+                      top: 2,
+                      right: 2,
                       fontSize: 9,
                       fontWeight: 800,
-                      color: "#9CA3AF",
+                      color: layersOpen ? "#000000" : "#FFFFFF",
                     }}
                   >
                     {layerCount}
@@ -1405,54 +1610,75 @@ function EditorWorkspace() {
                   top: 46,
                   left: 10,
                   width: 205,
-                  backgroundColor: "#14161C",
-                  border: "1px solid #262B36",
+                  backgroundColor: "#0A0A0A",
+                  border: "1px solid #262626",
                   borderRadius: 12,
                   padding: 6,
                   zIndex: 100,
-                  boxShadow: "0 12px 28px rgba(0,0,0,0.55)",
+                  boxShadow: "0 12px 28px rgba(0,0,0,0.7)",
                 }}
               >
                 {[
-                  { label: "Text", action: () => handleAddElement("text") },
-                  { label: "Heading", action: () => handleAddElement("heading") },
-                  { label: "Shape", action: () => handleAddElement("rect") },
+                  {
+                    label: "Text",
+                    icon: Type,
+                    action: () => handleAddElement("text"),
+                  },
+                  {
+                    label: "Heading",
+                    icon: Type,
+                    action: () => handleAddElement("heading"),
+                  },
+                  {
+                    label: "Shape",
+                    icon: Shapes,
+                    action: () => handleAddElement("rect"),
+                  },
                   {
                     label: "Image upload",
+                    icon: Upload,
                     action: () => uploadInputRef.current?.click(),
                   },
                   {
                     label: "From gallery",
+                    icon: ImageIcon,
                     action: () => setAssetPickerMode("insert"),
                   },
                   {
                     label: "Live data",
+                    icon: Sparkles,
                     action: () => handleAddElement("live-status"),
                   },
                   {
                     label: "Button",
+                    icon: Square,
                     action: () => handleAddElement("cta-button"),
                   },
                   {
                     label: "New custom page",
+                    icon: Plus,
                     action: () => {
                       void createCustomPage("Custom Page");
                     },
                   },
-                ].map((item) => (
-                  <Pressable
-                    key={item.label}
-                    onPress={() => {
-                      setAddMenuOpen(false);
-                      item.action();
-                    }}
-                    className="min-h-[40px] px-3 justify-center rounded-lg hover:bg-[#1F2430]"
-                  >
-                    <Text className="text-xs font-bold text-white">
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                ))}
+                ].map((item) => {
+                  const ItemIcon = item.icon;
+                  return (
+                    <Pressable
+                      key={item.label}
+                      onPress={() => {
+                        setAddMenuOpen(false);
+                        item.action();
+                      }}
+                      className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
+                    >
+                      <ItemIcon size={15} color="#FFFFFF" />
+                      <Text className="text-xs font-bold text-white">
+                        {item?.label ?? ""}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </div>
             )}
 
@@ -1462,30 +1688,71 @@ function EditorWorkspace() {
                 style={{
                   position: "absolute",
                   top: 46,
-                  left: "20%",
-                  width: 185,
-                  backgroundColor: "#14161C",
-                  border: "1px solid #262B36",
+                  left: "14%",
+                  width: 224,
+                  backgroundColor: "#0A0A0A",
+                  border: "1px solid #262626",
                   borderRadius: 12,
                   padding: 6,
                   zIndex: 100,
-                  boxShadow: "0 12px 28px rgba(0,0,0,0.55)",
+                  boxShadow: "0 12px 28px rgba(0,0,0,0.7)",
                 }}
               >
-                <View className="px-3 py-1.5 border-b border-[#262B36] mb-1">
-                  <Text className="text-[10px] font-bold text-[#9CA3AF]">
+                <View className="px-3 py-2 border-b border-[#262626] mb-1 gap-1.5">
+                  <Text className="text-[10px] font-bold text-[#A1A1AA]">
                     Status: {statusText}
                   </Text>
+                  <View className="flex-row flex-wrap gap-1">
+                    {(
+                      [
+                        { label: "Supabase", st: tripleSync.supabase },
+                        { label: "Local", st: tripleSync.localFile },
+                        { label: "GitHub", st: tripleSync.github },
+                      ] as const
+                    ).map(({ label, st }) => (
+                      <View
+                        key={label}
+                        className="flex-row items-center gap-1 rounded-md px-1.5 py-0.5 border border-[#262626]"
+                        style={{ backgroundColor: "#121212" }}
+                      >
+                        {st.state === "ok" ? (
+                          <CheckCircle size={10} color="#FFFFFF" />
+                        ) : st.state === "error" ? (
+                          <AlertTriangle size={10} color="#FFFFFF" />
+                        ) : st.state === "syncing" ? (
+                          <SpinningLoader size={10} color="#FFFFFF" />
+                        ) : (
+                          <Clock size={10} color="#A1A1AA" />
+                        )}
+                        <Text className="text-[9px] font-bold text-[#FFFFFF]">
+                          {label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
                 <Pressable
                   onPress={() => {
                     setSaveMenuOpen(false);
                     void saveDraft();
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Save size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
-                    Save draft
+                    Save & Triple Sync
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setSaveMenuOpen(false);
+                    setPublishOpen(true);
+                  }}
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
+                >
+                  <SlidersHorizontal size={15} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-white">
+                    GitHub & Publish Settings
                   </Text>
                 </Pressable>
                 <Pressable
@@ -1493,8 +1760,9 @@ function EditorWorkspace() {
                     setSaveMenuOpen(false);
                     handleExportJson();
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Download size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Export JSON
                   </Text>
@@ -1504,8 +1772,9 @@ function EditorWorkspace() {
                     setSaveMenuOpen(false);
                     importInputRef.current?.click();
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Upload size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Import JSON
                   </Text>
@@ -1520,13 +1789,13 @@ function EditorWorkspace() {
                   position: "absolute",
                   top: 46,
                   right: 10,
-                  width: 200,
-                  backgroundColor: "#14161C",
-                  border: "1px solid #262B36",
+                  width: 210,
+                  backgroundColor: "#0A0A0A",
+                  border: "1px solid #262626",
                   borderRadius: 12,
                   padding: 6,
                   zIndex: 100,
-                  boxShadow: "0 12px 28px rgba(0,0,0,0.55)",
+                  boxShadow: "0 12px 28px rgba(0,0,0,0.7)",
                 }}
               >
                 <Pressable
@@ -1534,8 +1803,9 @@ function EditorWorkspace() {
                     setMoreMenuOpen(false);
                     handleBackToHome();
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <ChevronLeft size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Back to Home
                   </Text>
@@ -1545,8 +1815,9 @@ function EditorWorkspace() {
                     setMoreMenuOpen(false);
                     setPreviewMode(true);
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Eye size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Preview mode
                   </Text>
@@ -1556,8 +1827,9 @@ function EditorWorkspace() {
                     setMoreMenuOpen(false);
                     handleOpenLiveSite();
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <ExternalLink size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Open live site
                   </Text>
@@ -1569,8 +1841,9 @@ function EditorWorkspace() {
                       const lbl = redo();
                       if (lbl) showToast(`Redid: ${lbl}`);
                     }}
-                    className="min-h-[40px] px-3 justify-center rounded-lg"
+                    className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                   >
+                    <Redo2 size={15} color="#FFFFFF" />
                     <Text className="text-xs font-bold text-white">
                       Redo
                     </Text>
@@ -1582,8 +1855,9 @@ function EditorWorkspace() {
                     setSnapEnabled(!snapEnabled);
                     showToast(!snapEnabled ? "Snap enabled" : "Snap disabled");
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <GridIcon size={15} color={snapEnabled ? "#FFFFFF" : "#A1A1AA"} />
                   <Text className="text-xs font-bold text-white">
                     Snap: {snapEnabled ? "On" : "Off"}
                   </Text>
@@ -1594,8 +1868,9 @@ function EditorWorkspace() {
                     setActiveTab("pages");
                     openDrawer("pages.setup");
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <SlidersHorizontal size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Page settings
                   </Text>
@@ -1605,8 +1880,9 @@ function EditorWorkspace() {
                     setMoreMenuOpen(false);
                     fitWidth(true);
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <RotateCcw size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Reset zoom
                   </Text>
@@ -1616,8 +1892,9 @@ function EditorWorkspace() {
                     setMoreMenuOpen(false);
                     setHistoryOpen(true);
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Clock size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     History
                   </Text>
@@ -1633,8 +1910,9 @@ function EditorWorkspace() {
                       }
                     }
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Monitor size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
                     Fullscreen
                   </Text>
@@ -1644,9 +1922,24 @@ function EditorWorkspace() {
                     setMoreMenuOpen(false);
                     setHelpOpen(true);
                   }}
-                  className="min-h-[40px] px-3 justify-center rounded-lg"
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                 >
+                  <Sparkles size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">Help</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setMoreMenuOpen(false);
+                    if (typeof window !== "undefined") {
+                      window.open("/docs/Editor-User-Manual.pdf", "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
+                >
+                  <BookOpen size={15} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-[#FFFFFF]">
+                    User Manual (PDF)
+                  </Text>
                 </Pressable>
               </div>
             )}
@@ -1660,12 +1953,12 @@ function EditorWorkspace() {
                   left: "50%",
                   transform: "translateX(-50%)",
                   width: 240,
-                  backgroundColor: "#14161C",
-                  border: "1px solid #262B36",
+                  backgroundColor: "#0A0A0A",
+                  border: "1px solid #262626",
                   borderRadius: 12,
                   padding: 12,
                   zIndex: 100,
-                  boxShadow: "0 12px 28px rgba(0,0,0,0.55)",
+                  boxShadow: "0 12px 28px rgba(0,0,0,0.7)",
                 }}
               >
                 <Text className="text-[11px] font-extrabold text-white mb-2">
@@ -1673,16 +1966,17 @@ function EditorWorkspace() {
                 </Text>
                 <input
                   type="range"
-                  min={25}
+                  min={12}
                   max={300}
                   step={5}
                   value={Math.round(zoom * 100)}
                   aria-label="Zoom percentage"
                   onChange={(e) => {
                     manualZoomRef.current = true;
+                    setAutoFitViewport(false);
                     setZoom(Number(e.target.value) / 100);
                   }}
-                  style={{ width: "100%", marginBottom: 10 }}
+                  style={{ width: "100%", marginBottom: 10, accentColor: "#FFFFFF" }}
                 />
                 <div style={{ display: "flex", gap: 6 }}>
                   <Pressable
@@ -1690,7 +1984,7 @@ function EditorWorkspace() {
                       fitWidth(true);
                       setZoomOpen(false);
                     }}
-                    className="flex-1 min-h-[36px] rounded-lg border border-[#262B36] bg-[#090A0D] items-center justify-center"
+                    className="flex-1 min-h-[36px] rounded-lg border border-[#262626] bg-[#121212] items-center justify-center"
                   >
                     <Text className="text-[11px] font-bold text-white">
                       Fit width
@@ -1702,9 +1996,9 @@ function EditorWorkspace() {
                       setZoom(1);
                       setZoomOpen(false);
                     }}
-                    className="flex-1 min-h-[36px] rounded-lg border border-[#262B36] bg-[#090A0D] items-center justify-center"
+                    className="flex-1 min-h-[36px] rounded-lg border border-[#FFFFFF] bg-[#FFFFFF] items-center justify-center"
                   >
-                    <Text className="text-[11px] font-bold text-white">
+                    <Text className="text-[11px] font-extrabold text-[#000000]">
                       100%
                     </Text>
                   </Pressable>
@@ -1719,8 +2013,8 @@ function EditorWorkspace() {
           <div
             style={{
               height: 44,
-              backgroundColor: "#090A0D",
-              borderBottom: "1px solid #1C1F26",
+              backgroundColor: "#000000",
+              borderBottom: "1px solid #262626",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -1733,9 +2027,10 @@ function EditorWorkspace() {
             <Pressable
               onPress={() => setPreviewMode(false)}
               accessibilityLabel="Exit preview"
-              className="min-h-[36px] px-3 rounded-lg bg-[#3B82F6] items-center justify-center"
+              className="min-h-[36px] px-3 rounded-lg bg-[#FFFFFF] flex-row items-center gap-1.5 justify-center"
             >
-              <Text className="text-xs font-extrabold text-white">
+              <X size={13} color="#000000" />
+              <Text className="text-xs font-extrabold text-[#000000]">
                 Back to Edit
               </Text>
             </Pressable>
@@ -1744,24 +2039,24 @@ function EditorWorkspace() {
 
         {/* Conflict / Error Banners */}
         {conflict && (
-          <View className="flex-row items-center justify-between bg-[#EF4444]/15 border-b border-[#EF4444]/40 px-3 py-2">
-            <Text className="text-xs font-bold text-[#EF4444] flex-1">
+          <View className="flex-row items-center justify-between bg-[#121212] border-b border-[#333333] px-3 py-2">
+            <Text className="text-xs font-bold text-[#FFFFFF] flex-1">
               Draft changed in another session.
             </Text>
             <View className="flex-row gap-2">
               <Pressable
                 onPress={() => void reloadLatestDraft()}
-                className="min-h-[36px] px-3 rounded-lg bg-[#181B22] items-center justify-center"
+                className="min-h-[36px] px-3 rounded-lg border border-[#333333] bg-[#0A0A0A] items-center justify-center"
               >
-                <Text className="text-[11px] font-bold text-[#E6E9EF]">
+                <Text className="text-[11px] font-bold text-[#FFFFFF]">
                   Reload
                 </Text>
               </Pressable>
               <Pressable
                 onPress={() => void overwriteDraftAfterConflict()}
-                className="min-h-[36px] px-3 rounded-lg bg-[#EF4444] items-center justify-center"
+                className="min-h-[36px] px-3 rounded-lg bg-[#FFFFFF] items-center justify-center"
               >
-                <Text className="text-[11px] font-bold text-white">
+                <Text className="text-[11px] font-extrabold text-[#000000]">
                   Overwrite
                 </Text>
               </Pressable>
@@ -1769,8 +2064,9 @@ function EditorWorkspace() {
           </View>
         )}
         {loadError && (
-          <View className="bg-[#EF4444]/15 px-3 py-2">
-            <Text className="text-xs font-bold text-[#EF4444]">
+          <View className="bg-[#121212] border-b border-[#333333] px-3 py-2 flex-row items-center gap-2">
+            <AlertTriangle size={14} color="#FFFFFF" />
+            <Text className="text-xs font-bold text-[#FFFFFF] flex-1">
               {loadError}
             </Text>
           </View>
@@ -1778,8 +2074,8 @@ function EditorWorkspace() {
         {!previewMode &&
           ((activeArtboard && computeArtboardFxWeight(activeArtboard) > 40) ||
             (selectedElement && computeElementFxWeight(selectedElement) > 10)) && (
-            <View className="bg-amber-500/15 border-b border-amber-500/40 px-3 py-1.5">
-              <Text className="text-[11px] font-bold text-amber-300">
+            <View className="bg-[#121212] border-b border-[#262626] px-3 py-1.5">
+              <Text className="text-[11px] font-bold text-[#A1A1AA]">
                 High effect complexity on this page — consider simplifying blend/filter effects for 60fps mobile scrolling.
               </Text>
             </View>
@@ -1810,12 +2106,23 @@ function EditorWorkspace() {
               }, 100);
             }}
             onPointerDown={(e) => {
+              if (gestureActive) return;
+              const el = e.target as HTMLElement | null;
+              if (el?.closest?.('[data-canva-selection="true"], [data-element-id]')) {
+                return;
+              }
               (pointerGestures as { onPointerDown?: (ev: React.PointerEvent<HTMLElement>) => void }).onPointerDown?.(e);
             }}
             onPointerMove={(e) => {
+              if (gestureActive) return;
+              const el = e.target as HTMLElement | null;
+              if (el?.closest?.('[data-canva-selection="true"], [data-element-id]')) {
+                return;
+              }
               (pointerGestures as { onPointerMove?: (ev: React.PointerEvent<HTMLElement>) => void }).onPointerMove?.(e);
             }}
             onPointerUp={(e) => {
+              if (gestureActive) return;
               (pointerGestures as { onPointerUpOrCancel?: (ev: React.PointerEvent<HTMLElement>, isEmpty?: boolean) => void }).onPointerUpOrCancel?.(e);
             }}
             onPointerCancel={(e) => {
@@ -1823,8 +2130,10 @@ function EditorWorkspace() {
             }}
             style={{
               flex: 1,
-              overflow: "auto",
-              touchAction: gestureActive ? "none" : "pan-y pinch-zoom",
+              overflowX: "hidden",
+              overflowY: gestureActive ? "hidden" : "auto",
+              overscrollBehavior: gestureActive ? "none" : "contain",
+              touchAction: gestureActive ? "none" : "pan-y",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
@@ -1841,8 +2150,9 @@ function EditorWorkspace() {
               }}
             >
               {loading ? (
-                <View className="p-10 items-center">
-                  <Text className="text-xs font-bold text-[#9AA3B2]">
+                <View className="p-10 items-center gap-3">
+                  <SpinningLoader size={22} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-[#A1A1AA]">
                     Loading page draft...
                   </Text>
                 </View>
@@ -1855,7 +2165,9 @@ function EditorWorkspace() {
                   onStartEditElement={(el: SiteElement) => {
                     if (el.kind === "text") setEditingElementId(el.id);
                     else if (el.kind === "image") setCropElementId(el.id);
-                    else if (
+                    else if (el.kind === "smart") {
+                      openDrawer("smart.edit");
+                    } else if (
                       (el.kind === "draw" ||
                         (el.kind === "path" && el.props.variant === "bezier")) &&
                       selectedSectionId
@@ -1885,23 +2197,24 @@ function EditorWorkspace() {
               onClick={(e) => e.stopPropagation()}
               style={{
                 width: 280,
-                backgroundColor: "#111827",
-                borderLeft: "1px solid #1F2937",
+                backgroundColor: "#0A0A0A",
+                borderLeft: "1px solid #262626",
                 display: "flex",
                 flexDirection: "column",
                 minHeight: 0,
               }}
             >
-              <View className="min-h-[44px] flex-row items-center justify-between border-b border-[#1F2937] px-3">
-                <Text className="text-xs font-extrabold uppercase tracking-wider text-[#9AA3B2]">
+              <View className="min-h-[44px] flex-row items-center justify-between border-b border-[#262626] px-3">
+                <Text className="text-xs font-extrabold uppercase tracking-wider text-[#FFFFFF]">
                   Layers ({layerCount})
                 </Text>
                 <Pressable
                   onPress={() => setLayersOpen(false)}
                   accessibilityLabel="Close layers"
-                  className="min-h-[36px] px-2 items-center justify-center"
+                  className="min-h-[36px] px-2 flex-row items-center gap-1 justify-center rounded-lg bg-[#121212] border border-[#262626]"
                 >
-                  <Text className="text-xs font-bold text-[#9AA3B2]">Close</Text>
+                  <X size={13} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-[#FFFFFF]">Close</Text>
                 </Pressable>
               </View>
               <Suspense fallback={null}>
@@ -1919,7 +2232,7 @@ function EditorWorkspace() {
               position: "fixed",
               inset: 0,
               zIndex: 70,
-              backgroundColor: "rgba(0,0,0,0.45)",
+              backgroundColor: "rgba(0,0,0,0.65)",
               display: "flex",
               justifyContent: "flex-end",
             }}
@@ -1930,23 +2243,24 @@ function EditorWorkspace() {
                 width: "82vw",
                 maxWidth: 320,
                 height: "100%",
-                backgroundColor: "#111827",
-                borderLeft: "1px solid #1F2937",
+                backgroundColor: "#0A0A0A",
+                borderLeft: "1px solid #262626",
                 display: "flex",
                 flexDirection: "column",
-                boxShadow: "-8px 0 32px rgba(0,0,0,0.55)",
+                boxShadow: "-8px 0 32px rgba(0,0,0,0.75)",
               }}
             >
-              <View className="min-h-[48px] flex-row items-center justify-between border-b border-[#1F2937] px-3">
-                <Text className="text-xs font-extrabold uppercase tracking-wider text-[#9AA3B2]">
+              <View className="min-h-[48px] flex-row items-center justify-between border-b border-[#262626] px-3">
+                <Text className="text-xs font-extrabold uppercase tracking-wider text-[#FFFFFF]">
                   Layers ({layerCount})
                 </Text>
                 <Pressable
                   onPress={() => setLayersOpen(false)}
                   accessibilityLabel="Close layers"
-                  className="min-h-[36px] px-2.5 rounded-lg bg-[#1F2937] items-center justify-center"
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#121212] border border-[#262626] flex-row items-center gap-1 justify-center"
                 >
-                  <Text className="text-xs font-bold text-[#9AA3B2]">Close</Text>
+                  <X size={13} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-[#FFFFFF]">Close</Text>
                 </Pressable>
               </View>
               <Suspense fallback={null}>
@@ -1980,7 +2294,18 @@ function EditorWorkspace() {
               onApply={() => closeDrawer(true)}
             />
 
-            {/* Sub-tools strip — Minimalist monochrome icons */}
+            {responsivePanelOpen && (
+              <Suspense fallback={null}>
+                <LazyResponsiveViewportPanel
+                  visible={responsivePanelOpen}
+                  onClose={() => setResponsivePanelOpen(false)}
+                  onTriggerAutoFit={() => fitWidth(true)}
+                  onShowToast={showToast}
+                />
+              </Suspense>
+            )}
+
+            {/* Sub-tools strip — Minimalist Black & White monochrome */}
             {subTools.length > 0 && (
               <div
                 style={{
@@ -1989,14 +2314,16 @@ function EditorWorkspace() {
                   gap: 4,
                   overflowX: "auto",
                   padding: "6px 8px",
-                  backgroundColor: "#0E1015",
-                  borderTop: "1px solid #1C1F26",
+                  backgroundColor: "#0A0A0A",
+                  borderTop: "1px solid #262626",
                   scrollbarWidth: "none",
                 }}
               >
                 {subTools.map((tool) => {
-                  const IconComp = tool.icon;
-                  const active = activeToolId === tool.id;
+                  const IconComp = tool.icon ?? Sparkles;
+                  const active =
+                    activeToolId === tool.id ||
+                    (tool.id === "pages.responsive" && responsivePanelOpen);
                   return (
                     <Pressable
                       key={tool.id}
@@ -2009,27 +2336,27 @@ function EditorWorkspace() {
                           openDrawer(tool.id);
                         }
                       }}
-                      accessibilityLabel={tool.label}
+                      accessibilityLabel={tool?.label ?? tool.id}
                       style={{
                         minWidth: 58,
                         height: 48,
                         borderRadius: 12,
-                        borderWidth: active ? 1 : 0,
-                        borderColor: active ? "rgba(255, 255, 255, 0.48)" : "transparent",
-                        backgroundColor: active ? "#181B22" : "transparent",
+                        borderWidth: 1,
+                        borderColor: active ? "#FFFFFF" : "transparent",
+                        backgroundColor: active ? "#FFFFFF" : "transparent",
                       }}
                       className="px-2 flex-col items-center justify-center gap-1 shrink-0 active:opacity-70"
                     >
                       <IconComp
                         size={18}
-                        color={active ? "#FFFFFF" : "#D1D5DB"}
+                        color={active ? "#000000" : "#FFFFFF"}
                       />
                       <Text
                         numberOfLines={1}
-                        style={{ color: active ? "#FFFFFF" : "#9CA3AF" }}
+                        style={{ color: active ? "#000000" : "#A1A1AA" }}
                         className="text-[10px] font-semibold"
                       >
-                        {tool.label}
+                        {tool?.label ?? ""}
                       </Text>
                     </Pressable>
                   );
@@ -2046,8 +2373,8 @@ function EditorWorkspace() {
                 alignItems: "center",
                 justifyContent: "space-around",
                 height: 52,
-                backgroundColor: "#090A0D",
-                borderTop: "1px solid #1C1F26",
+                backgroundColor: "#000000",
+                borderTop: "1px solid #262626",
                 paddingLeft: 6,
                 paddingRight: 6,
                 marginBottom: "var(--kb, 0px)",
@@ -2063,19 +2390,30 @@ function EditorWorkspace() {
                     onPress={() => {
                       manualTabTsRef.current = Date.now();
                       if (activeToolId) closeDrawer(true);
+                      if (responsivePanelOpen) setResponsivePanelOpen(false);
                       setActiveTab(t.id);
                     }}
-                    accessibilityLabel={t.label}
+                    accessibilityLabel={t?.label ?? t.id}
                     style={{
-                      height: 36,
-                      borderRadius: 999,
-                      borderWidth: active ? 1 : 0,
-                      borderColor: active ? "rgba(255, 255, 255, 0.52)" : "transparent",
-                      backgroundColor: active ? "#14161C" : "transparent",
+                      height: 44,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: active ? "#FFFFFF" : "transparent",
+                      backgroundColor: active ? "#FFFFFF" : "transparent",
                     }}
-                    className="flex-1 items-center justify-center mx-0.5 active:opacity-70"
+                    className="flex-1 items-center justify-center gap-0.5 mx-0.5 active:opacity-70"
                   >
-                    <TabIcon size={18} color={active ? "#FFFFFF" : "#7A8291"} />
+                    <TabIcon size={16} color={active ? "#000000" : "#FFFFFF"} />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 9,
+                        fontWeight: active ? "800" : "600",
+                        color: active ? "#000000" : "#A1A1AA",
+                      }}
+                    >
+                      {t?.label ?? ""}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -2143,23 +2481,24 @@ function EditorWorkspace() {
           style={{
             position: "fixed" as never,
             inset: 0,
-            backgroundColor: "rgba(11, 13, 17, 0.75)",
+            backgroundColor: "rgba(0, 0, 0, 0.78)",
             zIndex: 200,
             alignItems: "center",
             justifyContent: "center",
             padding: 16,
           }}
         >
-          <View className="w-full max-w-lg h-[560px] max-h-[85vh] rounded-2xl bg-[#111827] border border-[#1F2937] overflow-hidden shadow-2xl">
-            <View className="flex-row items-center justify-between border-b border-[#262B36] px-4 py-3">
-              <Text className="text-sm font-black text-[#E6E9EF]">
+          <View className="w-full max-w-lg h-[560px] max-h-[85vh] rounded-2xl bg-[#0A0A0A] border border-[#262626] overflow-hidden shadow-2xl">
+            <View className="flex-row items-center justify-between border-b border-[#262626] px-4 py-3">
+              <Text className="text-sm font-black text-[#FFFFFF]">
                 Select Asset
               </Text>
               <Pressable
                 onPress={() => setAssetPickerMode(null)}
-                className="min-h-[44px] px-3 items-center justify-center rounded-xl bg-[#0F1115]"
+                className="min-h-[44px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl bg-[#121212] border border-[#262626]"
               >
-                <Text className="text-xs font-bold text-[#9AA3B2]">Close</Text>
+                <X size={13} color="#FFFFFF" />
+                <Text className="text-xs font-bold text-[#FFFFFF]">Close</Text>
               </Pressable>
             </View>
             <Suspense fallback={null}>
@@ -2202,26 +2541,41 @@ function EditorWorkspace() {
           style={{
             position: "fixed" as never,
             inset: 0,
-            backgroundColor: "rgba(11, 13, 17, 0.75)",
+            backgroundColor: "rgba(0, 0, 0, 0.78)",
             zIndex: 210,
             alignItems: "center",
             justifyContent: "center",
             padding: 16,
           }}
         >
-          <View className="w-full max-w-sm rounded-2xl bg-[#181B22] border border-[#262B36] p-4 gap-3">
-            <Text className="text-sm font-black text-[#E6E9EF]">
+          <View className="w-full max-w-sm rounded-2xl bg-[#0A0A0A] border border-[#262626] p-4 gap-3">
+            <Text className="text-sm font-black text-[#FFFFFF]">
               Editor Shortcuts & Tips
             </Text>
-            <Text className="text-xs text-[#9AA3B2]">
+            <Text className="text-xs text-[#A1A1AA]">
               Tap any element to edit it. Use Ctrl/Cmd+Z to undo, Ctrl/Cmd+D to duplicate, Arrow keys to nudge (Shift+Arrow for 10px), and Escape to cancel a drawer.
             </Text>
-            <Pressable
-              onPress={() => setHelpOpen(false)}
-              className="min-h-[44px] rounded-xl bg-[#3B82F6] items-center justify-center"
-            >
-              <Text className="text-xs font-extrabold text-white">Got it</Text>
-            </Pressable>
+            <View className="flex-row gap-2">
+              <Pressable
+                onPress={() => {
+                  if (typeof window !== "undefined") {
+                    window.open("/docs/Editor-User-Manual.pdf", "_blank", "noopener,noreferrer");
+                  }
+                }}
+                className="flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-xl bg-[#121212] border border-[#333333] px-3"
+              >
+                <BookOpen size={14} color="#FFFFFF" />
+                <Text className="text-xs font-extrabold text-white">
+                  User Manual (PDF)
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setHelpOpen(false)}
+                className="flex-1 min-h-[44px] rounded-xl bg-[#FFFFFF] items-center justify-center"
+              >
+                <Text className="text-xs font-extrabold text-[#000000]">Got it</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       )}
@@ -2235,9 +2589,9 @@ function EditorWorkspace() {
             transform: "translateX(-50%)" as never,
             zIndex: 250,
           }}
-          className="flex-row items-center gap-3 rounded-2xl bg-[#181B22] border border-[#262B36] px-4 py-2.5 shadow-xl"
+          className="flex-row items-center gap-3 rounded-2xl bg-[#0A0A0A] border border-[#333333] px-4 py-2.5 shadow-xl"
         >
-          <Text className="text-xs font-bold text-[#E6E9EF]">{toast.text}</Text>
+          <Text className="text-xs font-bold text-[#FFFFFF]">{toast.text}</Text>
           {toast.href && (
             <Pressable
               onPress={() => {
@@ -2246,7 +2600,7 @@ function EditorWorkspace() {
                 }
               }}
             >
-              <Text className="text-xs font-extrabold text-[#3B82F6]">
+              <Text className="text-xs font-extrabold text-[#FFFFFF] underline">
                 View live
               </Text>
             </Pressable>

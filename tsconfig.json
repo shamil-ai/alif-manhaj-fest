@@ -18,6 +18,7 @@
   ],
   "exclude": [
     "node_modules",
-    "src.bak.ts2578"
+    "src.bak.ts2578",
+    "vite.config.ts"
   ]
 }

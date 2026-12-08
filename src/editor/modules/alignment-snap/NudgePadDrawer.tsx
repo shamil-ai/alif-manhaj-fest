@@ -9,6 +9,13 @@ import {
 } from "@/components/editor/editorHelpers";
 import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import { useEditorStore } from "@/components/editor/useEditorStore";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  MoveIcon,
+} from "@/components/editor/icons";
 import { getEditorIconMeta } from "@/components/editor/editorIcons";
 import {
   DrawerPillButton,
@@ -49,7 +56,10 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
   return (
     <View className="gap-3">
       <View className="flex-row items-center justify-between gap-2">
-        <DrawerSectionLabel>Precision Nudge D-Pad</DrawerSectionLabel>
+        <View className="flex-row items-center gap-1.5">
+          <MoveIcon size={14} color="#FFFFFF" />
+          <DrawerSectionLabel>Precision Nudge D-Pad</DrawerSectionLabel>
+        </View>
         <Pressable
           onPointerDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
@@ -58,14 +68,14 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
             setSnapEnabled(!snapEnabled);
           }}
           style={{
-            borderColor: snapEnabled ? snapMeta.color : "#262B36",
-            backgroundColor: snapEnabled ? snapMeta.bgTint : "#0F1115",
+            borderColor: snapEnabled ? "#FFFFFF" : "#262626",
+            backgroundColor: snapEnabled ? "#FFFFFF" : "#121212",
           }}
           className="min-h-[34px] px-3 flex-row items-center gap-1.5 rounded-xl border"
         >
-          <SnapIcon size={13} color={snapEnabled ? snapMeta.color : "#64748B"} />
+          <SnapIcon size={13} color={snapEnabled ? "#000000" : "#A1A1AA"} />
           <Text
-            style={{ color: snapEnabled ? snapMeta.color : "#94A3B8" }}
+            style={{ color: snapEnabled ? "#000000" : "#A1A1AA" }}
             className="text-[11px] font-extrabold"
           >
             {snapEnabled ? "Snap: Locked" : "Snap: Free"}
@@ -74,7 +84,7 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
       </View>
 
       <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-xs font-bold text-[#9AA3B2] tabular-nums">
+        <Text className="text-xs font-bold text-[#A1A1AA] tabular-nums">
           Pos: {Math.round(displayX)}px, {Math.round(displayY)}px
         </Text>
         <View className="flex-row gap-1.5">
@@ -97,11 +107,10 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
             e.stopPropagation();
             nudge(0, -stepPx);
           }}
-          className="w-16 min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] items-center justify-center active:bg-[#1E293B]"
+          className="w-20 min-h-[42px] rounded-xl border border-[#262626] bg-[#121212] flex-row items-center justify-center gap-1.5 active:bg-[#1A1A1A]"
         >
-          <Text className="text-xs font-extrabold text-[#E5E7EB]">
-            ▲ Up
-          </Text>
+          <ArrowUp size={15} color="#FFFFFF" />
+          <Text className="text-xs font-extrabold text-[#FFFFFF]">Up</Text>
         </Pressable>
 
         <View className="flex-row items-center gap-2">
@@ -112,14 +121,13 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
               e.stopPropagation();
               nudge(-stepPx, 0);
             }}
-            className="w-20 min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] items-center justify-center active:bg-[#1E293B]"
+            className="w-24 min-h-[42px] rounded-xl border border-[#262626] bg-[#121212] flex-row items-center justify-center gap-1.5 active:bg-[#1A1A1A]"
           >
-            <Text className="text-xs font-extrabold text-[#E5E7EB]">
-              ◀ Left
-            </Text>
+            <ArrowLeft size={15} color="#FFFFFF" />
+            <Text className="text-xs font-extrabold text-[#FFFFFF]">Left</Text>
           </Pressable>
-          <View className="w-16 min-h-[42px] rounded-xl border border-[#1E293B] bg-[#141720] items-center justify-center">
-            <Text className="text-[11px] font-black text-[#38BDF8] tabular-nums">
+          <View className="w-16 min-h-[42px] rounded-xl border border-[#333333] bg-[#0A0A0A] items-center justify-center">
+            <Text className="text-[11px] font-black text-[#FFFFFF] tabular-nums">
               {stepPx}px
             </Text>
           </View>
@@ -130,11 +138,10 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
               e.stopPropagation();
               nudge(stepPx, 0);
             }}
-            className="w-20 min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] items-center justify-center active:bg-[#1E293B]"
+            className="w-24 min-h-[42px] rounded-xl border border-[#262626] bg-[#121212] flex-row items-center justify-center gap-1.5 active:bg-[#1A1A1A]"
           >
-            <Text className="text-xs font-extrabold text-[#E5E7EB]">
-              Right ▶
-            </Text>
+            <Text className="text-xs font-extrabold text-[#FFFFFF]">Right</Text>
+            <ArrowRight size={15} color="#FFFFFF" />
           </Pressable>
         </View>
 
@@ -145,11 +152,10 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
             e.stopPropagation();
             nudge(0, stepPx);
           }}
-          className="w-16 min-h-[42px] rounded-xl border border-[#262B36] bg-[#0F1115] items-center justify-center active:bg-[#1E293B]"
+          className="w-20 min-h-[42px] rounded-xl border border-[#262626] bg-[#121212] flex-row items-center justify-center gap-1.5 active:bg-[#1A1A1A]"
         >
-          <Text className="text-xs font-extrabold text-[#E5E7EB]">
-            ▼ Down
-          </Text>
+          <ArrowDown size={15} color="#FFFFFF" />
+          <Text className="text-xs font-extrabold text-[#FFFFFF]">Down</Text>
         </Pressable>
       </View>
     </View>
