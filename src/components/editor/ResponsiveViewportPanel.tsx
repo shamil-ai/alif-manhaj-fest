@@ -26,6 +26,7 @@ import {
   type DeviceCategory,
   type DevicePreset,
 } from "@/components/editor/responsiveDevices";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 
 function PresetCategoryIcon({
@@ -278,9 +279,15 @@ export function ResponsiveViewportPanel({
               <Text className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
                 Width
               </Text>
-              <Text className="text-[11px] font-extrabold text-white tabular-nums">
-                {viewportWidth}px
-              </Text>
+              <EditableNumberValue
+                value={viewportWidth}
+                min={VIEWPORT_WIDTH_MIN}
+                max={VIEWPORT_WIDTH_MAX}
+                step={1}
+                unit="px"
+                ariaLabel="Viewport width value"
+                onChange={(nextW) => setViewportSize(nextW, viewportHeight)}
+              />
             </div>
             <input
               type="range"
@@ -307,9 +314,15 @@ export function ResponsiveViewportPanel({
               <Text className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
                 Height
               </Text>
-              <Text className="text-[11px] font-extrabold text-white tabular-nums">
-                {viewportHeight}px
-              </Text>
+              <EditableNumberValue
+                value={viewportHeight}
+                min={VIEWPORT_HEIGHT_MIN}
+                max={VIEWPORT_HEIGHT_MAX}
+                step={1}
+                unit="px"
+                ariaLabel="Viewport height value"
+                onChange={(nextH) => setViewportSize(viewportWidth, nextH)}
+              />
             </div>
             <input
               type="range"
@@ -334,9 +347,23 @@ export function ResponsiveViewportPanel({
                 gap: 6,
               }}
             >
-              <Text className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
-                Scale ({scalePct}%)
-              </Text>
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <Text className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
+                  Scale
+                </Text>
+                <EditableNumberValue
+                  value={scalePct}
+                  min={Math.round(VIEWPORT_SCALE_SLIDER_MIN * 100)}
+                  max={Math.round(VIEWPORT_SCALE_MAX * 100)}
+                  step={1}
+                  unit="%"
+                  ariaLabel="Viewport scale percentage value"
+                  onChange={(nextPct) => {
+                    setAutoFitViewport(false);
+                    setZoom(nextPct / 100);
+                  }}
+                />
+              </div>
               <Pressable
                 onPress={() => {
                   setAutoFitViewport(true);

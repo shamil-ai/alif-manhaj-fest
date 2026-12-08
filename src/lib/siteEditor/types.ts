@@ -507,6 +507,11 @@ export interface SiteChromeConfig {
   footer: ChromeBarConfig;
 }
 
+export interface CustomFontEntry {
+  family: string;
+  url: string;
+}
+
 export interface SiteDocument {
   schema: 1;
   sections: SiteSection[];
@@ -514,6 +519,7 @@ export interface SiteDocument {
   pageBackground?: ArtboardBackground & { scroll?: "normal" | "fixed" };
   chrome?: SiteChromeConfig;
   chromeMigrated?: boolean;
+  customFonts?: CustomFontEntry[];
   brandKit?: {
     colors: string[];
     fonts: string[];

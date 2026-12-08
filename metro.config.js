@@ -50,7 +50,7 @@ nativeWindConfig.server = {
         req.on("data", (chunk) => {
           if (aborted) return;
           body += chunk;
-          if (body.length > 8 * 1024 * 1024) {
+          if (body.length > 32 * 1024 * 1024) {
             aborted = true;
             body = "";
             res.statusCode = 413;
@@ -62,26 +62,40 @@ nativeWindConfig.server = {
           if (aborted || res.writableEnded) return;
           try {
             const parsed = JSON.parse(body);
-            const snapshot = parsed && parsed.snapshot ? parsed.snapshot : parsed;
-            const slugRaw = parsed && typeof parsed.slug === "string" ? parsed.slug : "";
-            const safeSlug = slugRaw
-              .trim()
-              .toLowerCase()
-              .replace(/[^a-z0-9-]+/g, "-")
-              .replace(/^-+|-+$/g, "");
+            const assets = Array.isArray(parsed && parsed.assets) ? parsed.assets : [];
+            for (const asset of assets) {
+              if (!asset || typeof asset !== "object") continue;
+              const rel = String(asset.repoPath || "").replace(/\\/g, "/").replace(/^\/+/, "");
+              const m = /^public\/uploads\/(images|fonts|icons|media)\/([a-zA-Z0-9._-]+)$/.exec(rel);
+              const rawB64 = String(asset.contentBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+              if (!m || !rawB64 || m[2].includes("..")) continue;
+              const absAssetPath = path.join(__dirname, "public", "uploads", m[1], m[2]);
+              fs.mkdirSync(path.dirname(absAssetPath), { recursive: true });
+              fs.writeFileSync(absAssetPath, Buffer.from(rawB64, "base64"));
+            }
 
-            const targetFile = path.join(__dirname, "src", "data", "siteContent.json");
-            fs.mkdirSync(path.dirname(targetFile), { recursive: true });
-            fs.writeFileSync(targetFile, JSON.stringify(snapshot, null, 2) + "\n", "utf8");
+            if (parsed && (parsed.snapshot || parsed.doc)) {
+              const snapshot = parsed && parsed.snapshot ? parsed.snapshot : parsed;
+              const slugRaw = parsed && typeof parsed.slug === "string" ? parsed.slug : "";
+              const safeSlug = slugRaw
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9-]+/g, "-")
+                .replace(/^-+|-+$/g, "");
 
-            const pubSnap = path.join(__dirname, "public", "data", "site-snapshot.json");
-            fs.mkdirSync(path.dirname(pubSnap), { recursive: true });
-            fs.writeFileSync(pubSnap, JSON.stringify(snapshot, null, 2) + "\n", "utf8");
+              const targetFile = path.join(__dirname, "src", "data", "siteContent.json");
+              fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+              fs.writeFileSync(targetFile, JSON.stringify(snapshot, null, 2) + "\n", "utf8");
 
-            if (safeSlug && parsed && parsed.doc) {
-              const pageSnap = path.join(__dirname, "src", "data", "synced-pages", `${safeSlug}.json`);
-              fs.mkdirSync(path.dirname(pageSnap), { recursive: true });
-              fs.writeFileSync(pageSnap, JSON.stringify(parsed.doc, null, 2) + "\n", "utf8");
+              const pubSnap = path.join(__dirname, "public", "data", "site-snapshot.json");
+              fs.mkdirSync(path.dirname(pubSnap), { recursive: true });
+              fs.writeFileSync(pubSnap, JSON.stringify(snapshot, null, 2) + "\n", "utf8");
+
+              if (safeSlug && parsed && parsed.doc) {
+                const pageSnap = path.join(__dirname, "src", "data", "synced-pages", `${safeSlug}.json`);
+                fs.mkdirSync(path.dirname(pageSnap), { recursive: true });
+                fs.writeFileSync(pageSnap, JSON.stringify(parsed.doc, null, 2) + "\n", "utf8");
+              }
             }
 
             res.setHeader("Content-Type", "application/json");

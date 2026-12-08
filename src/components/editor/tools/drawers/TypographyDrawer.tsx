@@ -341,15 +341,15 @@ export function TypographyDrawer({ ctx }: DrawerProps) {
         <View className="flex-1">
           <DrawerStepper
             label="Line Height"
-            value={Math.round(typo.lineHeight * 10)}
-            min={8}
-            max={35}
-            step={1}
-            unit="×.1"
-            onChange={(v) =>
+            value={Number(typo.lineHeight ?? 1.3)}
+            min={0.8}
+            max={3.5}
+            step={0.1}
+            defaultValue={1.3}
+            onChange={(lineHeight) =>
               updateTypo(
-                { lineHeight: v / 10 },
-                { lineHeight: v / 10 },
+                { lineHeight },
+                { lineHeight },
                 `tlh_${el.id}`
               )
             }

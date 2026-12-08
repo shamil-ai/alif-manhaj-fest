@@ -102,7 +102,7 @@ export function AssetsPanel({
           <input
             ref={inputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/avif"
+            accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml,.svg"
             onChange={(e) => handleFiles(e.target.files)}
             style={{ display: "none" }}
           />

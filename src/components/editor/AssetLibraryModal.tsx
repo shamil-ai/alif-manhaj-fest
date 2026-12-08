@@ -15,6 +15,7 @@ import {
   type CompressionOptions,
 } from "@/components/editor/ImageCompressor";
 import { processAndUploadSiteImage } from "@/components/editor/imageUpload";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { UploadCompressionModal } from "@/components/editor/UploadCompressionModal";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 import {
@@ -387,7 +388,7 @@ export function AssetLibraryModal({
           <input
             ref={inputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/avif"
+            accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml,.svg"
             onChange={(e) => handleFiles(e.target.files)}
             style={{ display: "none" }}
           />
@@ -545,7 +546,7 @@ export function AssetLibraryModal({
               ))}
             </div>
 
-            <label
+            <div
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -555,7 +556,24 @@ export function AssetLibraryModal({
                 color: "#CBD5E1",
               }}
             >
-              <span>Quality {meta.compressOpts.quality}%</span>
+              <span>Quality</span>
+              <EditableNumberValue
+                value={meta.compressOpts.quality}
+                min={10}
+                max={100}
+                step={5}
+                unit="%"
+                ariaLabel="Asset compression quality"
+                onChange={(nextQuality) =>
+                  updateMeta((prev) => ({
+                    ...prev,
+                    compressOpts: {
+                      ...prev.compressOpts,
+                      quality: nextQuality,
+                    },
+                  }))
+                }
+              />
               <input
                 type="range"
                 min={10}
@@ -571,9 +589,9 @@ export function AssetLibraryModal({
                     },
                   }))
                 }
-                style={{ flex: 1 }}
+                style={{ flex: 1, accentColor: "#FFFFFF" }}
               />
-            </label>
+            </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: "#94A3B8" }}>

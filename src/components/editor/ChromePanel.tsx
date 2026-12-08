@@ -14,6 +14,7 @@ import {
   Unlock,
 } from "@/components/ui/Icons";
 import { ColorPickerField } from "@/components/editor/ColorPickerField";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { makeEditorId, useEditorStore } from "@/components/editor/useEditorStore";
 import {
   buildDefaultChromeConfig,
@@ -268,27 +269,56 @@ export function ChromePanel({
               </Text>
             </Pressable>
 
-            <Pressable
-              onPress={() =>
-                updateBar("Adjust frosted opacity", (b) => {
-                  const cur = Math.round((b.opacity ?? 0.88) * 100);
-                  const next = cur >= 95 ? 70 : cur + 10;
-                  return { ...b, opacity: next / 100 };
-                })
-              }
-              className="min-h-[40px] px-3 items-center justify-center rounded-xl border border-[#262626] bg-[#0A0A0A]"
-            >
-              <Text className="text-[11px] font-extrabold text-[#FFFFFF] tabular-nums">
-                {Math.round((bar.opacity ?? 0.88) * 100)}% Alpha
-              </Text>
-            </Pressable>
+            <View className="min-h-[40px] px-2.5 flex-row items-center gap-1.5 rounded-xl border border-[#262626] bg-[#0A0A0A]">
+              <Pressable
+                onPress={() =>
+                  updateBar("Adjust frosted opacity", (b) => {
+                    const cur = Math.round((b.opacity ?? 0.88) * 100);
+                    const next = cur >= 95 ? 70 : cur + 10;
+                    return { ...b, opacity: next / 100 };
+                  })
+                }
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
+              >
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
+                  Alpha
+                </Text>
+              </Pressable>
+              <EditableNumberValue
+                value={Math.round((bar.opacity ?? 0.88) * 100)}
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                ariaLabel="Chrome surface opacity"
+                onChange={(pct) =>
+                  updateBar("Adjust frosted opacity", (b) => ({
+                    ...b,
+                    opacity: pct / 100,
+                  }))
+                }
+              />
+            </View>
           </View>
 
           {bar.frosted !== false && (
             <View className="flex-row items-center justify-between gap-2">
-              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
-                Blur Strength
-              </Text>
+              <View className="flex-row items-center gap-1.5">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
+                  Blur
+                </Text>
+                <EditableNumberValue
+                  value={Math.round(bar.blurPx ?? 18)}
+                  min={0}
+                  max={64}
+                  step={1}
+                  unit="px"
+                  ariaLabel="Chrome blur strength"
+                  onChange={(blurPx) =>
+                    updateBar("Change blur", (b) => ({ ...b, blurPx }))
+                  }
+                />
+              </View>
               <View className="flex-row items-center gap-1">
                 {[8, 16, 24, 32].map((px) => (
                   <Pressable
@@ -334,9 +364,20 @@ export function ChromePanel({
               className="min-h-[38px] rounded-xl border border-[#262626] bg-[#0A0A0A] px-3 text-xs font-semibold text-[#FFFFFF]"
             />
             <View className="flex-row items-center justify-between gap-2">
-              <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
-                Logo Size ({bar.logoSize ?? 42}px)
-              </Text>
+              <View className="flex-row items-center gap-1">
+                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
+                  Logo Size
+                </Text>
+                <EditableNumberValue
+                  value={bar.logoSize ?? 42}
+                  min={16}
+                  max={160}
+                  step={1}
+                  unit="px"
+                  ariaLabel="Chrome logo size"
+                  onChange={(sz) => updateBar("Logo size", (b) => ({ ...b, logoSize: sz }))}
+                />
+              </View>
               <View className="flex-row gap-1">
                 {[32, 42, 56, 72].map((sz) => (
                   <Pressable
@@ -393,9 +434,20 @@ export function ChromePanel({
               </View>
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
-                  Footer Padding ({bar.paddingY ?? 32}px)
-                </Text>
+                <View className="flex-row items-center gap-1">
+                  <Text className="text-[10px] font-extrabold uppercase text-[#A1A1AA]">
+                    Footer Padding
+                  </Text>
+                  <EditableNumberValue
+                    value={bar.paddingY ?? 32}
+                    min={0}
+                    max={160}
+                    step={1}
+                    unit="px"
+                    ariaLabel="Footer vertical padding"
+                    onChange={(py) => updateBar("Footer padding", (b) => ({ ...b, paddingY: py }))}
+                  />
+                </View>
                 <View className="flex-row gap-1">
                   {[16, 28, 40, 56].map((py) => (
                     <Pressable
@@ -685,14 +737,27 @@ export function ChromePanel({
                 >
                   <Text className="text-xs font-black text-white">-</Text>
                 </Pressable>
-                <Text className="text-xs font-extrabold text-white tabular-nums w-8 text-center">
-                  {activeItem.fontSize ?? 14}
-                </Text>
+                <View className="min-w-[56px] items-center justify-center">
+                  <EditableNumberValue
+                    value={activeItem.fontSize ?? 14}
+                    min={9}
+                    max={72}
+                    step={1}
+                    unit="px"
+                    ariaLabel="Chrome item font size"
+                    onChange={(fontSize) =>
+                      updateItem(activeItem.id, "Font size", (cur) => ({
+                        ...cur,
+                        fontSize,
+                      }))
+                    }
+                  />
+                </View>
                 <Pressable
                   onPress={() =>
                     updateItem(activeItem.id, "Font size", (cur) => ({
                       ...cur,
-                      fontSize: Math.min(36, (cur.fontSize ?? 14) + 1),
+                      fontSize: Math.min(72, (cur.fontSize ?? 14) + 1),
                     }))
                   }
                   className="h-8 w-8 items-center justify-center rounded-lg border border-[#262626] bg-[#0A0A0A]"

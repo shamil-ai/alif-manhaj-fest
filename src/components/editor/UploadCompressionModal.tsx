@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import {
   compressAndUploadSiteImage,
   compressImageSource,
@@ -331,7 +332,15 @@ export function UploadCompressionModal({
             <Text className="text-xs font-extrabold text-white">
               WebP Quality
             </Text>
-            <Text className="text-xs font-black text-white">{quality}%</Text>
+            <EditableNumberValue
+              value={quality}
+              min={10}
+              max={100}
+              step={5}
+              unit="%"
+              ariaLabel="WebP compression quality"
+              onChange={setQuality}
+            />
           </View>
           <input
             type="range"

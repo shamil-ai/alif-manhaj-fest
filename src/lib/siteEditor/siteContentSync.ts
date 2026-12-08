@@ -1,6 +1,10 @@
 import { Platform } from "react-native";
 import siteContentSeed from "@/data/siteContent.json";
-import { readAssetRegistry, type UnifiedAssetEntry } from "@/lib/siteEditor/assetRegistry";
+import {
+  readAssetRegistry,
+  resolveOrganizedUploadPaths,
+  type UnifiedAssetEntry,
+} from "@/lib/siteEditor/assetRegistry";
 import type { SiteDocument } from "@/lib/siteEditor/types";
 import { validateSiteDocument } from "@/lib/siteEditor/validate";
 
@@ -17,6 +21,20 @@ export interface GitHubSyncConfig {
   branch: string;
   token: string;
   autoGitPushLocal: boolean;
+  source?: "env" | "manual";
+}
+
+export interface EnvGitHubStatus {
+  configured: boolean;
+  repoFullName: string;
+  branch: string;
+}
+
+export interface StagedUploadAsset {
+  repoPath: string; // e.g. "public/uploads/images/hero.webp"
+  publicUrl: string; // e.g. "/uploads/images/hero.webp"
+  contentBase64: string;
+  mime?: string;
 }
 
 export type SyncTargetState = "idle" | "syncing" | "ok" | "skipped" | "error";
@@ -42,6 +60,32 @@ export const DEFAULT_TRIPLE_SYNC_STATUS: TripleSyncStatus = {
 const LOCAL_CONTENT_KEY = "fest_site_content_sync_v1";
 const GITHUB_SYNC_CONFIG_KEY = "fest_github_sync_cfg_v1";
 const LOCAL_SYNC_URL = "http://127.0.0.1:4199/sync";
+const GITHUB_TOKEN_PLACEHOLDER = "PASTE_YOUR_GITHUB_TOKEN_HERE";
+
+interface StoredGitHubSyncConfig {
+  enabled?: boolean;
+  explicitToggle?: boolean;
+  repoFullName?: string;
+  branch?: string;
+  token?: string;
+  autoGitPushLocal?: boolean;
+  source?: "env" | "manual";
+}
+
+// Pending binary assets (images, fonts, SVG icons, other media) waiting to be committed
+const pendingUploadAssets = new Map<string, StagedUploadAsset>();
+
+// Serialize GitHub Contents API writes to avoid 409 SHA conflicts on concurrent saves
+let githubWriteQueue: Promise<void> = Promise.resolve();
+
+function enqueueGitHubWrite<T>(task: () => Promise<T>): Promise<T> {
+  const next = githubWriteQueue.then(task, task);
+  githubWriteQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 export function isLocalhostRuntime(): boolean {
   if (Platform.OS !== "web" || typeof window === "undefined") return false;
@@ -58,47 +102,211 @@ export function normalizeGitHubRepoFullName(raw: string): string {
     .replace(/^\/+|\/+$/g, "");
 }
 
-export function readGitHubSyncConfig(): GitHubSyncConfig {
-  const defaults: GitHubSyncConfig = {
-    enabled: false,
-    repoFullName:
-      typeof process !== "undefined" && process.env?.EXPO_PUBLIC_GITHUB_REPO
-        ? normalizeGitHubRepoFullName(String(process.env.EXPO_PUBLIC_GITHUB_REPO))
-        : "",
-    branch: "main",
-    token: "",
-    autoGitPushLocal: false,
+export function isValidRepoFullName(repo: string | undefined | null): boolean {
+  const normalized = normalizeGitHubRepoFullName(String(repo ?? ""));
+  const parts = normalized.split("/").map((p) => p.trim());
+  return parts.length === 2 && Boolean(parts[0]) && Boolean(parts[1]);
+}
+
+export function isValidGitHubToken(token: string | undefined | null): boolean {
+  const trimmed = String(token ?? "").trim();
+  return Boolean(trimmed) && trimmed !== GITHUB_TOKEN_PLACEHOLDER;
+}
+
+function readEnvGitHubRaw(): {
+  repoFullName: string;
+  branch: string;
+  token: string;
+} {
+  const metaEnv =
+    typeof import.meta !== "undefined" && import.meta.env
+      ? (import.meta.env as Record<string, unknown>)
+      : undefined;
+  const procEnv =
+    typeof process !== "undefined" && process.env
+      ? (process.env as Record<string, string | undefined>)
+      : undefined;
+
+  const viteRepo = String(
+    metaEnv?.VITE_GITHUB_REPO ??
+      procEnv?.VITE_GITHUB_REPO ??
+      procEnv?.EXPO_PUBLIC_GITHUB_REPO ??
+      ""
+  );
+  const viteBranch = String(
+    metaEnv?.VITE_GITHUB_BRANCH ??
+      procEnv?.VITE_GITHUB_BRANCH ??
+      procEnv?.EXPO_PUBLIC_GITHUB_BRANCH ??
+      ""
+  );
+  const viteToken = String(
+    metaEnv?.VITE_GITHUB_TOKEN ??
+      procEnv?.VITE_GITHUB_TOKEN ??
+      procEnv?.EXPO_PUBLIC_GITHUB_TOKEN ??
+      ""
+  );
+
+  const normalizedRepo = normalizeGitHubRepoFullName(viteRepo);
+  const branch = viteBranch.trim() || "main";
+  const token = isValidGitHubToken(viteToken) ? viteToken.trim() : "";
+
+  return {
+    repoFullName: normalizedRepo,
+    branch,
+    token,
   };
+}
 
+export function getEnvGitHubStatus(): EnvGitHubStatus {
+  const env = readEnvGitHubRaw();
+  const validRepo = isValidRepoFullName(env.repoFullName);
+  return {
+    configured: Boolean(env.token && validRepo),
+    repoFullName: env.repoFullName,
+    branch: env.branch,
+  };
+}
+
+function readStoredGitHubConfig(): StoredGitHubSyncConfig | null {
   if (Platform.OS !== "web" || typeof localStorage === "undefined") {
-    return defaults;
+    return null;
   }
-
   try {
     const raw = localStorage.getItem(GITHUB_SYNC_CONFIG_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<GitHubSyncConfig>;
-    return {
-      enabled: Boolean(parsed.enabled),
-      repoFullName: normalizeGitHubRepoFullName(
-        String(parsed.repoFullName ?? defaults.repoFullName)
-      ),
-      branch: String(parsed.branch || "main").trim() || "main",
-      token: String(parsed.token ?? "").trim(),
-      autoGitPushLocal: Boolean(parsed.autoGitPushLocal),
-    };
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object"
+      ? (parsed as StoredGitHubSyncConfig)
+      : null;
   } catch {
-    return defaults;
+    return null;
   }
 }
 
-export function writeGitHubSyncConfig(cfg: GitHubSyncConfig): void {
+export function readGitHubSyncConfig(): GitHubSyncConfig {
+  const env = readEnvGitHubRaw();
+  const envConfigured = Boolean(env.token && isValidRepoFullName(env.repoFullName));
+  const parsed = readStoredGitHubConfig();
+
+  const manualRepo = normalizeGitHubRepoFullName(parsed?.repoFullName ?? "");
+  const manualBranch = String(parsed?.branch ?? "").trim();
+  const manualToken = isValidGitHubToken(parsed?.token)
+    ? String(parsed?.token).trim()
+    : "";
+
+  const repoFullName = manualRepo || env.repoFullName;
+  const branch = manualBranch || env.branch || "main";
+  const token = manualToken || env.token;
+  const autoGitPushLocal = Boolean(parsed?.autoGitPushLocal);
+
+  const hasValidEffective = Boolean(
+    isValidRepoFullName(repoFullName) && isValidGitHubToken(token)
+  );
+  const enabled = parsed?.explicitToggle
+    ? Boolean(parsed.enabled)
+    : envConfigured || (hasValidEffective && parsed?.enabled !== false);
+
+  const matchesEnv =
+    envConfigured &&
+    repoFullName === env.repoFullName &&
+    branch === env.branch &&
+    token === env.token;
+
+  return {
+    enabled,
+    repoFullName,
+    branch,
+    token,
+    autoGitPushLocal,
+    source: matchesEnv ? "env" : "manual",
+  };
+}
+
+export function writeGitHubSyncConfig(
+  cfg: GitHubSyncConfig,
+  opts?: { explicitToggle?: boolean }
+): void {
   if (Platform.OS !== "web" || typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(GITHUB_SYNC_CONFIG_KEY, JSON.stringify(cfg));
+    const env = readEnvGitHubRaw();
+    const prev = readStoredGitHubConfig();
+    const normalizedRepo = normalizeGitHubRepoFullName(cfg.repoFullName);
+    const cleanBranch = String(cfg.branch || "").trim();
+    const cleanToken = isValidGitHubToken(cfg.token) ? String(cfg.token).trim() : "";
+
+    const explicitToggle =
+      opts?.explicitToggle !== undefined
+        ? opts.explicitToggle
+        : Boolean(prev?.explicitToggle);
+
+    // Store only manual overrides; empty or matching-env values defer cleanly to .env.local
+    const toSave: StoredGitHubSyncConfig = {
+      enabled: Boolean(cfg.enabled),
+      explicitToggle,
+      repoFullName:
+        normalizedRepo && normalizedRepo !== env.repoFullName
+          ? normalizedRepo
+          : "",
+      branch:
+        cleanBranch && cleanBranch !== env.branch
+          ? cleanBranch
+          : "",
+      token:
+        cleanToken && cleanToken !== env.token
+          ? cleanToken
+          : "",
+      autoGitPushLocal: Boolean(cfg.autoGitPushLocal),
+      source: cfg.source ?? "manual",
+    };
+    localStorage.setItem(GITHUB_SYNC_CONFIG_KEY, JSON.stringify(toSave));
   } catch {
     // ignore storage errors
   }
+}
+
+export function resetGitHubSyncConfigToEnv(): GitHubSyncConfig {
+  if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+    try {
+      localStorage.removeItem(GITHUB_SYNC_CONFIG_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return readGitHubSyncConfig();
+}
+
+export function getReadyGitHubStatus(cfg?: GitHubSyncConfig): SyncTargetStatus {
+  const effective = cfg ?? readGitHubSyncConfig();
+  const hasValid =
+    isValidRepoFullName(effective.repoFullName) &&
+    isValidGitHubToken(effective.token);
+  if (effective.enabled && hasValid) {
+    return {
+      state: "ok",
+      message:
+        effective.source === "env"
+          ? "Ready (.env.local)"
+          : `Ready (${effective.repoFullName}:${effective.branch})`,
+    };
+  }
+  if (!effective.enabled && hasValid) {
+    return {
+      state: "skipped",
+      message: "Paused (toggle ON in settings)",
+    };
+  }
+  return {
+    state: "idle",
+    message: "Not configured",
+  };
+}
+
+export function getInitialTripleSyncStatus(): TripleSyncStatus {
+  return {
+    supabase: { state: "idle", message: "Not synced yet" },
+    localFile: { state: "idle", message: "Not synced yet" },
+    github: getReadyGitHubStatus(),
+  };
 }
 
 export function readSyncedSiteContent(): SiteContentSnapshot {
@@ -150,6 +358,113 @@ function utf8ToBase64(text: string): string {
   return btoa(bin);
 }
 
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+export function blobToCleanBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const commaIdx = result.indexOf(",");
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error("Failed to read file bytes"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function encodeGitHubContentsPath(filePath: string): string {
+  return filePath
+    .split("/")
+    .filter(Boolean)
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+}
+
+async function putGitHubBase64File(opts: {
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+  filePath: string;
+  contentBase64: string;
+  message: string;
+}): Promise<void> {
+  return enqueueGitHubWrite(async () => {
+    const { owner, repo, branch, token, filePath, contentBase64, message } = opts;
+    const encodedPath = encodeGitHubContentsPath(filePath);
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+    };
+
+    const cleanBase64 = contentBase64
+      .replace(/^data:[^;]+;base64,/, "")
+      .replace(/\s+/g, "");
+
+    const fetchExistingSha = async (): Promise<string | undefined> => {
+      const getResp = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+        method: "GET",
+        headers,
+        cache: "no-store",
+      });
+      if (getResp.ok) {
+        const existingJson = (await getResp.json().catch(() => ({}))) as {
+          sha?: string;
+        };
+        return typeof existingJson.sha === "string" ? existingJson.sha : undefined;
+      }
+      if (getResp.status !== 404) {
+        const errBody = (await getResp.json().catch(() => ({}))) as {
+          message?: string;
+        };
+        throw new Error(
+          errBody.message || `GitHub lookup failed (${getResp.status})`
+        );
+      }
+      return undefined;
+    };
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const existingSha = await fetchExistingSha();
+      const putResp = await fetch(apiUrl, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          message,
+          content: cleanBase64,
+          branch,
+          ...(existingSha ? { sha: existingSha } : {}),
+        }),
+      });
+
+      if (putResp.ok) return;
+
+      // Retry once on 409 SHA conflict after re-fetching the latest blob SHA
+      if (putResp.status === 409 && attempt === 0) {
+        continue;
+      }
+
+      const errBody = (await putResp.json().catch(() => ({}))) as {
+        message?: string;
+      };
+      throw new Error(
+        errBody.message || `GitHub push failed (${putResp.status})`
+      );
+    }
+  });
+}
+
 async function putGitHubFile(opts: {
   owner: string;
   repo: string;
@@ -159,53 +474,209 @@ async function putGitHubFile(opts: {
   contentText: string;
   message: string;
 }): Promise<void> {
-  const { owner, repo, branch, token, filePath, contentText, message } = opts;
-  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath}`;
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "Content-Type": "application/json",
-  };
-
-  let existingSha: string | undefined;
-  const getResp = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
-    method: "GET",
-    headers,
-    cache: "no-store",
+  return putGitHubBase64File({
+    owner: opts.owner,
+    repo: opts.repo,
+    branch: opts.branch,
+    token: opts.token,
+    filePath: opts.filePath,
+    contentBase64: utf8ToBase64(opts.contentText),
+    message: opts.message,
   });
-  if (getResp.ok) {
-    const existingJson = (await getResp.json().catch(() => ({}))) as {
-      sha?: string;
-    };
-    if (typeof existingJson.sha === "string") {
-      existingSha = existingJson.sha;
-    }
-  } else if (getResp.status !== 404) {
-    const errBody = (await getResp.json().catch(() => ({}))) as { message?: string };
-    throw new Error(errBody.message || `GitHub lookup failed (${getResp.status})`);
-  }
+}
 
-  const putResp = await fetch(apiUrl, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({
-      message,
-      content: utf8ToBase64(contentText),
-      branch,
-      ...(existingSha ? { sha: existingSha } : {}),
-    }),
+export function stageBinaryAssetForSync(asset: StagedUploadAsset): void {
+  pendingUploadAssets.set(asset.repoPath, {
+    ...asset,
+    contentBase64: asset.contentBase64.replace(/^data:[^;]+;base64,/, "").trim(),
   });
+}
 
-  if (!putResp.ok) {
-    const errBody = (await putResp.json().catch(() => ({}))) as { message?: string };
-    throw new Error(errBody.message || `GitHub push failed (${putResp.status})`);
+function mimeToExt(mime: string): string {
+  const lower = mime.toLowerCase();
+  if (lower.includes("svg")) return "svg";
+  if (lower.includes("png")) return "png";
+  if (lower.includes("jpeg") || lower.includes("jpg")) return "jpg";
+  if (lower.includes("webp")) return "webp";
+  if (lower.includes("gif")) return "gif";
+  if (lower.includes("avif")) return "avif";
+  if (lower.includes("woff2")) return "woff2";
+  if (lower.includes("woff")) return "woff";
+  if (lower.includes("ttf")) return "ttf";
+  if (lower.includes("otf")) return "otf";
+  return "bin";
+}
+
+function hashShort(input: string): string {
+  let h = 2166136261;
+  const len = Math.min(input.length, 4096);
+  for (let i = 0; i < len; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
+  return (h >>> 0).toString(36);
 }
 
 /**
- * Syncs edited SiteDocument and unified asset registry to:
+ * Strips any embedded base64 `data:...;base64,...` strings from a SiteDocument,
+ * staging them as organized `public/uploads/<category>/<filename>` files and
+ * replacing them with clean `/uploads/...` URLs inside the JSON.
+ */
+function extractEmbeddedDataUrlsFromDoc(doc: SiteDocument): {
+  cleanDoc: SiteDocument;
+  extracted: StagedUploadAsset[];
+} {
+  const extracted: StagedUploadAsset[] = [];
+
+  const transformNode = (node: unknown, keyHint: string): unknown => {
+    if (typeof node === "string") {
+      const m = /^data:([^;]+);base64,([a-zA-Z0-9+/=\s]+)$/i.exec(node.trim());
+      if (m) {
+        const mime = m[1] ?? "application/octet-stream";
+        const contentBase64 = m[2].replace(/\s+/g, "");
+        const ext = mimeToExt(mime);
+        const hintStem = keyHint.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 24) || "asset";
+        const filename = `${hintStem}-${hashShort(contentBase64)}.${ext}`;
+        const routed = resolveOrganizedUploadPaths(filename, ext);
+        const asset: StagedUploadAsset = {
+          repoPath: routed.repoPath,
+          publicUrl: routed.publicUrl,
+          contentBase64,
+          mime,
+        };
+        extracted.push(asset);
+        stageBinaryAssetForSync(asset);
+        return routed.publicUrl;
+      }
+      return node;
+    }
+    if (Array.isArray(node)) {
+      return node.map((item, idx) => transformNode(item, `${keyHint}-${idx}`));
+    }
+    if (node && typeof node === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        out[k] = transformNode(v, k);
+      }
+      return out;
+    }
+    return node;
+  };
+
+  const cleanDoc = transformNode(doc, "asset") as SiteDocument;
+  return { cleanDoc, extracted };
+}
+
+async function postAssetsToLocalSync(
+  assets: StagedUploadAsset[]
+): Promise<boolean> {
+  if (Platform.OS !== "web" || !isLocalhostRuntime() || typeof fetch === "undefined") {
+    return false;
+  }
+  if (assets.length === 0) return false;
+
+  let wroteLocal = false;
+  try {
+    const resp = await fetch(LOCAL_SYNC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assets }),
+    });
+    if (resp.ok) {
+      const json = (await resp.json().catch(() => ({}))) as { ok?: boolean };
+      if (json.ok) wroteLocal = true;
+    }
+  } catch {
+    // Local sync server offline; try Metro fallback below
+  }
+
+  if (!wroteLocal && typeof __DEV__ !== "undefined" && __DEV__) {
+    try {
+      const metroResp = await fetch("/__editor/sync-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assets }),
+      });
+      if (metroResp.ok) wroteLocal = true;
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  return wroteLocal;
+}
+
+/**
+ * Immediately stages an uploaded binary file (image, font, SVG icon, or media)
+ * and writes it to local disk (`public/uploads/<category>/<sanitized-filename>`)
+ * and/or GitHub Direct API if configured.
+ */
+export async function uploadBinaryAssetToLocalAndGitHub(params: {
+  filename: string;
+  fallbackExt?: string;
+  contentBase64: string;
+  mime?: string;
+}): Promise<{
+  repoPath: string;
+  publicUrl: string;
+  localWritten: boolean;
+  githubUploaded: boolean;
+  rawUrl?: string;
+}> {
+  const routed = resolveOrganizedUploadPaths(params.filename, params.fallbackExt);
+  const cleanB64 = params.contentBase64.replace(/^data:[^;]+;base64,/, "").trim();
+
+  const staged: StagedUploadAsset = {
+    repoPath: routed.repoPath,
+    publicUrl: routed.publicUrl,
+    contentBase64: cleanB64,
+    mime: params.mime,
+  };
+  stageBinaryAssetForSync(staged);
+
+  const localWritten = await postAssetsToLocalSync([staged]);
+
+  let githubUploaded = false;
+  let rawUrl: string | undefined;
+
+  const ghCfg = readGitHubSyncConfig();
+  if (ghCfg.enabled && isValidGitHubToken(ghCfg.token)) {
+    const normalizedRepo = normalizeGitHubRepoFullName(ghCfg.repoFullName);
+    const parts = normalizedRepo.split("/").map((p) => p.trim());
+    if (parts.length === 2 && parts[0] && parts[1] && typeof fetch !== "undefined") {
+      const [owner, repo] = parts;
+      try {
+        await putGitHubBase64File({
+          owner,
+          repo,
+          branch: ghCfg.branch,
+          token: ghCfg.token.trim(),
+          filePath: routed.repoPath,
+          contentBase64: cleanB64,
+          message: `chore(uploads): add ${routed.sanitizedFilename} to ${routed.category}`,
+        });
+        githubUploaded = true;
+        rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${ghCfg.branch}/${routed.repoPath}`;
+        pendingUploadAssets.delete(routed.repoPath);
+      } catch {
+        // Keep in pendingUploadAssets so next Sync Now / Publish retries it
+      }
+    }
+  }
+
+  return {
+    repoPath: routed.repoPath,
+    publicUrl: routed.publicUrl,
+    localWritten,
+    githubUploaded,
+    rawUrl,
+  };
+}
+
+/**
+ * Syncs edited SiteDocument, uploaded binary assets, and unified asset registry to:
  * 1) Local browser snapshot + Local File Sync Server / Metro middleware (on localhost)
- * 2) Direct GitHub Contents API (on localhost or live web, using user-configured PAT)
+ * 2) Direct GitHub Contents API (using `.env.local` VITE_GITHUB_* or manual fallback config)
  */
 export async function syncEditorStateToDevCode(
   slug: string,
@@ -219,13 +690,16 @@ export async function syncEditorStateToDevCode(
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "") || "home";
 
+  const { cleanDoc } = extractEmbeddedDataUrlsFromDoc(doc);
+  const assetsToSync = Array.from(pendingUploadAssets.values());
+
   const snapshot = readSyncedSiteContent();
   const nextSnapshot: SiteContentSnapshot = {
     schema: 1,
     updatedAt: new Date().toISOString(),
     pages: {
       ...snapshot.pages,
-      [slug]: doc,
+      [slug]: cleanDoc,
     },
     assetRegistry: {
       ...snapshot.assetRegistry,
@@ -266,8 +740,9 @@ export async function syncEditorStateToDevCode(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           slug: safeSlug,
-          doc,
+          doc: cleanDoc,
           snapshot: nextSnapshot,
+          assets: assetsToSync,
           autoGitPush: ghCfg.autoGitPushLocal,
         }),
       });
@@ -296,8 +771,9 @@ export async function syncEditorStateToDevCode(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             slug: safeSlug,
-            doc,
+            doc: cleanDoc,
             snapshot: nextSnapshot,
+            assets: assetsToSync,
           }),
         });
         if (metroResp.ok) {
@@ -311,7 +787,10 @@ export async function syncEditorStateToDevCode(
     localFileStatus = localSynced
       ? {
           state: "ok",
-          message: `Synced src/data/synced-pages/${safeSlug}.json & public/data/site-snapshot.json`,
+          message:
+            assetsToSync.length > 0
+              ? `Synced src/data/synced-pages/${safeSlug}.json + ${assetsToSync.length} upload(s)`
+              : `Synced src/data/synced-pages/${safeSlug}.json & public/data/site-snapshot.json`,
           updatedAt: nowStr,
         }
       : {
@@ -323,19 +802,19 @@ export async function syncEditorStateToDevCode(
   }
 
   // 2. GitHub Sync (Direct Contents API, works on both localhost & live web)
-  let githubStatus: SyncTargetStatus = {
-    state: "skipped",
-    message: "Configure Repo & PAT in Sync Settings",
-  };
+  let githubStatus: SyncTargetStatus =
+    isValidRepoFullName(ghCfg.repoFullName) && isValidGitHubToken(ghCfg.token)
+      ? { state: "skipped", message: "Paused (toggle ON in settings)" }
+      : { state: "skipped", message: "Set VITE_GITHUB_TOKEN in .env.local" };
 
   if (ghCfg.enabled) {
     const normalizedRepo = normalizeGitHubRepoFullName(ghCfg.repoFullName);
     const trimmedToken = ghCfg.token.trim();
     const parts = normalizedRepo.split("/").map((p) => p.trim());
-    if (!normalizedRepo || !trimmedToken) {
+    if (!normalizedRepo || !isValidGitHubToken(trimmedToken)) {
       githubStatus = {
         state: "error",
-        message: "Enter owner/repo and GitHub PAT",
+        message: "Set a valid GitHub token in .env.local or Sync Settings",
       };
     } else if (parts.length !== 2 || !parts[0] || !parts[1]) {
       githubStatus = {
@@ -345,13 +824,28 @@ export async function syncEditorStateToDevCode(
     } else if (typeof fetch !== "undefined") {
       const [owner, repo] = parts;
       try {
+        let uploadedAssetsCount = 0;
+        for (const asset of assetsToSync) {
+          await putGitHubBase64File({
+            owner,
+            repo,
+            branch: ghCfg.branch,
+            token: trimmedToken,
+            filePath: asset.repoPath,
+            contentBase64: asset.contentBase64,
+            message: `chore(uploads): sync ${asset.repoPath}`,
+          });
+          pendingUploadAssets.delete(asset.repoPath);
+          uploadedAssetsCount += 1;
+        }
+
         await putGitHubFile({
           owner,
           repo,
           branch: ghCfg.branch,
           token: trimmedToken,
           filePath: `src/data/synced-pages/${safeSlug}.json`,
-          contentText: JSON.stringify(doc, null, 2) + "\n",
+          contentText: JSON.stringify(cleanDoc, null, 2) + "\n",
           message: `chore(editor): sync page ${safeSlug}`,
         });
         await putGitHubFile({
@@ -365,7 +859,12 @@ export async function syncEditorStateToDevCode(
         });
         githubStatus = {
           state: "ok",
-          message: `Synced to GitHub (${owner}/${repo}:${ghCfg.branch})`,
+          message:
+            uploadedAssetsCount > 0
+              ? `Synced ${safeSlug}.json + ${uploadedAssetsCount} upload(s) (${owner}/${repo}:${ghCfg.branch})`
+              : ghCfg.source === "env"
+              ? `Synced to GitHub (.env.local • ${owner}/${repo}:${ghCfg.branch})`
+              : `Synced to GitHub (${owner}/${repo}:${ghCfg.branch})`,
           updatedAt: nowStr,
         };
       } catch (err) {

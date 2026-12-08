@@ -3,8 +3,64 @@ import { getBuiltinAsset } from "@/lib/siteEditor/builtinAssets";
 import { supabase } from "@/lib/supabase";
 
 export const UNIFIED_STORAGE_BUCKET = "site-assets";
-export const UNIFIED_LOCAL_ASSET_PREFIX = "/assets/editor/";
+export const UNIFIED_LOCAL_ASSET_PREFIX = "/uploads/images/";
 const ASSET_REGISTRY_STORAGE_KEY = "fest_editor_asset_registry_v1";
+
+export type UploadAssetCategory = "images" | "fonts" | "icons" | "media";
+
+const IMAGE_UPLOAD_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "avif"]);
+const FONT_UPLOAD_EXTS = new Set(["woff2", "woff", "ttf", "otf"]);
+const ICON_UPLOAD_EXTS = new Set(["svg"]);
+
+export function sanitizeUploadFilename(
+  rawFilename: string,
+  fallbackExt = "bin"
+): string {
+  const base = (String(rawFilename || "").split(/[\\/]/).pop() || "").trim();
+  const lastDot = base.lastIndexOf(".");
+  const rawStem = lastDot > 0 ? base.slice(0, lastDot) : base;
+  const rawExt = lastDot > 0 ? base.slice(lastDot + 1) : fallbackExt;
+
+  const cleanStem =
+    rawStem
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^[-.]+|[-.]+$/g, "")
+      .slice(0, 64) || `asset-${Date.now().toString(36)}`;
+  const cleanExt =
+    rawExt
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "") || fallbackExt;
+
+  return `${cleanStem}.${cleanExt}`;
+}
+
+export function resolveOrganizedUploadPaths(
+  rawFilename: string,
+  fallbackExt = "bin"
+): {
+  category: UploadAssetCategory;
+  sanitizedFilename: string;
+  repoPath: string;
+  publicUrl: string;
+} {
+  const sanitizedFilename = sanitizeUploadFilename(rawFilename, fallbackExt);
+  const ext = sanitizedFilename.includes(".")
+    ? sanitizedFilename.split(".").pop()!.toLowerCase()
+    : "";
+
+  let category: UploadAssetCategory = "media";
+  if (IMAGE_UPLOAD_EXTS.has(ext)) category = "images";
+  else if (FONT_UPLOAD_EXTS.has(ext)) category = "fonts";
+  else if (ICON_UPLOAD_EXTS.has(ext)) category = "icons";
+
+  const repoPath = `public/uploads/${category}/${sanitizedFilename}`;
+  const publicUrl = `/uploads/${category}/${sanitizedFilename}`;
+  return { category, sanitizedFilename, repoPath, publicUrl };
+}
 
 export interface UnifiedAssetEntry {
   filename: string;

@@ -219,6 +219,7 @@ export function CanvaTextAdvancedDrawer({ ctx }: DrawerProps) {
           step={0.5}
           unit="px"
           onChange={(v) => patchText(ctx, "Letter spacing", { letterSpacing: v }, { letterSpacing: v }, true)}
+          onChangeEnd={(v) => patchText(ctx, "Letter spacing", { letterSpacing: v }, { letterSpacing: v }, false)}
         />
         <TouchSlider
           label="Line spacing"
@@ -227,6 +228,7 @@ export function CanvaTextAdvancedDrawer({ ctx }: DrawerProps) {
           max={3}
           step={0.05}
           onChange={(v) => patchText(ctx, "Line spacing", { lineHeight: v }, { lineHeight: v }, true)}
+          onChangeEnd={(v) => patchText(ctx, "Line spacing", { lineHeight: v }, { lineHeight: v }, false)}
         />
 
         <DrawerSectionLabel>Anchor text box</DrawerSectionLabel>

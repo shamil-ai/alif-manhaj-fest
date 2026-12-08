@@ -39,9 +39,11 @@ const SAFE_GRADIENT_RE =
   /^(linear|radial)-gradient\(\s*[a-zA-Z0-9#%.,\s()-]{3,400}\)$/;
 const UNSAFE_CSS_RE = /(url\(|expression\(|javascript:|<|>|;|\{|\})/i;
 const STORAGE_PATH_RE =
-  /^(?:public\/)?[a-zA-Z0-9_-]{1,128}\/(?:[a-zA-Z0-9._-]+\/)*[a-zA-Z0-9._-]+\.(webp|png|jpe?g|avif|gif|svg)(?:\?[^\s"'<>]*)?$/i;
+  /^(?:public\/)?[a-zA-Z0-9_-]{1,128}\/(?:[a-zA-Z0-9._-]+\/)*[a-zA-Z0-9._-]+\.(webp|png|jpe?g|avif|gif|svg|woff2?|ttf|otf|mp4|webm|mp3|wav|pdf)(?:\?[^\s"'<>]*)?$/i;
 const EDITOR_PATH_RE =
-  /^(?:\/[a-zA-Z0-9._\/%-]+\.(webp|png|jpe?g|avif|gif|svg)(?:\?[^\s"'<>]*)?|https:\/\/[^\s"'<>]+|data:image\/(?:webp|png|jpe?g|avif|gif|svg\+xml);base64,[a-zA-Z0-9+\/=]+)$/i;
+  /^(?:\/[a-zA-Z0-9._\/%-]+\.(webp|png|jpe?g|avif|gif|svg|woff2?|ttf|otf|mp4|webm|mp3|wav|pdf)(?:\?[^\s"'<>]*)?|https:\/\/[^\s"'<>]+|data:image\/(?:webp|png|jpe?g|avif|gif|svg\+xml);base64,[a-zA-Z0-9+\/=]+)$/i;
+const SAFE_FONT_URL_RE =
+  /^(?:\/(?:uploads\/)?fonts\/[a-zA-Z0-9._\/%-]+\.(woff2?|ttf|otf)|https:\/\/[^\s"'<>]+\.(woff2?|ttf|otf))(?:\?[^\s"'<>]*)?$/i;
 
 const VALID_ELEMENT_KINDS = new Set<SiteElementKind>([
   "text",
@@ -398,6 +400,9 @@ export function sanitizeElementProps(
         radius: clampNum(p.highlight.radius, 0, 80, 6),
       };
     }
+    if (typeof p.fontUrl === "string" && SAFE_FONT_URL_RE.test(p.fontUrl.trim())) {
+      out.fontUrl = p.fontUrl.trim();
+    }
     if (link) out.link = link;
     return out;
   }
@@ -429,6 +434,9 @@ export function sanitizeElementProps(
           ? p.shadow
           : "none",
     };
+    if (typeof p.fontUrl === "string" && SAFE_FONT_URL_RE.test(p.fontUrl.trim())) {
+      out.fontUrl = p.fontUrl.trim();
+    }
     if (link) out.link = link;
     return out;
   }
@@ -487,6 +495,9 @@ export function sanitizeElementProps(
         };
       }
     }
+    if (typeof p.fontUrl === "string" && SAFE_FONT_URL_RE.test(p.fontUrl.trim())) {
+      out.fontUrl = p.fontUrl.trim();
+    }
     if (link) out.link = link;
     return out;
   }
@@ -505,6 +516,9 @@ export function sanitizeElementProps(
           ? p.shadow
           : "none",
     };
+    if (typeof p.fontUrl === "string" && SAFE_FONT_URL_RE.test(p.fontUrl.trim())) {
+      out.fontUrl = p.fontUrl.trim();
+    }
     if (link) out.link = link;
     return out;
   }
@@ -584,6 +598,9 @@ export function sanitizeElementProps(
         dy: clampNum(tp.dy, -100, 100, 0),
       };
     }
+    if (typeof p.fontUrl === "string" && SAFE_FONT_URL_RE.test(p.fontUrl.trim())) {
+      out.fontUrl = p.fontUrl.trim();
+    }
     if (link) out.link = link;
     return out;
   }
@@ -614,6 +631,9 @@ export function sanitizeElementProps(
       opacity: clampNum(p.opacity, 0, 100, 100),
       glow: Boolean(p.glow),
     };
+    if (typeof p.fontUrl === "string" && SAFE_FONT_URL_RE.test(p.fontUrl.trim())) {
+      out.fontUrl = p.fontUrl.trim();
+    }
     if (link) out.link = link;
     return out;
   }
@@ -2081,6 +2101,26 @@ export function validateSiteDocument(
 
   if (doc.chromeMigrated === true) {
     sanitizedDoc.chromeMigrated = true;
+  }
+
+  if (Array.isArray(doc.customFonts)) {
+    const cleanFonts = doc.customFonts
+      .filter(
+        (f): f is { family: string; url: string } =>
+          isRecord(f) &&
+          typeof f.family === "string" &&
+          f.family.trim().length > 0 &&
+          typeof f.url === "string" &&
+          SAFE_FONT_URL_RE.test(f.url.trim())
+      )
+      .slice(0, 32)
+      .map((f) => ({
+        family: f.family.trim().slice(0, 64),
+        url: f.url.trim(),
+      }));
+    if (cleanFonts.length > 0) {
+      sanitizedDoc.customFonts = cleanFonts;
+    }
   }
 
   if (doc.pageBackground !== undefined) {

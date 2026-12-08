@@ -1,8 +1,8 @@
 export interface CompressedImageResult {
   blob: Blob;
   fileName: string;
-  mime: "image/webp" | "image/jpeg" | "image/png";
-  ext: "webp" | "jpg" | "png";
+  mime: "image/webp" | "image/jpeg" | "image/png" | "image/gif" | "image/svg+xml" | "image/avif";
+  ext: "webp" | "jpg" | "png" | "gif" | "svg" | "avif";
   width: number;
   height: number;
   originalBytes: number;
@@ -74,11 +74,32 @@ export async function compressImageFile(
     "image/jpeg",
     "image/webp",
     "image/avif",
+    "image/gif",
+    "image/svg+xml",
   ];
   const rawMime = file.type.toLowerCase();
-  const hasAllowedExt = /\.(png|jpe?g|webp|avif)$/i.test(file.name);
+  const hasAllowedExt = /\.(png|jpe?g|webp|avif|gif|svg)$/i.test(file.name);
   if ((rawMime && !allowedInput.includes(rawMime)) || (!rawMime && !hasAllowedExt)) {
-    throw new Error("Unsupported image format. Use PNG, JPEG, WebP, or AVIF.");
+    throw new Error("Unsupported image format. Use PNG, JPEG, WebP, AVIF, GIF, or SVG.");
+  }
+
+  const isSvg = rawMime === "image/svg+xml" || /\.svg$/i.test(file.name);
+  const isGif = rawMime === "image/gif" || /\.gif$/i.test(file.name);
+  const isAvif = rawMime === "image/avif" || /\.avif$/i.test(file.name);
+
+  if (isSvg) {
+    return {
+      blob: file,
+      fileName: file.name,
+      mime: "image/svg+xml",
+      ext: "svg",
+      width: 512,
+      height: 512,
+      originalBytes: file.size,
+      compressedBytes: file.size,
+      savedPercent: 0,
+      compressed: false,
+    };
   }
 
   const img = await loadImageFromFile(file);
@@ -88,16 +109,24 @@ export async function compressImageFile(
     throw new Error("Decoded image has invalid dimensions.");
   }
 
-  const shouldCompress = opts?.enabled !== false;
+  const shouldCompress = opts?.enabled !== false && !isGif;
   if (!shouldCompress) {
     const fallbackMime =
-      rawMime === "image/webp"
+      isGif
+        ? "image/gif"
+        : isAvif
+        ? "image/avif"
+        : rawMime === "image/webp"
         ? "image/webp"
         : rawMime === "image/png"
         ? "image/png"
         : "image/jpeg";
     const fallbackExt =
-      fallbackMime === "image/webp"
+      fallbackMime === "image/gif"
+        ? "gif"
+        : fallbackMime === "image/avif"
+        ? "avif"
+        : fallbackMime === "image/webp"
         ? "webp"
         : fallbackMime === "image/png"
         ? "png"

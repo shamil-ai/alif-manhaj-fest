@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import {
+  EditableSliderNumber,
+  formatNumericValue,
+} from "@/components/editor/EditableSliderNumber";
 import type { EditorIconComponent } from "@/components/editor/tools/registry";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 
@@ -39,8 +43,9 @@ export function TouchSlider({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
-  const valLabelRef = useRef<HTMLSpanElement | null>(null);
+  const valLabelRef = useRef<HTMLInputElement | HTMLSpanElement | null>(null);
   const draggingRef = useRef(false);
+  const startedTxRef = useRef(false);
   const rafRef = useRef<number | null>(null);
   const latestValRef = useRef<number>(value);
   const onChangeRef = useRef(onChange);
@@ -65,6 +70,10 @@ export function TouchSlider({
       if (draggingRef.current) {
         draggingRef.current = false;
         useEditorStore.getState().setSliderDragging(false);
+      }
+      if (startedTxRef.current) {
+        startedTxRef.current = false;
+        useEditorStore.getState().endTransaction();
       }
     };
   }, []);
@@ -106,11 +115,13 @@ export function TouchSlider({
       thumbRef.current.style.left = `${vPct}%`;
     }
     if (valLabelRef.current) {
-      const txt =
-        step < 1
-          ? val.toFixed(2).replace(/\.?0+$/, "")
-          : String(Math.round(val * 100) / 100);
-      valLabelRef.current.textContent = `${min < 0 && val > 0 ? `+${txt}` : txt}${unit}`;
+      const txt = formatNumericValue(val, step);
+      const display = `${min < 0 && val > 0 ? `+${txt}` : txt}${unit}`;
+      if (valLabelRef.current instanceof HTMLInputElement) {
+        valLabelRef.current.value = display;
+      } else {
+        valLabelRef.current.textContent = display;
+      }
     }
   };
 
@@ -129,13 +140,17 @@ export function TouchSlider({
     }
   };
 
-  const flushAndCommit = (finalVal: number) => {
+  const flushAndCommit = (finalVal: number, directCommit = false) => {
     if (rafRef.current !== null && typeof cancelAnimationFrame !== "undefined") {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
     latestValRef.current = finalVal;
     applyDomVisuals(finalVal);
+    if (directCommit && onChangeEndRef.current) {
+      onChangeEndRef.current(finalVal);
+      return;
+    }
     onChangeRef.current(finalVal);
     onChangeEndRef.current?.(finalVal);
   };
@@ -151,57 +166,45 @@ export function TouchSlider({
   const fillWidth =
     min < 0 && max > 0 ? Math.abs(valPct - defPct) : valPct;
 
-  const displayVal =
-    step < 1
-      ? activeValue.toFixed(2).replace(/\.?0+$/, "")
-      : String(Math.round(activeValue * 100) / 100);
   const isModified = Math.abs(activeValue - fallbackDefault) > step * 0.25;
 
   return (
     <View className="gap-1">
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between gap-2">
         <Pressable
           onPress={(e) => {
             e.stopPropagation();
-            onChangeRef.current(fallbackDefault);
-            onChangeEndRef.current?.(fallbackDefault);
+            flushAndCommit(fallbackDefault, true);
           }}
           accessibilityLabel={`Reset ${label}`}
-          hitSlop={{ top: 6, bottom: 6, left: 4, right: 12 }}
-          className="flex-row items-center gap-1.5 py-0.5"
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 8 }}
+          className="flex-1 min-w-0 flex-row items-center gap-1.5 py-0.5"
         >
           <Text
-            className={`text-[11px] font-bold ${
+            numberOfLines={1}
+            className={`text-[11px] font-bold shrink ${
               isModified ? "text-[#FFFFFF]" : "text-[#A1A1AA]"
             }`}
           >
             {label}
           </Text>
           {isModified && (
-            <Text className="text-[9px] font-extrabold uppercase text-[#FFFFFF]">
+            <Text className="text-[9px] font-extrabold uppercase text-[#FFFFFF] shrink-0">
               Reset
             </Text>
           )}
         </Pressable>
-        {Platform.OS === "web" ? (
-          <span
-            ref={valLabelRef}
-            style={{
-              fontSize: 11,
-              fontWeight: 800,
-              fontVariantNumeric: "tabular-nums",
-              color: "#FFFFFF",
-            }}
-          >
-            {min < 0 && activeValue > 0 ? `+${displayVal}` : displayVal}
-            {unit}
-          </span>
-        ) : (
-          <Text className="text-[11px] font-extrabold tabular-nums text-[#FFFFFF]">
-            {min < 0 && activeValue > 0 ? `+${displayVal}` : displayVal}
-            {unit}
-          </Text>
-        )}
+        <EditableSliderNumber
+          value={activeValue}
+          min={min}
+          max={max}
+          step={step}
+          unit={unit}
+          showPositiveSign
+          labelRef={Platform.OS === "web" ? valLabelRef : undefined}
+          ariaLabel={`${label} value`}
+          onChange={(next) => flushAndCommit(next, true)}
+        />
       </View>
 
       {Platform.OS === "web" ? (
@@ -222,6 +225,10 @@ export function TouchSlider({
             draggingRef.current = true;
             setDragging(true);
             useEditorStore.getState().setSliderDragging(true);
+            if (!useEditorStore.getState().transaction) {
+              useEditorStore.getState().beginTransaction(label);
+              startedTxRef.current = true;
+            }
             try {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             } catch {
@@ -253,6 +260,10 @@ export function TouchSlider({
             }
             const next = computeFromClientX(e.clientX) ?? latestValRef.current;
             flushAndCommit(next);
+            if (startedTxRef.current) {
+              startedTxRef.current = false;
+              useEditorStore.getState().endTransaction();
+            }
             setDragging(false);
             useEditorStore.getState().setSliderDragging(false);
           }}
@@ -261,6 +272,10 @@ export function TouchSlider({
             if (draggingRef.current) {
               draggingRef.current = false;
               flushAndCommit(latestValRef.current);
+              if (startedTxRef.current) {
+                startedTxRef.current = false;
+                useEditorStore.getState().endTransaction();
+              }
               setDragging(false);
               useEditorStore.getState().setSliderDragging(false);
             }

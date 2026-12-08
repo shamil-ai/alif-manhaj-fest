@@ -33,6 +33,7 @@ export async function processAndUploadSiteImageWithStats(
     width: stats.width,
     height: stats.height,
     alt,
+    customName: stats.fileName,
   });
 
   return { asset, stats };

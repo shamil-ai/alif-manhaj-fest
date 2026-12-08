@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { makeEditorId } from "@/components/editor/useEditorStore";
 import {
   buildBezierSvgPath,
@@ -855,28 +856,46 @@ export function BezierTool({
                 fontWeight: 700,
               }}
             >
-              <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
-                <span>Size {penWidth}px</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
+                <span>Size</span>
+                <EditableNumberValue
+                  value={penWidth}
+                  min={1}
+                  max={40}
+                  step={1}
+                  unit="px"
+                  ariaLabel="Pen brush size"
+                  onChange={setPenWidth}
+                />
                 <input
                   type="range"
                   min={1}
                   max={40}
                   value={penWidth}
                   onChange={(e) => setPenWidth(Number(e.target.value))}
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, accentColor: "#FFFFFF" }}
                 />
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
-                <span>Op {Math.round(penOpacity * 100)}%</span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
+                <span>Op</span>
+                <EditableNumberValue
+                  value={Math.round(penOpacity * 100)}
+                  min={10}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  ariaLabel="Pen opacity percentage"
+                  onChange={(pct) => setPenOpacity(pct / 100)}
+                />
                 <input
                   type="range"
                   min={10}
                   max={100}
                   value={Math.round(penOpacity * 100)}
                   onChange={(e) => setPenOpacity(Number(e.target.value) / 100)}
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, accentColor: "#FFFFFF" }}
                 />
-              </label>
+              </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -1075,17 +1094,26 @@ export function BezierTool({
                 fontWeight: 700,
               }}
             >
-              <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
-                <span>Stroke {strokeWidth}px</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
+                <span>Stroke</span>
+                <EditableNumberValue
+                  value={strokeWidth}
+                  min={0}
+                  max={30}
+                  step={1}
+                  unit="px"
+                  ariaLabel="Vector stroke width"
+                  onChange={setStrokeWidth}
+                />
                 <input
                   type="range"
                   min={0}
                   max={30}
                   value={strokeWidth}
                   onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, accentColor: "#FFFFFF" }}
                 />
-              </label>
+              </div>
               <input
                 type="color"
                 value={strokeColor}

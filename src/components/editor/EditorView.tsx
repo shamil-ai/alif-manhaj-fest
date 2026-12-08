@@ -24,6 +24,7 @@ import {
   ZoomIn,
 } from "@/components/ui/Icons";
 import { EDITOR_THEME_VARS } from "@/components/editor/editorTheme";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { EditorStage } from "@/components/editor/EditorStage";
 import {
   computeAutoFitZoom,
@@ -1961,9 +1962,31 @@ function EditorWorkspace() {
                   boxShadow: "0 12px 28px rgba(0,0,0,0.7)",
                 }}
               >
-                <Text className="text-[11px] font-extrabold text-white mb-2">
-                  Zoom ({Math.round(zoom * 100)}%)
-                </Text>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
+                  }}
+                >
+                  <Text className="text-[11px] font-extrabold text-white">
+                    Zoom
+                  </Text>
+                  <EditableNumberValue
+                    value={Math.round(zoom * 100)}
+                    min={12}
+                    max={300}
+                    step={1}
+                    unit="%"
+                    ariaLabel="Zoom percentage value"
+                    onChange={(nextPct) => {
+                      manualZoomRef.current = true;
+                      setAutoFitViewport(false);
+                      setZoom(nextPct / 100);
+                    }}
+                  />
+                </div>
                 <input
                   type="range"
                   min={12}

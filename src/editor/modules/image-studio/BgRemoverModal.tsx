@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 
 function rgbDist(
   r1: number,
@@ -435,9 +436,20 @@ export function BgRemoverModal({
 
         <View className="flex-row gap-3">
           <View className="flex-1 gap-1">
-            <View className="flex-row justify-between">
+            <View className="flex-row justify-between items-center">
               <Text className="text-[11px] font-bold text-[#94A3B8]">Tolerance</Text>
-              <Text className="text-[11px] font-black text-[#F8FAFC]">{tolerance}</Text>
+              <EditableNumberValue
+                value={tolerance}
+                min={5}
+                max={85}
+                step={1}
+                ariaLabel="Background removal tolerance"
+                onChange={(v) => {
+                  setTolerance(v);
+                  if (mode === "auto") applyAutoSmartRemove(v, feather);
+                  else applyMagicColorRemove(pickedRgb, v, feather);
+                }}
+              />
             </View>
             <input
               type="range"
@@ -450,13 +462,25 @@ export function BgRemoverModal({
                 if (mode === "auto") applyAutoSmartRemove(v, feather);
                 else applyMagicColorRemove(pickedRgb, v, feather);
               }}
-              style={{ width: "100%" }}
+              style={{ width: "100%", accentColor: "#FFFFFF" }}
             />
           </View>
           <View className="flex-1 gap-1">
-            <View className="flex-row justify-between">
+            <View className="flex-row justify-between items-center">
               <Text className="text-[11px] font-bold text-[#94A3B8]">Edge Feather</Text>
-              <Text className="text-[11px] font-black text-[#F8FAFC]">{feather}px</Text>
+              <EditableNumberValue
+                value={feather}
+                min={0}
+                max={20}
+                step={1}
+                unit="px"
+                ariaLabel="Background removal edge feather"
+                onChange={(v) => {
+                  setFeather(v);
+                  if (mode === "auto") applyAutoSmartRemove(tolerance, v);
+                  else applyMagicColorRemove(pickedRgb, tolerance, v);
+                }}
+              />
             </View>
             <input
               type="range"
@@ -469,7 +493,7 @@ export function BgRemoverModal({
                 if (mode === "auto") applyAutoSmartRemove(tolerance, v);
                 else applyMagicColorRemove(pickedRgb, tolerance, v);
               }}
-              style={{ width: "100%" }}
+              style={{ width: "100%", accentColor: "#FFFFFF" }}
             />
           </View>
         </View>

@@ -2,9 +2,13 @@ import { FESTIVAL_CONFIG } from "@/config/festival";
 import {
   buildUnifiedStoragePath,
   registerUploadedAsset,
-  UNIFIED_LOCAL_ASSET_PREFIX,
+  resolveOrganizedUploadPaths,
   UNIFIED_STORAGE_BUCKET,
 } from "@/lib/siteEditor/assetRegistry";
+import {
+  blobToCleanBase64,
+  uploadBinaryAssetToLocalAndGitHub,
+} from "@/lib/siteEditor/siteContentSync";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type {
   SiteAssetRow,
@@ -298,85 +302,27 @@ export async function adminRestoreVersion(
   );
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      const commaIdx = result.indexOf(",");
-      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
-    };
-    reader.onerror = () => reject(new Error("Failed to read image file"));
-    reader.readAsDataURL(blob);
-  });
-}
-
-async function uploadAssetToGitHub(params: {
-  file: Blob;
-  filename: string;
-  mime: string;
-}): Promise<{ rawUrl: string; localPath: string; githubPath: string } | null> {
-  if (typeof window === "undefined") return null;
-  if (params.file.size > 3 * 1024 * 1024) return null;
-  try {
-    const contentBase64 = await blobToBase64(params.file);
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-
-    const resp = await fetch("/api/github-upload", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        filename: params.filename,
-        mime: params.mime,
-        contentBase64,
-      }),
-    });
-
-    if (!resp.ok) {
-      // Fallback gracefully to Supabase Storage if /api/github-upload is unavailable locally or token unset
-      return null;
-    }
-
-    const json = (await resp.json()) as {
-      ok?: boolean;
-      rawUrl?: string;
-      localPath?: string;
-      githubPath?: string;
-    };
-    if (json.ok && json.rawUrl && json.localPath && json.githubPath) {
-      return {
-        rawUrl: json.rawUrl,
-        localPath: json.localPath,
-        githubPath: json.githubPath,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 export async function adminUploadAsset(params: {
   file: Blob;
-  ext: "webp" | "png" | "jpg" | "jpeg" | "avif" | "gif" | "svg";
+  ext:
+    | "webp"
+    | "png"
+    | "jpg"
+    | "jpeg"
+    | "avif"
+    | "gif"
+    | "svg"
+    | "woff2"
+    | "woff"
+    | "ttf"
+    | "otf"
+    | string;
   mime: string;
   width?: number;
   height?: number;
   alt?: string;
   customName?: string;
 }): Promise<SiteAssetRow> {
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) {
-    throw new Error(`Could not verify your sign-in before uploading: ${sessionError.message}`);
-  }
-  if (!sessionData.session) {
-    throw new Error("Your sign-in has expired. Sign in again, then retry the image upload.");
-  }
-
   const cleanStem = (params.customName || "")
     .replace(/\.[^.]+$/, "")
     .trim()
@@ -384,29 +330,91 @@ export async function adminUploadAsset(params: {
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
-  const filename = cleanStem
-    ? `${cleanStem}-${generateUuid().slice(0, 6)}.${params.ext}`
-    : `${generateUuid()}.${params.ext}`;
+  const cleanExt =
+    String(params.ext || "webp")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "") || "webp";
+  const rawFilename = cleanStem
+    ? `${cleanStem}-${generateUuid().slice(0, 6)}.${cleanExt}`
+    : `${generateUuid()}.${cleanExt}`;
 
-  // 1) Try saving directly into fixed GitHub repo folder (public/assets/editor/)
-  const ghResult = await uploadAssetToGitHub({
-    file: params.file,
-    filename,
-    mime: params.mime,
-  });
+  const routed = resolveOrganizedUploadPaths(rawFilename, cleanExt);
+
+  // 1) Write to organized local path (public/uploads/<images|fonts|icons|media>/...)
+  //    and/or Direct GitHub Contents API if configured via .env.local or manual settings.
+  let organizedRes: {
+    repoPath: string;
+    publicUrl: string;
+    localWritten: boolean;
+    githubUploaded: boolean;
+    rawUrl?: string;
+  } | null = null;
+  try {
+    const contentBase64 = await blobToCleanBase64(params.file);
+    organizedRes = await uploadBinaryAssetToLocalAndGitHub({
+      filename: routed.sanitizedFilename,
+      fallbackExt: cleanExt,
+      contentBase64,
+      mime: params.mime,
+    });
+  } catch {
+    organizedRes = null;
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const hasSession = Boolean(!sessionError && sessionData.session);
+
+  const registerAndReturnOrganizedAsset = (
+    resolved: NonNullable<typeof organizedRes>
+  ): SiteAssetRow => {
+    const publicUrl = resolved.publicUrl;
+    registerUploadedAsset({
+      filename: routed.sanitizedFilename,
+      storagePath: publicUrl,
+      localPath: publicUrl,
+      publicUrl: resolved.rawUrl || publicUrl,
+      bytes: params.file.size,
+      width: params.width,
+      height: params.height,
+      compressed: cleanExt === "webp",
+      uploadedAt: new Date().toISOString(),
+    });
+    return {
+      id: `local_${generateUuid().slice(0, 12)}`,
+      tenant_id: TENANT_ID,
+      storage_path: publicUrl,
+      mime: params.mime,
+      bytes: params.file.size,
+      width: params.width ?? null,
+      height: params.height ?? null,
+      alt: params.alt ?? "",
+      created_by: null,
+      created_at: new Date().toISOString(),
+    };
+  };
+
+  if (!hasSession) {
+    if (organizedRes && (organizedRes.localWritten || organizedRes.githubUploaded)) {
+      return registerAndReturnOrganizedAsset(organizedRes);
+    }
+    if (sessionError) {
+      throw new Error(`Could not verify your sign-in before uploading: ${sessionError.message}`);
+    }
+    throw new Error("Your sign-in has expired. Sign in again, then retry the image upload.");
+  }
 
   let storagePath: string;
   let publicUrl: string;
-  let localPath: string;
+  const localPath = organizedRes?.publicUrl ?? routed.publicUrl;
   let storedInSupabase = false;
 
-  if (ghResult) {
-    storagePath = ghResult.rawUrl;
-    publicUrl = ghResult.rawUrl;
-    localPath = ghResult.localPath;
+  if (organizedRes && (organizedRes.localWritten || organizedRes.githubUploaded)) {
+    // Store clean organized `/uploads/...` path in page JSON & Supabase metadata
+    storagePath = organizedRes.publicUrl;
+    publicUrl = organizedRes.rawUrl || organizedRes.publicUrl;
   } else {
-    // 2) Fallback to Supabase Storage (e.g., localhost dev server)
-    storagePath = buildUnifiedStoragePath(filename, TENANT_ID);
+    // Fallback to Supabase Storage when neither local sync nor GitHub Direct API succeeded
+    storagePath = buildUnifiedStoragePath(routed.sanitizedFilename, TENANT_ID);
     const { error: uploadErr } = await supabase.storage
       .from(UNIFIED_STORAGE_BUCKET)
       .upload(storagePath, params.file, {
@@ -418,7 +426,6 @@ export async function adminUploadAsset(params: {
     publicUrl = supabase.storage
       .from(UNIFIED_STORAGE_BUCKET)
       .getPublicUrl(storagePath).data.publicUrl;
-    localPath = `${UNIFIED_LOCAL_ASSET_PREFIX}${filename}`;
   }
 
   const { data: userData } = await supabase.auth.getUser();
@@ -441,19 +448,23 @@ export async function adminUploadAsset(params: {
   if (error) {
     if (storedInSupabase) {
       await supabase.storage.from(UNIFIED_STORAGE_BUCKET).remove([storagePath]);
+      throw error;
+    }
+    if (organizedRes && (organizedRes.localWritten || organizedRes.githubUploaded)) {
+      return registerAndReturnOrganizedAsset(organizedRes);
     }
     throw error;
   }
 
   registerUploadedAsset({
-    filename,
+    filename: routed.sanitizedFilename,
     storagePath,
     localPath,
     publicUrl,
     bytes: params.file.size,
     width: params.width,
     height: params.height,
-    compressed: params.ext === "webp",
+    compressed: cleanExt === "webp",
     uploadedAt: new Date().toISOString(),
   });
 

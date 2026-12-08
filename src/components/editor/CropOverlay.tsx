@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Text } from "react-native";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import type { SiteElement } from "@/lib/siteEditor/types";
 
 export function CropOverlay({
@@ -150,9 +151,24 @@ export function CropOverlay({
           boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)",
         }}
       >
-        <Text className="text-[10px] font-bold text-slate-600">
-          Crop {imgZoom.toFixed(1)}x
-        </Text>
+        <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+          <Text className="text-[10px] font-bold text-slate-600">Crop</Text>
+          <EditableNumberValue
+            value={Number(imgZoom.toFixed(1))}
+            min={1}
+            max={5}
+            step={0.1}
+            unit="x"
+            variant="light"
+            formatValue={(v) => v.toFixed(1)}
+            ariaLabel="Crop zoom multiplier"
+            onChange={(nextZ) => {
+              const z = clampZoom(nextZ);
+              setImgZoom(z);
+              onCommitCrop(focus, z);
+            }}
+          />
+        </div>
         <input
           type="range"
           min={100}

@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { updateArtboardInDoc } from "@/components/editor/editorHelpers";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import { useEditorStore } from "@/components/editor/useEditorStore";
@@ -67,7 +68,18 @@ export function GridRulersDrawer({ ctx }: DrawerProps) {
 
       {ab ? (
         <>
-          <DrawerSectionLabel>Grid Cell Size</DrawerSectionLabel>
+          <View className="flex-row items-center justify-between">
+            <DrawerSectionLabel>Grid Cell Size</DrawerSectionLabel>
+            <EditableNumberValue
+              value={gridSize}
+              min={4}
+              max={128}
+              step={1}
+              unit="px"
+              ariaLabel="Grid cell size"
+              onChange={(size) => patchGrid({ enabled: true, size })}
+            />
+          </View>
           <View className="flex-row flex-wrap gap-2">
             {GRID_SIZES.map((sz) => (
               <DrawerPillButton

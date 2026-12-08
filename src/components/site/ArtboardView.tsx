@@ -119,6 +119,40 @@ function getPublicAssetUrl(path: string): string {
   return resolveUnifiedAssetUrl(path) ?? path;
 }
 
+const loadedCustomFontUrls = new Set<string>();
+
+function ensureCustomFontFace(family: unknown, fontUrl: unknown): void {
+  if (
+    Platform.OS !== "web" ||
+    typeof document === "undefined" ||
+    typeof FontFace === "undefined" ||
+    typeof family !== "string" ||
+    typeof fontUrl !== "string"
+  ) {
+    return;
+  }
+  const cleanFamily = family.trim();
+  const cleanUrl = fontUrl.trim();
+  if (!cleanFamily || !cleanUrl) return;
+  const key = `${cleanFamily}::${cleanUrl}`;
+  if (loadedCustomFontUrls.has(key)) return;
+  loadedCustomFontUrls.add(key);
+  try {
+    const resolved = getPublicAssetUrl(cleanUrl);
+    const face = new FontFace(cleanFamily, `url("${resolved}")`);
+    void face
+      .load()
+      .then((loaded) => {
+        (document.fonts as unknown as { add: (f: FontFace) => void }).add(loaded);
+      })
+      .catch(() => {
+        loadedCustomFontUrls.delete(key);
+      });
+  } catch {
+    loadedCustomFontUrls.delete(key);
+  }
+}
+
 function computeCountdownUnit(
   targetIso: string,
   field: string
@@ -1672,6 +1706,7 @@ const ArtboardElementItem = React.memo(function ArtboardElementItem({
   const renderInner = () => {
     if (element.kind === "text") {
       if (isEditingText) return null;
+      ensureCustomFontFace(props.fontFamily, props.fontUrl);
       const fontEntry = resolveFontEntry(props.fontFamily);
       const fontSize = Number(props.fontSize ?? 18);
       const lineHeight = Number(props.lineHeight ?? 1.3) * fontSize;

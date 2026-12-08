@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 
 /**
  * Interactive Photoshop-grade Pixel Eraser & Restore Brush Modal.
@@ -490,9 +491,17 @@ export function PixelEraserModal({
 
         <View className="flex-row gap-3">
           <View className="flex-1 gap-1">
-            <View className="flex-row justify-between">
+            <View className="flex-row justify-between items-center">
               <Text className="text-[11px] font-bold text-[#94A3B8]">Brush Size</Text>
-              <Text className="text-[11px] font-black text-[#F8FAFC]">{brushSize}px</Text>
+              <EditableNumberValue
+                value={brushSize}
+                min={4}
+                max={120}
+                step={1}
+                unit="px"
+                ariaLabel="Eraser brush size"
+                onChange={setBrushSize}
+              />
             </View>
             <input
               type="range"
@@ -500,13 +509,21 @@ export function PixelEraserModal({
               max={120}
               value={brushSize}
               onChange={(e) => setBrushSize(Number(e.target.value))}
-              style={{ width: "100%" }}
+              style={{ width: "100%", accentColor: "#FFFFFF" }}
             />
           </View>
           <View className="flex-1 gap-1">
-            <View className="flex-row justify-between">
+            <View className="flex-row justify-between items-center">
               <Text className="text-[11px] font-bold text-[#94A3B8]">Hardness</Text>
-              <Text className="text-[11px] font-black text-[#F8FAFC]">{hardness}%</Text>
+              <EditableNumberValue
+                value={hardness}
+                min={10}
+                max={100}
+                step={1}
+                unit="%"
+                ariaLabel="Eraser brush hardness"
+                onChange={setHardness}
+              />
             </View>
             <input
               type="range"
@@ -514,7 +531,7 @@ export function PixelEraserModal({
               max={100}
               value={hardness}
               onChange={(e) => setHardness(Number(e.target.value))}
-              style={{ width: "100%" }}
+              style={{ width: "100%", accentColor: "#FFFFFF" }}
             />
           </View>
         </View>

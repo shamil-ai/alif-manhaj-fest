@@ -36,6 +36,18 @@ function sanitizeSlug(raw) {
   return clean || "home";
 }
 
+function sanitizeUploadRepoPath(rawRepoPath) {
+  const rel = String(rawRepoPath || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  const m = /^public\/uploads\/(images|fonts|icons|media)\/([a-zA-Z0-9._-]+)$/.exec(rel);
+  if (!m) return null;
+  const folder = m[1];
+  const filename = m[2];
+  if (!filename || filename === "." || filename === ".." || filename.includes("..")) {
+    return null;
+  }
+  return `public/uploads/${folder}/${filename}`;
+}
+
 async function runAutoGitPush(files, slug) {
   try {
     await execFileAsync("git", ["add", ...files], { cwd: PROJECT_ROOT });
@@ -90,7 +102,7 @@ const server = http.createServer((req, res) => {
     req.on("data", (chunk) => {
       if (aborted) return;
       body += chunk;
-      if (body.length > 12 * 1024 * 1024) {
+      if (body.length > 32 * 1024 * 1024) {
         aborted = true;
         body = "";
         sendJson(res, 413, { ok: false, error: "Payload too large" });
@@ -104,9 +116,21 @@ const server = http.createServer((req, res) => {
         const slug = sanitizeSlug(parsed.slug);
         const doc = parsed.doc;
         const snapshot = parsed.snapshot;
+        const assets = Array.isArray(parsed.assets) ? parsed.assets : [];
         const autoGitPush = Boolean(parsed.autoGitPush) || ENV_AUTO_GIT_PUSH;
 
         const written = [];
+        for (const asset of assets) {
+          if (!asset || typeof asset !== "object") continue;
+          const safeRepoPath = sanitizeUploadRepoPath(asset.repoPath);
+          const rawB64 = String(asset.contentBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+          if (!safeRepoPath || !rawB64) continue;
+          const absAssetPath = path.join(PROJECT_ROOT, safeRepoPath);
+          fs.mkdirSync(path.dirname(absAssetPath), { recursive: true });
+          fs.writeFileSync(absAssetPath, Buffer.from(rawB64, "base64"));
+          written.push(safeRepoPath);
+        }
+
         if (doc) {
           const pagePath = path.join(
             PROJECT_ROOT,

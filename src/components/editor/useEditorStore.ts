@@ -17,8 +17,12 @@ import {
 } from "@/lib/siteEditor/pages";
 import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import {
-  DEFAULT_TRIPLE_SYNC_STATUS,
   getBundledSiteDocFallback,
+  getInitialTripleSyncStatus,
+  getReadyGitHubStatus,
+  isValidGitHubToken,
+  isValidRepoFullName,
+  readGitHubSyncConfig,
   syncEditorStateToDevCode,
   type TripleSyncStatus,
 } from "@/lib/siteEditor/siteContentSync";
@@ -308,7 +312,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   lastSavedAt: null,
   saveError: null,
   conflict: false,
-  tripleSync: DEFAULT_TRIPLE_SYNC_STATUS,
+  tripleSync: getInitialTripleSyncStatus(),
   setTripleSync: (tripleSync) => set({ tripleSync }),
   clipboard: null,
   copiedStyle: null,
@@ -1002,6 +1006,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return false;
     }
 
+    const ghCfg = readGitHubSyncConfig();
+    const pendingGhStatus =
+      ghCfg.enabled &&
+      isValidRepoFullName(ghCfg.repoFullName) &&
+      isValidGitHubToken(ghCfg.token)
+        ? ({ state: "syncing", message: "Pushing to GitHub..." } as const)
+        : getReadyGitHubStatus(ghCfg);
+
     let activePageId =
       state.pageId && !state.pageId.startsWith("virtual_")
         ? state.pageId
@@ -1015,8 +1027,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         saveError: null,
         tripleSync: {
           supabase: { state: "syncing", message: "Connecting to Supabase..." },
-          localFile: { state: "syncing", message: "Syncing local files..." },
-          github: { state: "syncing", message: "Checking GitHub sync..." },
+          localFile: skipDevSync
+            ? get().tripleSync.localFile
+            : { state: "syncing", message: "Syncing local files..." },
+          github: skipDevSync ? get().tripleSync.github : pendingGhStatus,
         },
       });
       try {
@@ -1054,9 +1068,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             localFile: skipDevSync
               ? get().tripleSync.localFile
               : { state: "syncing", message: "Syncing local files..." },
-            github: skipDevSync
-              ? get().tripleSync.github
-              : { state: "syncing", message: "Checking GitHub sync..." },
+            github: skipDevSync ? get().tripleSync.github : pendingGhStatus,
           },
         });
         if (!skipDevSync) {
@@ -1080,8 +1092,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       saveError: null,
       tripleSync: {
         supabase: { state: "syncing", message: "Saving to Supabase..." },
-        localFile: { state: "syncing", message: "Syncing local files..." },
-        github: { state: "syncing", message: "Checking GitHub sync..." },
+        localFile: skipDevSync
+          ? get().tripleSync.localFile
+          : { state: "syncing", message: "Syncing local files..." },
+        github: skipDevSync ? get().tripleSync.github : pendingGhStatus,
       },
     });
     const snapshotJson = JSON.stringify(check.doc);
@@ -1128,15 +1142,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           // Non-fatal local snapshot error
         }
         if (!skipDevSync) {
-          void syncEditorStateToDevCode(state.currentSlug, check.doc).then((res) => {
-            set((cur) => ({
-              tripleSync: {
-                supabase: cur.tripleSync.supabase,
-                localFile: res.localFile,
-                github: res.github,
-              },
-            }));
-          });
+          void syncEditorStateToDevCode(state.currentSlug, check.doc)
+            .then((res) => {
+              set((cur) => ({
+                tripleSync: {
+                  supabase: cur.tripleSync.supabase,
+                  localFile: res.localFile,
+                  github: res.github,
+                },
+              }));
+            })
+            .catch((syncErr) => {
+              set((cur) => ({
+                tripleSync: {
+                  ...cur.tripleSync,
+                  github: {
+                    state: "error",
+                    message: extractStoreErrorMessage(syncErr, "GitHub sync failed"),
+                  },
+                },
+              }));
+            });
         }
         return true;
       } catch (err) {
@@ -1165,15 +1191,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             },
           });
           if (!skipDevSync) {
-            void syncEditorStateToDevCode(state.currentSlug, check.doc).then((res) => {
-              set((cur) => ({
-                tripleSync: {
-                  supabase: cur.tripleSync.supabase,
-                  localFile: res.localFile,
-                  github: res.github,
-                },
-              }));
-            });
+            void syncEditorStateToDevCode(state.currentSlug, check.doc)
+              .then((res) => {
+                set((cur) => ({
+                  tripleSync: {
+                    supabase: cur.tripleSync.supabase,
+                    localFile: res.localFile,
+                    github: res.github,
+                  },
+                }));
+              })
+              .catch((syncErr) => {
+                set((cur) => ({
+                  tripleSync: {
+                    ...cur.tripleSync,
+                    github: {
+                      state: "error",
+                      message: extractStoreErrorMessage(syncErr, "GitHub sync failed"),
+                    },
+                  },
+                }));
+              });
           }
         }
         return false;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { getEditorIconMeta } from "@/components/editor/editorIcons";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 
@@ -174,9 +175,20 @@ export function ColorPickerField({
 
       {Platform.OS === "web" && (
         <View className="flex-row items-center gap-2">
-          <Text className="text-[10px] font-bold text-[#A1A1AA] w-14">
-            Alpha {Math.round(parsed.alpha * 100)}%
-          </Text>
+          <View className="flex-row items-center gap-1 min-w-[68px]">
+            <Text className="text-[10px] font-bold text-[#A1A1AA]">Alpha</Text>
+            <EditableNumberValue
+              value={Math.round(parsed.alpha * 100)}
+              min={0}
+              max={100}
+              step={1}
+              unit="%"
+              ariaLabel="Color alpha percentage"
+              onChange={(nextPct) =>
+                applyColor(formatColorWithAlpha(parsed.hex, nextPct / 100))
+              }
+            />
+          </View>
           <input
             type="range"
             min={0}

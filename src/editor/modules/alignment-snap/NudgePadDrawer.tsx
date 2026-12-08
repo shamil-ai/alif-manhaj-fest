@@ -9,6 +9,7 @@ import {
 } from "@/components/editor/editorHelpers";
 import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import { useEditorStore } from "@/components/editor/useEditorStore";
+import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import {
   ArrowDown,
   ArrowLeft,
@@ -84,9 +85,36 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
       </View>
 
       <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-xs font-bold text-[#A1A1AA] tabular-nums">
-          Pos: {Math.round(displayX)}px, {Math.round(displayY)}px
-        </Text>
+        <View className="flex-row items-center gap-1">
+          <Text className="text-xs font-bold text-[#A1A1AA]">Pos:</Text>
+          <EditableNumberValue
+            value={Math.round(displayX)}
+            min={-1000}
+            max={2000}
+            step={1}
+            unit="px"
+            disabled={el.locked}
+            ariaLabel="Element X position"
+            onChange={(nextX) => {
+              const dx = Math.round(nextX - displayX);
+              if (dx !== 0) nudge(dx, 0);
+            }}
+          />
+          <Text className="text-xs font-bold text-[#A1A1AA]">,</Text>
+          <EditableNumberValue
+            value={Math.round(displayY)}
+            min={0}
+            max={4000}
+            step={1}
+            unit="px"
+            disabled={el.locked}
+            ariaLabel="Element Y position"
+            onChange={(nextY) => {
+              const dy = Math.round(nextY - displayY);
+              if (dy !== 0) nudge(0, dy);
+            }}
+          />
+        </View>
         <View className="flex-row gap-1.5">
           {STEP_OPTIONS.map((s) => (
             <DrawerPillButton
@@ -126,10 +154,16 @@ export function NudgePadDrawer({ ctx }: DrawerProps) {
             <ArrowLeft size={15} color="#FFFFFF" />
             <Text className="text-xs font-extrabold text-[#FFFFFF]">Left</Text>
           </Pressable>
-          <View className="w-16 min-h-[42px] rounded-xl border border-[#333333] bg-[#0A0A0A] items-center justify-center">
-            <Text className="text-[11px] font-black text-[#FFFFFF] tabular-nums">
-              {stepPx}px
-            </Text>
+          <View className="min-w-[64px] min-h-[42px] rounded-xl border border-[#333333] bg-[#0A0A0A] items-center justify-center px-1">
+            <EditableNumberValue
+              value={stepPx}
+              min={1}
+              max={100}
+              step={1}
+              unit="px"
+              ariaLabel="Nudge step pixels"
+              onChange={setStepPx}
+            />
           </View>
           <Pressable
             onPointerDown={(e) => e.stopPropagation()}

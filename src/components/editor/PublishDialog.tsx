@@ -26,8 +26,12 @@ import {
 } from "@/components/editor/icons";
 import type { SiteAssetRow, SiteDocument } from "@/lib/siteEditor/types";
 import {
+  getEnvGitHubStatus,
+  getReadyGitHubStatus,
   isLocalhostRuntime,
+  isValidGitHubToken,
   readGitHubSyncConfig,
+  resetGitHubSyncConfigToEnv,
   syncEditorStateToDevCode,
   writeGitHubSyncConfig,
   type GitHubSyncConfig,
@@ -231,16 +235,48 @@ export function PublishDialog({
   const [busy, setBusy] = useState(false);
   const [manualSyncBusy, setManualSyncBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [syncPanelOpen, setSyncPanelOpen] = useState(true);
+  const [envGh, setEnvGh] = useState(() => getEnvGitHubStatus());
   const [syncCfg, setSyncCfg] = useState<GitHubSyncConfig>(() =>
     readGitHubSyncConfig()
   );
+  const [syncPanelOpen, setSyncPanelOpen] = useState(() => {
+    const cfg = readGitHubSyncConfig();
+    return !(cfg.enabled && isValidGitHubToken(cfg.token));
+  });
 
-  const updateSyncCfg = (patch: Partial<GitHubSyncConfig>) => {
+  const updateSyncCfg = (
+    patch: Partial<GitHubSyncConfig>,
+    opts?: { explicitToggle?: boolean }
+  ) => {
     setSyncCfg((prev) => {
-      const next = { ...prev, ...patch };
-      writeGitHubSyncConfig(next);
+      const next: GitHubSyncConfig = {
+        ...prev,
+        ...patch,
+        source: "manual",
+      };
+      writeGitHubSyncConfig(next, opts);
+      const curTriple = useEditorStore.getState().tripleSync;
+      if (
+        curTriple.github.state === "idle" ||
+        curTriple.github.state === "skipped" ||
+        curTriple.github.message.startsWith("Ready")
+      ) {
+        setTripleSync({
+          ...curTriple,
+          github: getReadyGitHubStatus(next),
+        });
+      }
       return next;
+    });
+  };
+
+  const handleResetToEnv = () => {
+    const resetCfg = resetGitHubSyncConfigToEnv();
+    setSyncCfg(resetCfg);
+    const curTriple = useEditorStore.getState().tripleSync;
+    setTripleSync({
+      ...curTriple,
+      github: getReadyGitHubStatus(resetCfg),
     });
   };
 
@@ -249,13 +285,14 @@ export function PublishDialog({
     setManualSyncBusy(true);
     setError(null);
     const latestDoc = useEditorStore.getState().doc;
+    const activeGhCfg = readGitHubSyncConfig();
     try {
       setTripleSync({
         supabase: { state: "syncing", message: "Saving draft..." },
         localFile: { state: "syncing", message: "Syncing local files..." },
         github: {
-          state: syncCfg.enabled ? "syncing" : "skipped",
-          message: syncCfg.enabled ? "Pushing to GitHub..." : "Disabled",
+          state: activeGhCfg.enabled ? "syncing" : "skipped",
+          message: activeGhCfg.enabled ? "Pushing to GitHub..." : "Paused",
         },
       });
       let supabaseStatus: SyncTargetStatus;
@@ -283,7 +320,7 @@ export function PublishDialog({
         localFile: res.localFile,
         github: res.github,
       });
-      if (syncCfg.enabled && res.github.state === "error") {
+      if (activeGhCfg.enabled && res.github.state === "error") {
         setError(`GitHub Sync: ${res.github.message}`);
       }
     } catch (err) {
@@ -297,6 +334,11 @@ export function PublishDialog({
     if (!visible) return;
     setError(null);
     setAssetsError(null);
+    const nextEnv = getEnvGitHubStatus();
+    const nextCfg = readGitHubSyncConfig();
+    setEnvGh(nextEnv);
+    setSyncCfg(nextCfg);
+    setSyncPanelOpen(!(nextCfg.enabled && isValidGitHubToken(nextCfg.token)));
     adminListAssets()
       .then((list) => {
         setAssets(list);
@@ -327,6 +369,9 @@ export function PublishDialog({
       const idSet = new Set(assets.map((a) => a.id));
       refs.forEach((r) => {
         if (!r.needsAssetLookup) return;
+        if (r.path?.startsWith("/uploads/") || r.assetId?.startsWith("local_")) {
+          return;
+        }
         const hasPath = r.path ? pathSet.has(r.path) : true;
         const hasId = r.assetId ? idSet.has(r.assetId) : true;
         if (!hasPath || !hasId) {
@@ -417,14 +462,15 @@ export function PublishDialog({
     setBusy(true);
     setError(null);
     const latestDoc = useEditorStore.getState().doc;
+    const activeGhCfg = readGitHubSyncConfig();
 
     try {
       setTripleSync({
         supabase: { state: "syncing", message: "Publishing..." },
         localFile: { state: "syncing", message: "Writing local files..." },
         github: {
-          state: syncCfg.enabled ? "syncing" : "skipped",
-          message: syncCfg.enabled ? "Pushing to GitHub..." : "Disabled",
+          state: activeGhCfg.enabled ? "syncing" : "skipped",
+          message: activeGhCfg.enabled ? "Pushing to GitHub..." : "Paused",
         },
       });
 
@@ -510,7 +556,7 @@ export function PublishDialog({
       if (supabaseErrMsg) {
         errors.push(`Supabase: ${supabaseErrMsg}`);
       }
-      if (syncCfg.enabled && devRes.github.state === "error") {
+      if (activeGhCfg.enabled && devRes.github.state === "error") {
         errors.push(`GitHub: ${devRes.github.message}`);
       }
 
@@ -680,10 +726,12 @@ export function PublishDialog({
                     },
                     {
                       label: "GitHub",
-                      st: tripleSync?.github ?? {
-                        state: "idle",
-                        message: "Not configured",
-                      },
+                      st:
+                        tripleSync?.github &&
+                        tripleSync.github.state !== "idle" &&
+                        !tripleSync.github.message.startsWith("Ready")
+                          ? tripleSync.github
+                          : getReadyGitHubStatus(syncCfg),
                     },
                   ] as Array<{ label: string; st: SyncTargetStatus }>
                 ).map(({ label, st }) => {
@@ -729,61 +777,103 @@ export function PublishDialog({
                 })}
               </View>
 
+              {(envGh.configured || (syncCfg.enabled && isValidGitHubToken(syncCfg.token))) && (
+                <View className="flex-row items-center justify-between rounded-xl border border-white/25 bg-[#0A0A0A] px-3 py-2">
+                  <View className="flex-row items-center gap-2 flex-1 min-w-0">
+                    <CheckCircle size={13} color="#FFFFFF" />
+                    <Text className="text-xs font-extrabold text-white" numberOfLines={1}>
+                      {syncCfg.source === "env"
+                        ? "GitHub: Connected (.env.local)"
+                        : syncCfg.enabled
+                        ? "GitHub: Connected (Browser Config)"
+                        : "GitHub: Paused (.env.local)"}
+                    </Text>
+                  </View>
+                  <Text className="text-[10px] font-bold text-[#A1A1AA] ml-2">
+                    {syncCfg.repoFullName || envGh.repoFullName}:{syncCfg.branch || envGh.branch}
+                  </Text>
+                </View>
+              )}
+
               {syncPanelOpen && (
                 <View className="mt-1 pt-2.5 border-t border-[#262626] gap-2">
                   <Text className="text-[11px] text-[#A1A1AA]">
                     {isLocalhostRuntime()
-                      ? "Localhost detected: saves write src/data/synced-pages/<slug>.json via npm run dev:sync (port 4199) or Metro."
+                      ? "Localhost detected: saves write src/data/synced-pages/<slug>.json and public/uploads/... via npm run dev:sync (port 4199) or Metro."
                       : "Remote web detected: Local File sync runs on localhost; Direct GitHub Contents API works anywhere."}
                   </Text>
-                  <View className="flex-row items-center justify-between">
-                    <Text className="text-xs font-bold text-white">
-                      Enable GitHub Direct API Sync
-                    </Text>
-                    <Pressable
-                      onPress={() => updateSyncCfg({ enabled: !syncCfg.enabled })}
-                      className={`px-3 py-1 rounded-full border ${
-                        syncCfg.enabled
-                          ? "bg-white border-white"
-                          : "bg-[#0A0A0A] border-[#333333]"
-                      }`}
-                    >
-                      <Text
-                        className={`text-[11px] font-extrabold ${
-                          syncCfg.enabled ? "text-black" : "text-[#A1A1AA]"
-                        }`}
-                      >
-                        {syncCfg.enabled ? "ON" : "OFF"}
+
+                  <View className="gap-2">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <Text className="text-xs font-bold text-white">
+                        Enable GitHub Direct API Sync
                       </Text>
-                    </Pressable>
-                  </View>
-                  <View className="flex-row gap-2">
+                      <View className="flex-row items-center gap-1.5">
+                        {envGh.configured && syncCfg.source === "manual" && (
+                          <Pressable
+                            onPress={handleResetToEnv}
+                            className="px-2.5 py-1 rounded-full border border-[#333333] bg-[#0A0A0A]"
+                          >
+                            <Text className="text-[10px] font-bold text-[#A1A1AA]">
+                              Reset to .env.local
+                            </Text>
+                          </Pressable>
+                        )}
+                        <Pressable
+                          onPress={() =>
+                            updateSyncCfg(
+                              { enabled: !syncCfg.enabled },
+                              { explicitToggle: true }
+                            )
+                          }
+                          className={`px-3 py-1 rounded-full border ${
+                            syncCfg.enabled
+                              ? "bg-white border-white"
+                              : "bg-[#0A0A0A] border-[#333333]"
+                          }`}
+                        >
+                          <Text
+                            className={`text-[11px] font-extrabold ${
+                              syncCfg.enabled ? "text-black" : "text-[#A1A1AA]"
+                            }`}
+                          >
+                            {syncCfg.enabled ? "ON" : "OFF"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                    <View className="flex-row gap-2">
+                      <TextInput
+                        value={syncCfg.repoFullName}
+                        onChangeText={(v) => updateSyncCfg({ repoFullName: v })}
+                        placeholder="owner/repo"
+                        placeholderTextColor="#71717A"
+                        autoCapitalize="none"
+                        className="flex-1 min-h-[38px] rounded-xl border border-[#333333] bg-[#0A0A0A] px-2.5 text-xs text-white"
+                      />
+                      <TextInput
+                        value={syncCfg.branch}
+                        onChangeText={(v) => updateSyncCfg({ branch: v })}
+                        placeholder="Branch (main)"
+                        placeholderTextColor="#71717A"
+                        autoCapitalize="none"
+                        className="w-28 min-h-[38px] rounded-xl border border-[#333333] bg-[#0A0A0A] px-2.5 text-xs text-white"
+                      />
+                    </View>
                     <TextInput
-                      value={syncCfg.repoFullName}
-                      onChangeText={(v) => updateSyncCfg({ repoFullName: v })}
-                      placeholder="owner/repo"
+                      value={syncCfg.token}
+                      onChangeText={(v) => updateSyncCfg({ token: v })}
+                      placeholder={
+                        envGh.configured
+                          ? "GitHub Token loaded from .env.local (clear to reset)"
+                          : "GitHub Personal Access Token (or set VITE_GITHUB_TOKEN in .env.local)"
+                      }
                       placeholderTextColor="#71717A"
+                      secureTextEntry
                       autoCapitalize="none"
-                      className="flex-1 min-h-[38px] rounded-xl border border-[#333333] bg-[#0A0A0A] px-2.5 text-xs text-white"
-                    />
-                    <TextInput
-                      value={syncCfg.branch}
-                      onChangeText={(v) => updateSyncCfg({ branch: v })}
-                      placeholder="Branch (main)"
-                      placeholderTextColor="#71717A"
-                      autoCapitalize="none"
-                      className="w-28 min-h-[38px] rounded-xl border border-[#333333] bg-[#0A0A0A] px-2.5 text-xs text-white"
+                      className="min-h-[38px] rounded-xl border border-[#333333] bg-[#0A0A0A] px-2.5 text-xs text-white"
                     />
                   </View>
-                  <TextInput
-                    value={syncCfg.token}
-                    onChangeText={(v) => updateSyncCfg({ token: v })}
-                    placeholder="GitHub Personal Access Token (stored only in this browser)"
-                    placeholderTextColor="#71717A"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    className="min-h-[38px] rounded-xl border border-[#333333] bg-[#0A0A0A] px-2.5 text-xs text-white"
-                  />
                   {isLocalhostRuntime() && (
                     <View className="flex-row items-center justify-between">
                       <Text className="text-xs font-semibold text-[#A1A1AA]">

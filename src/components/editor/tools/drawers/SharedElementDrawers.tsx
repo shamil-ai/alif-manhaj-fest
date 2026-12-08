@@ -147,6 +147,59 @@ export function PositionDrawer({ ctx }: DrawerProps) {
           />
         </View>
       </View>
+
+      {!wholeGroup && (
+        <View className="flex-row gap-2">
+          <View className="flex-1">
+            <DrawerStepper
+              label="W"
+              value={Math.round(el.w)}
+              min={16}
+              max={2400}
+              unit="px"
+              onChange={(w) => {
+                const nextW = Math.max(16, Math.round(w));
+                ctx.commit(
+                  "Resize width",
+                  (d) =>
+                    updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
+                      ...cur,
+                      w: nextW,
+                      h: ctx.keepRatio
+                        ? Math.max(16, Math.round((cur.h * nextW) / Math.max(1, cur.w)))
+                        : cur.h,
+                    })),
+                  `pos_w_${el.id}`
+                );
+              }}
+            />
+          </View>
+          <View className="flex-1">
+            <DrawerStepper
+              label="H"
+              value={Math.round(el.h)}
+              min={16}
+              max={2400}
+              unit="px"
+              onChange={(h) => {
+                const nextH = Math.max(16, Math.round(h));
+                ctx.commit(
+                  "Resize height",
+                  (d) =>
+                    updateElementInDoc(d, sec.id, ctx.breakpoint, el.id, (cur) => ({
+                      ...cur,
+                      h: nextH,
+                      w: ctx.keepRatio
+                        ? Math.max(16, Math.round((cur.w * nextH) / Math.max(1, cur.h)))
+                        : cur.w,
+                    })),
+                  `pos_h_${el.id}`
+                );
+              }}
+            />
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -306,7 +359,7 @@ export function RotateDrawer({ ctx }: DrawerProps) {
         min={-180}
         max={180}
         step={5}
-        unit="deg"
+        unit="°"
         onChange={(rotation) => setRotation(rotation, `rotate_${el.id}`)}
       />
       <View className="flex-row flex-wrap gap-2">

@@ -1,5 +1,6 @@
 node_modules/
 .expo/
+dist
 dist/
 web-build/
 .env
@@ -35,3 +36,4 @@ photos bg/
 poster model/
 bg/
 .asset_fix_backups/
+*.bak
