@@ -58,6 +58,9 @@ export interface SelectedHtmlElementInfo {
   target?: string;
   lrRaw?: string;
   animRaw?: string;
+  keyframesRaw?: string;
+  pathRaw?: string;
+  fxRaw?: string;
   formatBadge?: string;
   inlineStyle: HtmlElementStyleState;
   computedStyle: Required<
@@ -138,6 +141,9 @@ export type HtmlElementMutation =
     }
   | { type: "set-lr"; lrRaw: string }
   | { type: "set-anim"; animRaw: string; cssClass?: string }
+  | { type: "set-keyframes"; keyframesRaw: string }
+  | { type: "set-path"; pathRaw: string }
+  | { type: "set-fx"; fxRaw: string }
   | { type: "add-adj-layer"; lrRaw?: string; scope?: "page" | "layer" }
   | { type: "move-order"; targetEid: string; position: "before" | "after" }
   | { type: "move-sibling"; direction: "up" | "down" }
@@ -231,10 +237,19 @@ function serializeHtmlDocument(doc: Document): string {
     if (origHtml !== null) el.innerHTML = origHtml;
     el.removeAttribute("data-alif-anim-orig-html");
   });
-  doc.querySelectorAll("[data-alif-editor-base], [data-alif-editor-ui], [data-alif-lr-svg], #alif-anim-styles").forEach((n) => n.remove());
+  doc.querySelectorAll("[data-alif-path-orig-html]").forEach((el) => {
+    const origHtml = el.getAttribute("data-alif-path-orig-html");
+    if (origHtml !== null) el.innerHTML = origHtml;
+    el.removeAttribute("data-alif-path-orig-html");
+  });
   doc
     .querySelectorAll(
-      "[data-alif-eid], [data-alif-selected], [data-alif-hover], [data-alif-lr-fid], [data-alif-anim-bound], [contenteditable]"
+      "[data-alif-editor-base], [data-alif-editor-ui], [data-alif-lr-svg], [data-alif-fx-canvas], #alif-anim-styles"
+    )
+    .forEach((n) => n.remove());
+  doc
+    .querySelectorAll(
+      "[data-alif-eid], [data-alif-selected], [data-alif-hover], [data-alif-lr-fid], [data-alif-anim-bound], [data-alif-fx-bound], [contenteditable]"
     )
     .forEach((el) => {
       el.removeAttribute("data-alif-eid");
@@ -242,12 +257,13 @@ function serializeHtmlDocument(doc: Document): string {
       el.removeAttribute("data-alif-hover");
       el.removeAttribute("data-alif-lr-fid");
       el.removeAttribute("data-alif-anim-bound");
+      el.removeAttribute("data-alif-fx-bound");
       el.removeAttribute("contenteditable");
       el.classList?.remove("alif-anim-play", "alif-anim-wait");
     });
 
-  // Auto-link js/animation-runtime.js into <head> whenever any element carries data-alif-anim
-  const hasAnim = Boolean(doc.querySelector("[data-alif-anim]"));
+  // Auto-link js/animation-runtime.js into <head> whenever any element carries data-alif-anim, data-alif-keyframes, or data-alif-path
+  const hasAnim = Boolean(doc.querySelector("[data-alif-anim], [data-alif-keyframes], [data-alif-path]"));
   const existingAnimRuntime = doc.querySelector('script[src*="animation-runtime.js"]');
   if (hasAnim && !existingAnimRuntime && doc.head) {
     const s = doc.createElement("script");
@@ -256,6 +272,18 @@ function serializeHtmlDocument(doc: Document): string {
     doc.head.appendChild(s);
   } else if (!hasAnim && existingAnimRuntime) {
     existingAnimRuntime.remove();
+  }
+
+  // Auto-link js/webgl-effects-runtime.js whenever any element carries data-alif-fx
+  const hasFx = Boolean(doc.querySelector("[data-alif-fx]"));
+  const existingFxRuntime = doc.querySelector('script[src*="webgl-effects-runtime.js"]');
+  if (hasFx && !existingFxRuntime && doc.head) {
+    const s = doc.createElement("script");
+    s.setAttribute("src", "js/webgl-effects-runtime.js");
+    s.setAttribute("defer", "");
+    doc.head.appendChild(s);
+  } else if (!hasFx && existingFxRuntime) {
+    existingFxRuntime.remove();
   }
 
   // Auto-link js/lightroom-runtime.js whenever any element carries data-alif-lr
@@ -497,6 +525,9 @@ export function extractElementInfoFromDom(
     target: tagName === "A" ? el.getAttribute("target") || "" : undefined,
     lrRaw: el.getAttribute("data-alif-lr") || "",
     animRaw: el.getAttribute("data-alif-anim") || "",
+    keyframesRaw: el.getAttribute("data-alif-keyframes") || "",
+    pathRaw: el.getAttribute("data-alif-path") || "",
+    fxRaw: el.getAttribute("data-alif-fx") || "",
     formatBadge,
     inlineStyle: {
       color: htmlEl.style?.color || undefined,
@@ -892,6 +923,27 @@ export function applyHtmlMutation(
           htmlTarget.style.removeProperty("--alif-delay");
           htmlTarget.style.removeProperty("--alif-ease");
         }
+      }
+      break;
+    }
+    case "set-keyframes": {
+      if (target) {
+        if (mutation.keyframesRaw) target.setAttribute("data-alif-keyframes", mutation.keyframesRaw);
+        else target.removeAttribute("data-alif-keyframes");
+      }
+      break;
+    }
+    case "set-path": {
+      if (target) {
+        if (mutation.pathRaw) target.setAttribute("data-alif-path", mutation.pathRaw);
+        else target.removeAttribute("data-alif-path");
+      }
+      break;
+    }
+    case "set-fx": {
+      if (target) {
+        if (mutation.fxRaw) target.setAttribute("data-alif-fx", mutation.fxRaw);
+        else target.removeAttribute("data-alif-fx");
       }
       break;
     }

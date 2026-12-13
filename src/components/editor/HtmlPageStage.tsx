@@ -23,6 +23,27 @@ import {
   stopAnimationOnDomElement,
 } from "@/lib/siteEditor/animationRegistry";
 import {
+  applyInterpolatedFrameToDom,
+  createDefaultKeyframeTimeline,
+  evaluateTimelineAtProgress,
+  parseKeyframeTimeline,
+  playKeyframeTimelineOnDom,
+  serializeKeyframeTimeline,
+  stopKeyframeTimelineOnDom,
+  type KeyframeProps,
+} from "@/lib/siteEditor/keyframeEngine";
+import {
+  buildMotionPathSvgPoints,
+  parseMotionPathConfig,
+  playMotionPathOnDom,
+  stopMotionPathOnDom,
+} from "@/lib/siteEditor/motionPathEngine";
+import {
+  parseImageFxConfig,
+  playWebglImageFxOnDom,
+  stopWebglImageFxOnDom,
+} from "@/lib/siteEditor/webglImageEffects";
+import {
   ChevronDown,
   ChevronUp,
   Copy,
@@ -146,6 +167,27 @@ function applyMutationToLiveDomElement(
       liveEl.removeAttribute("data-alif-anim");
       stopAnimationOnDomElement(liveEl);
     }
+  } else if (mut.type === "set-keyframes") {
+    if (mut.keyframesRaw) liveEl.setAttribute("data-alif-keyframes", mut.keyframesRaw);
+    else {
+      liveEl.removeAttribute("data-alif-keyframes");
+      stopKeyframeTimelineOnDom(liveEl);
+    }
+  } else if (mut.type === "set-path") {
+    if (mut.pathRaw) liveEl.setAttribute("data-alif-path", mut.pathRaw);
+    else {
+      liveEl.removeAttribute("data-alif-path");
+      stopMotionPathOnDom(liveEl);
+    }
+  } else if (mut.type === "set-fx") {
+    if (mut.fxRaw) {
+      liveEl.setAttribute("data-alif-fx", mut.fxRaw);
+      const fxCfg = parseImageFxConfig(mut.fxRaw);
+      if (fxCfg) playWebglImageFxOnDom(doc, liveEl, fxCfg);
+    } else {
+      liveEl.removeAttribute("data-alif-fx");
+      stopWebglImageFxOnDom(liveEl);
+    }
   } else if (mut.type === "set-text") {
     writeEditableTextWithNewlines(liveEl, mut.text);
   } else if (mut.type === "set-image") {
@@ -265,6 +307,9 @@ export function HtmlPageStage({
   const lrBypassCompare = useEditorStore((s) => s.lrBypassCompare);
   const htmlAnimMotionBoxActive = useEditorStore((s) => s.htmlAnimMotionBoxActive);
   const htmlAnimPreviewRequest = useEditorStore((s) => s.htmlAnimPreviewRequest);
+  const htmlKeyframeScrubRequest = useEditorStore((s) => s.htmlKeyframeScrubRequest);
+  const htmlKeyframePlayRequest = useEditorStore((s) => s.htmlKeyframePlayRequest);
+  const setKfPlayheadPct = useEditorStore((s) => s.setKfPlayheadPct);
   const setHtmlLayerThumbnails = useEditorStore((s) => s.setHtmlLayerThumbnails);
   const lastHtmlMutation = useEditorStore((s) => s.lastHtmlMutation);
   const viewportWidth = useEditorStore((s) => s.viewportWidth);
@@ -393,6 +438,63 @@ export function HtmlPageStage({
       setAnimPreviewActive(false);
     }
   }, [htmlAnimPreviewRequest]);
+
+  // Execute live Keyframe Timeline scrub preview
+  useEffect(() => {
+    if (!htmlKeyframeScrubRequest) return;
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc) return;
+    const targetEl = doc.querySelector(
+      `[data-alif-eid="${htmlKeyframeScrubRequest.eid}"]`
+    ) as HTMLElement | null;
+    if (!targetEl) return;
+    stopKeyframeTimelineOnDom(targetEl);
+    const cfg = parseKeyframeTimeline(htmlKeyframeScrubRequest.keyframesRaw);
+    if (cfg) {
+      applyInterpolatedFrameToDom(targetEl, cfg, htmlKeyframeScrubRequest.progress01);
+      requestAnimationFrame(measureSelectedBox);
+    }
+  }, [htmlKeyframeScrubRequest, measureSelectedBox]);
+
+  // Execute live Keyframe Timeline & Motion Path playback
+  useEffect(() => {
+    if (!htmlKeyframePlayRequest) return;
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc) return;
+    const targetEl = doc.querySelector(
+      `[data-alif-eid="${htmlKeyframePlayRequest.eid}"]`
+    ) as HTMLElement | null;
+    if (!targetEl) return;
+
+    if (htmlKeyframePlayRequest.action !== "play") {
+      stopKeyframeTimelineOnDom(targetEl);
+      stopMotionPathOnDom(targetEl);
+      setAnimPreviewActive(false);
+      return;
+    }
+
+    setAnimPreviewActive(true);
+    if (htmlKeyframePlayRequest.pathRaw) {
+      const pathCfg = parseMotionPathConfig(htmlKeyframePlayRequest.pathRaw);
+      if (pathCfg) {
+        playMotionPathOnDom(doc, targetEl, pathCfg);
+      }
+    }
+    if (htmlKeyframePlayRequest.keyframesRaw) {
+      const kfCfg = parseKeyframeTimeline(htmlKeyframePlayRequest.keyframesRaw);
+      if (kfCfg) {
+        playKeyframeTimelineOnDom(
+          targetEl,
+          kfCfg,
+          (pct) => {
+            setKfPlayheadPct(pct);
+            requestAnimationFrame(measureSelectedBox);
+          },
+          () => setAnimPreviewActive(false)
+        );
+      }
+    }
+  }, [htmlKeyframePlayRequest, measureSelectedBox, setKfPlayheadPct]);
 
   // Refresh srcDoc only when HTML changes externally (page switch, undo/redo, structural mutation, previewMode)
   useEffect(() => {
@@ -921,12 +1023,41 @@ export function HtmlPageStage({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       if (lastDx !== 0 || lastDy !== 0) {
-        applyLiveDomMutation(selectedHtmlElement.eid, "Move element", {
-          type: "set-style",
-          style: {
-            transform: `translate(${base.x + lastDx}px, ${base.y + lastDy}px)`,
-          },
-        });
+        const nextX = base.x + lastDx;
+        const nextY = base.y + lastDy;
+        const st = useEditorStore.getState();
+        if (st.kfAutoKey && (st.htmlAnimMotionBoxActive || selectedHtmlElement.keyframesRaw)) {
+          const kfCfg =
+            parseKeyframeTimeline(selectedHtmlElement.keyframesRaw) ||
+            createDefaultKeyframeTimeline();
+          const pct = Math.round(st.kfPlayheadPct);
+          const idx = kfCfg.keyframes.findIndex((k) => Math.abs(k.timePct - pct) <= 1.8);
+          const interp = evaluateTimelineAtProgress(kfCfg, pct / 100);
+          const patchProps: KeyframeProps = { ...interp, x: nextX, y: nextY };
+          if (idx >= 0) {
+            kfCfg.keyframes[idx] = { ...kfCfg.keyframes[idx], props: { ...kfCfg.keyframes[idx].props, x: nextX, y: nextY } };
+          } else {
+            kfCfg.keyframes.push({
+              id: `kf-${Date.now().toString(36)}`,
+              timePct: pct,
+              easing: "ease-out",
+              bezier: [0.22, 1, 0.36, 1],
+              props: patchProps,
+            });
+            kfCfg.keyframes.sort((a, b) => a.timePct - b.timePct);
+          }
+          applyLiveDomMutation(selectedHtmlElement.eid, "Auto-key move", {
+            type: "set-keyframes",
+            keyframesRaw: serializeKeyframeTimeline(kfCfg),
+          });
+        } else {
+          applyLiveDomMutation(selectedHtmlElement.eid, "Move element", {
+            type: "set-style",
+            style: {
+              transform: `translate(${nextX}px, ${nextY}px)`,
+            },
+          });
+        }
       }
     };
 
@@ -976,10 +1107,36 @@ export function HtmlPageStage({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       if (finalW !== startW || finalH !== startH) {
-        applyLiveDomMutation(selectedHtmlElement.eid, "Resize element", {
-          type: "set-style",
-          style: { width: `${finalW}px`, height: `${finalH}px` },
-        });
+        const st = useEditorStore.getState();
+        if (st.kfAutoKey && (st.htmlAnimMotionBoxActive || selectedHtmlElement.keyframesRaw)) {
+          const kfCfg =
+            parseKeyframeTimeline(selectedHtmlElement.keyframesRaw) ||
+            createDefaultKeyframeTimeline();
+          const pct = Math.round(st.kfPlayheadPct);
+          const idx = kfCfg.keyframes.findIndex((k) => Math.abs(k.timePct - pct) <= 1.8);
+          const interp = evaluateTimelineAtProgress(kfCfg, pct / 100);
+          if (idx >= 0) {
+            kfCfg.keyframes[idx] = { ...kfCfg.keyframes[idx], props: { ...kfCfg.keyframes[idx].props, width: finalW, height: finalH } };
+          } else {
+            kfCfg.keyframes.push({
+              id: `kf-${Date.now().toString(36)}`,
+              timePct: pct,
+              easing: "ease-out",
+              bezier: [0.22, 1, 0.36, 1],
+              props: { ...interp, width: finalW, height: finalH },
+            });
+            kfCfg.keyframes.sort((a, b) => a.timePct - b.timePct);
+          }
+          applyLiveDomMutation(selectedHtmlElement.eid, "Auto-key resize", {
+            type: "set-keyframes",
+            keyframesRaw: serializeKeyframeTimeline(kfCfg),
+          });
+        } else {
+          applyLiveDomMutation(selectedHtmlElement.eid, "Resize element", {
+            type: "set-style",
+            style: { width: `${finalW}px`, height: `${finalH}px` },
+          });
+        }
       }
     };
 
@@ -1303,9 +1460,38 @@ export function HtmlPageStage({
                 zIndex: 20,
               }}
             >
-              {/* Cyan Motion Trail Preview Streaks when Animations active/previewing */}
+              {/* Cyan Motion Trail Preview Streaks & Motion Path Overlay when Animations active/previewing */}
               {(animPreviewActive || htmlAnimMotionBoxActive) && (
                 <>
+                  {selectedHtmlElement.pathRaw && (() => {
+                    const pCfg = parseMotionPathConfig(selectedHtmlElement.pathRaw);
+                    if (!pCfg) return null;
+                    return (
+                      <svg
+                        viewBox="0 0 260 180"
+                        style={{
+                          position: "absolute",
+                          left: "50%",
+                          top: "50%",
+                          width: 260 * zoom,
+                          height: 180 * zoom,
+                          transform: "translate(-50%, -50%)",
+                          pointerEvents: "none",
+                          overflow: "visible",
+                        }}
+                      >
+                        <path
+                          d={buildMotionPathSvgPoints(pCfg)}
+                          stroke="#F59E0B"
+                          strokeWidth="2"
+                          strokeDasharray="5 4"
+                          fill="none"
+                          opacity="0.85"
+                        />
+                        <circle cx="130" cy="90" r="4" fill="#22D3EE" />
+                      </svg>
+                    );
+                  })()}
                   <svg
                     width={28}
                     height={Math.max(24, Math.min(60, selectionRect.height))}

@@ -179,6 +179,16 @@ export interface EditorState {
   lrBypassCompare: boolean;
   htmlAnimMotionBoxActive: boolean;
   htmlAnimPreviewRequest: { eid: string | "all"; animRaw?: string; ts: number } | null;
+  htmlKeyframeScrubRequest: { eid: string; progress01: number; keyframesRaw: string; ts: number } | null;
+  htmlKeyframePlayRequest: {
+    eid: string;
+    keyframesRaw?: string;
+    pathRaw?: string;
+    action: "play" | "pause" | "stop";
+    ts: number;
+  } | null;
+  kfPlayheadPct: number;
+  kfAutoKey: boolean;
   htmlLayerActionRequest: {
     action: "adjust" | "replace-image" | "edit-text" | "transform" | "add-image";
     eid?: string;
@@ -272,6 +282,14 @@ export interface EditorState {
   setLrBypassCompare: (bypass: boolean) => void;
   setHtmlAnimMotionBoxActive: (active: boolean) => void;
   requestHtmlAnimPreview: (eid: string | "all", animRaw?: string) => void;
+  requestHtmlKeyframeScrub: (eid: string, progress01: number, keyframesRaw: string) => void;
+  requestHtmlKeyframePlay: (
+    eid: string,
+    action: "play" | "pause" | "stop",
+    opts?: { keyframesRaw?: string; pathRaw?: string }
+  ) => void;
+  setKfPlayheadPct: (pct: number) => void;
+  setKfAutoKey: (v: boolean) => void;
   requestHtmlLayerAction: (
     action: "adjust" | "replace-image" | "edit-text" | "transform" | "add-image",
     eid?: string
@@ -385,6 +403,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   lrBypassCompare: false,
   htmlAnimMotionBoxActive: false,
   htmlAnimPreviewRequest: null,
+  htmlKeyframeScrubRequest: null,
+  htmlKeyframePlayRequest: null,
+  kfPlayheadPct: 0,
+  kfAutoKey: true,
   htmlLayerActionRequest: null,
   lastHtmlMutation: null,
   doc: { schema: 1, sections: [] },
@@ -1344,6 +1366,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   requestHtmlAnimPreview: (eid, animRaw) =>
     set({ htmlAnimPreviewRequest: { eid, animRaw, ts: Date.now() } }),
+
+  requestHtmlKeyframeScrub: (eid, progress01, keyframesRaw) =>
+    set({ htmlKeyframeScrubRequest: { eid, progress01, keyframesRaw, ts: Date.now() } }),
+
+  requestHtmlKeyframePlay: (eid, action, opts) =>
+    set({
+      htmlKeyframePlayRequest: {
+        eid,
+        action,
+        keyframesRaw: opts?.keyframesRaw,
+        pathRaw: opts?.pathRaw,
+        ts: Date.now(),
+      },
+    }),
+
+  setKfPlayheadPct: (kfPlayheadPct) => set({ kfPlayheadPct }),
+
+  setKfAutoKey: (kfAutoKey) => set({ kfAutoKey }),
 
   requestHtmlLayerAction: (action, eid) =>
     set({ htmlLayerActionRequest: { action, eid, ts: Date.now() } }),

@@ -1,12 +1,38 @@
+import {
+  ADVANCED_TEXT_PRESETS,
+  playAdvancedTextAnimation,
+} from "@/lib/siteEditor/advancedTextAnimations";
+import {
+  WEBGL_FX_ID_SET,
+  WEBGL_IMAGE_PRESETS,
+  playWebglImageFxOnDom,
+  stopWebglImageFxOnDom,
+} from "@/lib/siteEditor/webglImageEffects";
+
 export type AnimationCategory =
   | "entrance"
   | "classic"
   | "text"
   | "scroll"
   | "image"
-  | "interactive";
+  | "interactive"
+  | "kinetic-text"
+  | "letter-fx"
+  | "word-fx"
+  | "fx-cinematic"
+  | "fx-creative"
+  | "fx-interactive"
+  | "fx-artistic"
+  | "fx-webgl3d"
+  | "fx-transitions";
 
-export type AnimationTrigger = "load" | "scroll" | "hover" | "click";
+export type AnimationTrigger =
+  | "load"
+  | "scroll"
+  | "scroll-scrub"
+  | "hover"
+  | "click"
+  | "cursor";
 
 export type AnimationEasingId =
   | "ease-out"
@@ -22,6 +48,12 @@ export interface ElementAnimationConfig {
   trigger: AnimationTrigger;
   easing: AnimationEasingId;
   once: boolean;
+  intensity?: number;
+  speed?: number;
+  dirX?: number;
+  dirY?: number;
+  dirZ?: number;
+  customBezier?: [number, number, number, number];
 }
 
 export interface AnimationPresetDef {
@@ -42,10 +74,19 @@ export const ANIMATION_CATEGORIES: {
   id: AnimationCategory | "all";
   label: string;
 }[] = [
-  { id: "all", label: "All (84)" },
+  { id: "all", label: "All" },
   { id: "entrance", label: "Entrance" },
   { id: "classic", label: "Classic" },
-  { id: "text", label: "Text Effects" },
+  { id: "kinetic-text", label: "Kinetic Text" },
+  { id: "letter-fx", label: "Letters" },
+  { id: "word-fx", label: "Words" },
+  { id: "fx-cinematic", label: "Cinematic Img" },
+  { id: "fx-creative", label: "Creative Img" },
+  { id: "fx-interactive", label: "Interactive Img" },
+  { id: "fx-artistic", label: "Artistic Img" },
+  { id: "fx-webgl3d", label: "3D WebGL" },
+  { id: "fx-transitions", label: "Transitions" },
+  { id: "text", label: "Basic Text" },
   { id: "scroll", label: "Scroll Trigger" },
   { id: "image", label: "Image & Photo" },
   { id: "interactive", label: "Hover & Loop" },
@@ -54,8 +95,10 @@ export const ANIMATION_CATEGORIES: {
 export const TRIGGER_OPTIONS: { id: AnimationTrigger; label: string }[] = [
   { id: "load", label: "On Entrance (Load)" },
   { id: "scroll", label: "On Scroll (View)" },
+  { id: "scroll-scrub", label: "Scroll-Scrub (Sync)" },
   { id: "hover", label: "On Hover" },
   { id: "click", label: "On Click" },
+  { id: "cursor", label: "Cursor / Touch Track" },
 ];
 
 export const EASING_OPTIONS: {
@@ -67,10 +110,16 @@ export const EASING_OPTIONS: {
   { id: "elastic", label: "Elastic Spring", css: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
   { id: "bounce", label: "Playful Bounce", css: "cubic-bezier(0.25, 1.85, 0.5, 0.92)" },
   { id: "linear", label: "Linear", css: "linear" },
-  { id: "bezier", label: "Cubic-Bezier", css: "cubic-bezier(0.65, 0, 0.35, 1)" },
+  { id: "bezier", label: "Custom Cubic-Bezier", css: "cubic-bezier(0.65, 0, 0.35, 1)" },
 ];
 
-export function resolveEasingCss(id: AnimationEasingId | string | undefined): string {
+export function resolveEasingCss(
+  id: AnimationEasingId | string | undefined,
+  customBezier?: [number, number, number, number]
+): string {
+  if (id === "bezier" && customBezier && customBezier.length === 4) {
+    return `cubic-bezier(${customBezier.map((n) => Number(n.toFixed(2))).join(", ")})`;
+  }
   return EASING_OPTIONS.find((e) => e.id === id)?.css || EASING_OPTIONS[0].css;
 }
 
@@ -459,7 +508,7 @@ const RAW_SPECS: RawSpec[] = [
   { id: "press-tactile", name: "Tactile Press", description: "Physical button click press", category: "interactive", defaultTrigger: "click", defaultDuration: 0.35 },
 ];
 
-export const ANIMATION_PRESETS: AnimationPresetDef[] = RAW_SPECS.map((spec) => {
+const BASE_ANIMATION_PRESETS: AnimationPresetDef[] = RAW_SPECS.map((spec) => {
   const defaultTrigger: AnimationTrigger =
     spec.defaultTrigger ||
     (spec.category === "scroll"
@@ -472,7 +521,7 @@ export const ANIMATION_PRESETS: AnimationPresetDef[] = RAW_SPECS.map((spec) => {
     name: spec.name,
     description: spec.description,
     category: spec.category,
-    triggerOptions: ["load", "scroll", "hover", "click"],
+    triggerOptions: ["load", "scroll", "scroll-scrub", "hover", "click"],
     defaultTrigger,
     defaultDuration: spec.defaultDuration ?? 0.75,
     defaultDelay: 0,
@@ -482,9 +531,23 @@ export const ANIMATION_PRESETS: AnimationPresetDef[] = RAW_SPECS.map((spec) => {
   };
 });
 
+export const ANIMATION_PRESETS: AnimationPresetDef[] = [
+  ...BASE_ANIMATION_PRESETS,
+  ...ADVANCED_TEXT_PRESETS,
+  ...WEBGL_IMAGE_PRESETS,
+];
+
+const PRESET_BY_ID = new Map<string, AnimationPresetDef>(
+  ANIMATION_PRESETS.map((p) => [p.id, p])
+);
+
 export function getAnimationPreset(id: string | undefined | null): AnimationPresetDef | undefined {
   if (!id) return undefined;
-  return ANIMATION_PRESETS.find((a) => a.id === id);
+  return PRESET_BY_ID.get(id);
+}
+
+export function isWebglImagePreset(id: string | undefined | null): boolean {
+  return Boolean(id && WEBGL_FX_ID_SET.has(id));
 }
 
 export function createDefaultAnimationConfig(id: string): ElementAnimationConfig {
@@ -496,6 +559,11 @@ export function createDefaultAnimationConfig(id: string): ElementAnimationConfig
     trigger: preset?.defaultTrigger ?? "load",
     easing: preset?.defaultEasing ?? "ease-out",
     once: true,
+    intensity: 1,
+    speed: 1,
+    dirX: 0,
+    dirY: 0,
+    dirZ: 1,
   };
 }
 
@@ -506,17 +574,19 @@ export function parseAnimationConfig(raw: string | null | undefined): ElementAni
     if (!parsed || typeof parsed.id !== "string" || !getAnimationPreset(parsed.id)) {
       return null;
     }
+    const validTriggers: AnimationTrigger[] = [
+      "load",
+      "scroll",
+      "scroll-scrub",
+      "hover",
+      "click",
+      "cursor",
+    ];
     return {
       id: parsed.id,
-      duration: typeof parsed.duration === "number" ? Math.max(0.1, Math.min(5, parsed.duration)) : 0.75,
-      delay: typeof parsed.delay === "number" ? Math.max(0, Math.min(3, parsed.delay)) : 0,
-      trigger:
-        parsed.trigger === "scroll" ||
-        parsed.trigger === "hover" ||
-        parsed.trigger === "click" ||
-        parsed.trigger === "load"
-          ? parsed.trigger
-          : "load",
+      duration: typeof parsed.duration === "number" ? Math.max(0.1, Math.min(10, parsed.duration)) : 0.75,
+      delay: typeof parsed.delay === "number" ? Math.max(0, Math.min(5, parsed.delay)) : 0,
+      trigger: validTriggers.includes(parsed.trigger) ? parsed.trigger : "load",
       easing:
         parsed.easing === "elastic" ||
         parsed.easing === "bounce" ||
@@ -526,6 +596,15 @@ export function parseAnimationConfig(raw: string | null | undefined): ElementAni
           ? parsed.easing
           : "ease-out",
       once: parsed.once !== false,
+      intensity: typeof parsed.intensity === "number" ? Math.max(0, Math.min(2, parsed.intensity)) : 1,
+      speed: typeof parsed.speed === "number" ? Math.max(0.25, Math.min(3, parsed.speed)) : 1,
+      dirX: typeof parsed.dirX === "number" ? Math.max(-1, Math.min(1, parsed.dirX)) : 0,
+      dirY: typeof parsed.dirY === "number" ? Math.max(-1, Math.min(1, parsed.dirY)) : 0,
+      dirZ: typeof parsed.dirZ === "number" ? Math.max(-1, Math.min(1, parsed.dirZ)) : 1,
+      customBezier:
+        Array.isArray(parsed.customBezier) && parsed.customBezier.length === 4
+          ? (parsed.customBezier.map(Number) as [number, number, number, number])
+          : undefined,
     };
   } catch {
     return null;
@@ -534,14 +613,21 @@ export function parseAnimationConfig(raw: string | null | undefined): ElementAni
 
 export function serializeAnimationConfig(cfg: ElementAnimationConfig | null): string {
   if (!cfg || !cfg.id) return "";
-  return JSON.stringify({
+  const out: Record<string, unknown> = {
     id: cfg.id,
     duration: Number(cfg.duration.toFixed(2)),
     delay: Number(cfg.delay.toFixed(2)),
     trigger: cfg.trigger,
     easing: cfg.easing,
     once: cfg.once,
-  });
+  };
+  if (cfg.intensity !== undefined && cfg.intensity !== 1) out.intensity = Number(cfg.intensity.toFixed(2));
+  if (cfg.speed !== undefined && cfg.speed !== 1) out.speed = Number(cfg.speed.toFixed(2));
+  if (cfg.dirX) out.dirX = Number(cfg.dirX.toFixed(2));
+  if (cfg.dirY) out.dirY = Number(cfg.dirY.toFixed(2));
+  if (cfg.dirZ !== undefined && cfg.dirZ !== 1) out.dirZ = Number(cfg.dirZ.toFixed(2));
+  if (cfg.customBezier) out.customBezier = cfg.customBezier.map((n) => Number(n.toFixed(2)));
+  return JSON.stringify(out);
 }
 
 const KEYFRAMES_CSS = `
@@ -716,6 +802,7 @@ export function stopAnimationOnDomElement(el: HTMLElement): void {
     timers.forEach((id) => window.clearTimeout(id));
     activeTimersByEl.delete(el);
   }
+  stopWebglImageFxOnDom(el);
   const origHtml = el.getAttribute("data-alif-anim-orig-html");
   if (origHtml !== null) {
     el.innerHTML = origHtml;
@@ -733,13 +820,48 @@ export function playAnimationOnDomElement(
   ensureAnimationStyleInDoc(doc);
   stopAnimationOnDomElement(el);
 
-  el.style.setProperty("--alif-dur", `${cfg.duration}s`);
+  const effDuration = Number((cfg.duration / Math.max(0.25, cfg.speed ?? 1)).toFixed(2));
+  const easeCss = resolveEasingCss(cfg.easing, cfg.customBezier);
+  el.style.setProperty("--alif-dur", `${effDuration}s`);
   el.style.setProperty("--alif-delay", `${cfg.delay}s`);
-  el.style.setProperty("--alif-ease", resolveEasingCss(cfg.easing));
+  el.style.setProperty("--alif-ease", easeCss);
 
   const timers: number[] = [];
+  const registerTimer = (id: number) => timers.push(id);
+
+  // Check if it is a Pro WebGL / Shader Image effect
+  if (WEBGL_FX_ID_SET.has(cfg.id)) {
+    playWebglImageFxOnDom(doc, el, {
+      id: cfg.id,
+      intensity: cfg.intensity ?? 1,
+      speed: cfg.speed ?? 1,
+      dirX: cfg.dirX ?? 0,
+      dirY: cfg.dirY ?? 0,
+      dirZ: cfg.dirZ ?? 1,
+      interactive: cfg.trigger === "cursor" || cfg.trigger === "hover",
+      scrollScrub: cfg.trigger === "scroll-scrub",
+      duration: effDuration,
+      trigger: cfg.trigger === "click" ? "hover" : cfg.trigger,
+    });
+    return;
+  }
+
+  // Check if it is one of the 55 Advanced Kinetic / Letter / Word animations
+  if (
+    playAdvancedTextAnimation(
+      doc,
+      el,
+      cfg.id,
+      { duration: effDuration, delay: cfg.delay, easingCss: easeCss, intensity: cfg.intensity },
+      registerTimer
+    )
+  ) {
+    activeTimersByEl.set(el, timers);
+    return;
+  }
+
   const delayMs = Math.round(cfg.delay * 1000);
-  const durMs = Math.round(cfg.duration * 1000);
+  const durMs = Math.round(effDuration * 1000);
 
   if (cfg.id === "typewriter") {
     const origText = el.textContent || "";
