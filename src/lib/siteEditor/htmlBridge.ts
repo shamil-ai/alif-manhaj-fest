@@ -505,10 +505,23 @@ export function buildElementLabel(el: Element): string {
 }
 
 function resolveSemanticGroup(el: Element): string {
-  const ab = resolveArtboardId(el);
-  if (ab === "navbar") return "Artboard 1: Navbar";
-  if (ab === "footer") return "Artboard 3: Footer";
-  return "Artboard 2: Main Page";
+  if (
+    el.id === "scene-backdrop" ||
+    el.id === "scene-canvas" ||
+    el.id === "portrait-bg" ||
+    el.id === "birds-canvas" ||
+    el.id === "clouds-canvas" ||
+    el.classList.contains("alif-adj-layer")
+  ) {
+    return "Background & Sky";
+  }
+  if (el.closest("header.plain-top-header, header.site-nav")) return "Navbar";
+  if (el.closest("#home, .stage-hero")) return "Hero Stage";
+  if (el.closest("#about")) return "About Stage";
+  if (el.closest("#programs")) return "Programs Stage";
+  if (el.closest("#results")) return "Results Stage";
+  if (el.closest("#contact, #site-footer, footer")) return "Footer Stage";
+  return "Page Content";
 }
 
 function getReorderableSiblings(el: Element): Element[] {
@@ -685,68 +698,9 @@ export function annotateHtmlForIframePreview(
           cursor: text !important;
           min-width: 12px;
         }
-        .alif-ab-badge {
-          position: absolute;
-          left: 8px;
-          top: 6px;
-          z-index: 9998;
-          pointer-events: none;
-          font-family: Inter, system-ui, sans-serif;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 0.04em;
-          padding: 2px 7px;
-          border-radius: 6px;
-          backdrop-filter: blur(6px);
-          line-height: 1.3;
-          user-select: none;
-        }
-        .alif-ab-badge--locked {
-          background: rgba(15, 23, 42, 0.82);
-          color: #FBBF24;
-          border: 1px solid rgba(245, 158, 11, 0.45);
-        }
-        .alif-ab-badge--main {
-          background: rgba(15, 23, 42, 0.78);
-          color: #38BDF8;
-          border: 1px solid rgba(56, 189, 248, 0.45);
-        }
-        [data-alif-artboard-frame="navbar"],
-        [data-alif-artboard-frame="footer"] {
-          outline: 1.5px dashed rgba(245, 158, 11, 0.42) !important;
-          outline-offset: -2px !important;
-        }
-        [data-alif-artboard-frame="main"] {
-          outline: 1px dashed rgba(56, 189, 248, 0.25) !important;
-          outline-offset: -2px !important;
-        }
       `;
       doc.head.appendChild(style);
     }
-  }
-
-  if (!previewMode && doc.body) {
-    const injectBadge = (host: Element | null, text: string, variant: "locked" | "main", frameName: string) => {
-      if (!host) return;
-      const htmlHost = host as HTMLElement;
-      host.setAttribute("data-alif-artboard-frame", frameName);
-      if (htmlHost.style && !htmlHost.style.position && frameName !== "navbar") {
-        // Only ensure non-static positioning on non-body/non-fixed elements when needed
-      }
-      const badge = doc.createElement("div");
-      badge.setAttribute("data-alif-editor-ui", "1");
-      badge.className = `alif-ab-badge alif-ab-badge--${variant}`;
-      badge.textContent = text;
-      host.insertBefore(badge, host.firstChild);
-    };
-
-    const navEl = doc.querySelector("header.site-nav, header.plain-top-header, header, nav");
-    const mainEl = doc.querySelector("#main-artboard, main, #scroll-container, .stage-content, .fest-glass-section");
-    const footerEl = doc.querySelector("footer, #contact, #site-footer");
-
-    injectBadge(navEl, "Artboard 1 • Navbar (Locked)", "locked", "navbar");
-    injectBadge(mainEl, "Artboard 2 • Main Page (Unified)", "main", "main");
-    injectBadge(footerEl, "Artboard 3 • Footer (Locked)", "locked", "footer");
   }
 
   const elements = collectEditableWalkElements(doc);
@@ -876,7 +830,7 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
         eid: "sky:birds",
         tagName: "CANVAS",
         label: "Birds Animation",
-        semanticGroup: "Artboard 2: Main Page",
+        semanticGroup: "Background & Sky",
         previewText: "Animated Flocks Layer",
         depth: 1,
         isImage: false,
@@ -895,7 +849,7 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
         eid: "sky:clouds",
         tagName: "DIV",
         label: "Clouds Animation",
-        semanticGroup: "Artboard 2: Main Page",
+        semanticGroup: "Background & Sky",
         previewText: "Drifting Sky Clouds",
         depth: 1,
         isImage: false,

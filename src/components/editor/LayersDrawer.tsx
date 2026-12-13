@@ -399,11 +399,6 @@ function HtmlLayersList() {
   const requestHtmlLayerAction = useEditorStore((s) => s.requestHtmlLayerAction);
 
   const [filterMode, setFilterMode] = useState<LayerFilterMode>("media");
-  const [collapsedArtboards, setCollapsedArtboards] = useState<{
-    navbar: boolean;
-    main: boolean;
-    footer: boolean;
-  }>({ navbar: false, main: false, footer: false });
   const [menuEid, setMenuEid] = useState<string | null>(null);
   const [dragState, setDragState] = useState<{
     dragEid: string;
@@ -415,25 +410,10 @@ function HtmlLayersList() {
 
   const allNodes = useMemo(() => readHtmlElementsTree(htmlContent), [htmlContent]);
 
-  const navbarNodes = useMemo(
-    () => allNodes.filter((n) => n.artboard === "navbar" && (filterMode === "raw" || n.layerType !== "other")),
-    [allNodes, filterMode]
-  );
-
-  const footerNodes = useMemo(
-    () => allNodes.filter((n) => n.artboard === "footer" && (filterMode === "raw" || n.layerType !== "other")),
-    [allNodes, filterMode]
-  );
-
-  const mainRawNodes = useMemo(
-    () => allNodes.filter((n) => n.artboard === "main"),
-    [allNodes]
-  );
-
   const counts = useMemo(() => {
     let media = 0;
     let text = 0;
-    for (const n of mainRawNodes) {
+    for (const n of allNodes) {
       if (
         n.layerType === "bg" ||
         n.layerType === "sky" ||
@@ -446,12 +426,12 @@ function HtmlLayersList() {
         text++;
       }
     }
-    return { media, text, all: mainRawNodes.length };
-  }, [mainRawNodes]);
+    return { media, text, all: allNodes.length };
+  }, [allNodes]);
 
-  const visibleMainNodes = useMemo(() => {
+  const visibleNodes = useMemo(() => {
     if (filterMode === "media") {
-      return mainRawNodes.filter(
+      return allNodes.filter(
         (n) =>
           n.layerType === "bg" ||
           n.layerType === "sky" ||
@@ -461,15 +441,13 @@ function HtmlLayersList() {
       );
     }
     if (filterMode === "text") {
-      return mainRawNodes.filter((n) => n.layerType === "text");
+      return allNodes.filter((n) => n.layerType === "text");
     }
     if (filterMode === "all") {
-      return mainRawNodes.filter((n) => n.layerType !== "other" || n.hasLightroom);
+      return allNodes.filter((n) => n.layerType !== "other" || n.hasLightroom);
     }
-    return mainRawNodes;
-  }, [mainRawNodes, filterMode]);
-
-  const visibleNodes = visibleMainNodes;
+    return allNodes;
+  }, [allNodes, filterMode]);
 
   const handleSelectNode = (node: HtmlLayerNode) => {
     requestScrollToHtmlEid(node.eid);
@@ -685,7 +663,7 @@ function HtmlLayersList() {
         </div>
       </div>
 
-      {/* Scrollable 3-Artboard PixelLab Visual Layer Stack */}
+      {/* Scrollable PixelLab Visual Layer Rows */}
       <div
         style={{
           flex: 1,
@@ -693,128 +671,25 @@ function HtmlLayersList() {
           padding: 8,
           display: "flex",
           flexDirection: "column",
-          gap: 8,
+          gap: 6,
         }}
       >
-        {(
-          [
-            {
-              id: "navbar" as const,
-              title: "Artboard 1: Navbar",
-              badge: "Position Locked",
-              badgeColor: "#FBBF24",
-              badgeBg: "rgba(245,158,11,0.14)",
-              badgeBorder: "rgba(245,158,11,0.35)",
-              nodes: navbarNodes,
-            },
-            {
-              id: "main" as const,
-              title: "Artboard 2: Main Page (Unified)",
-              badge: "Unified Canvas",
-              badgeColor: "#38BDF8",
-              badgeBg: "rgba(56,189,248,0.14)",
-              badgeBorder: "rgba(56,189,248,0.35)",
-              nodes: visibleMainNodes,
-            },
-            {
-              id: "footer" as const,
-              title: "Artboard 3: Footer",
-              badge: "Position Locked",
-              badgeColor: "#FBBF24",
-              badgeBg: "rgba(245,158,11,0.14)",
-              badgeBorder: "rgba(245,158,11,0.35)",
-              nodes: footerNodes,
-            },
-          ]
-        ).map((artboardSec) => {
-          const isCollapsed = collapsedArtboards[artboardSec.id];
-          return (
-            <div
-              key={artboardSec.id}
-              style={{
-                borderRadius: 11,
-                border: "1px solid #1E2434",
-                backgroundColor: "#0E1119",
-                overflow: "hidden",
-              }}
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  setCollapsedArtboards((cur) => ({
-                    ...cur,
-                    [artboardSec.id]: !cur[artboardSec.id],
-                  }))
-                }
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "7px 9px",
-                  backgroundColor: "#141824",
-                  border: "none",
-                  borderBottom: isCollapsed ? "none" : "1px solid #1E2434",
-                  cursor: "pointer",
-                  gap: 6,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
-                  {isCollapsed ? (
-                    <ChevronRight size={13} color="#94A3B8" />
-                  ) : (
-                    <ChevronDown size={13} color="#94A3B8" />
-                  )}
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 900,
-                      color: "#F8FAFC",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {artboardSec.title}
-                  </span>
-                  <span style={{ fontSize: 9.5, fontWeight: 700, color: "#64748B" }}>
-                    ({artboardSec.nodes.length})
-                  </span>
-                </div>
-
-                <span
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    color: artboardSec.badgeColor,
-                    backgroundColor: artboardSec.badgeBg,
-                    border: `1px solid ${artboardSec.badgeBorder}`,
-                    padding: "2px 6px",
-                    borderRadius: 999,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {artboardSec.badge}
-                </span>
-              </button>
-
-              {!isCollapsed && (
-                <div style={{ padding: 6, display: "flex", flexDirection: "column", gap: 6 }}>
-                  {artboardSec.nodes.length === 0 ? (
-                    <div
-                      style={{
-                        padding: 10,
-                        borderRadius: 8,
-                        backgroundColor: "#121621",
-                        color: "#64748B",
-                        fontSize: 10,
-                        textAlign: "center",
-                      }}
-                    >
-                      {artboardSec.id === "main"
-                        ? 'No matching layers in this filter. Try "All" or add an Image / Adjustment layer above.'
-                        : "Use Nav/Footer Editor or tap on stage to edit text & links."}
-                    </div>
-                  ) : (
-                    artboardSec.nodes.map((node) => {
+        {visibleNodes.length === 0 ? (
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 12,
+              border: "1px solid #222634",
+              backgroundColor: "#141720",
+              color: "#94A3B8",
+              fontSize: 11,
+              textAlign: "center",
+            }}
+          >
+            No matching layers in this view. Try &ldquo;All&rdquo; or add an Image / Adjustment layer above.
+          </div>
+        ) : (
+          visibleNodes.map((node) => {
             const isSelected = selectedHtmlElement?.eid === node.eid;
             const liveThumb = resolveThumbUrl(
               htmlLayerThumbnails[node.eid] || node.thumbSrc
@@ -1302,14 +1177,9 @@ function HtmlLayersList() {
                   />
                 )}
               </div>
-                    );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );
