@@ -8,28 +8,32 @@ export interface BuiltinSitePageMeta {
   slug: string;
   title: string;
   route: string;
+  htmlFile: string;
   builtin: true;
 }
 
 export const BUILTIN_SITE_PAGES: readonly BuiltinSitePageMeta[] = [
-  { slug: "home", title: "Home", route: "/", builtin: true },
-  { slug: "results", title: "Results", route: "/results", builtin: true },
-  { slug: "programs", title: "Programs", route: "/programs", builtin: true },
-  {
-    slug: "candidate-search",
-    title: "Find Me",
-    route: "/candidate-search",
-    builtin: true,
-  },
+  { slug: "home", title: "Home", route: "/index.html", htmlFile: "index.html", builtin: true },
+  { slug: "results", title: "Results", route: "/results.html", htmlFile: "results.html", builtin: true },
+  { slug: "programs", title: "Programs", route: "/programs.html", htmlFile: "programs.html", builtin: true },
   {
     slug: "leaderboard",
     title: "Scoreboard",
-    route: "/leaderboard",
+    route: "/leaderboard.html",
+    htmlFile: "leaderboard.html",
     builtin: true,
   },
-  { slug: "schedule", title: "Schedule", route: "/schedule", builtin: true },
-  { slug: "downloads", title: "Downloads", route: "/downloads", builtin: true },
-  { slug: "gallery", title: "Gallery", route: "/gallery", builtin: true },
+  { slug: "downloads", title: "Downloads", route: "/downloads.html", htmlFile: "downloads.html", builtin: true },
+  { slug: "team", title: "Team", route: "/team.html", htmlFile: "team.html", builtin: true },
+  { slug: "schedule", title: "Schedule", route: "/schedule.html", htmlFile: "schedule.html", builtin: true },
+  { slug: "gallery", title: "Gallery", route: "/gallery.html", htmlFile: "gallery.html", builtin: true },
+  {
+    slug: "candidate-search",
+    title: "Find Me",
+    route: "/candidate-search.html",
+    htmlFile: "candidate-search.html",
+    builtin: true,
+  },
 ] as const;
 
 const BUILTIN_SLUG_SET = new Set(BUILTIN_SITE_PAGES.map((p) => p.slug));
@@ -38,15 +42,46 @@ export function isBuiltinPageSlug(slug: string): boolean {
   return BUILTIN_SLUG_SET.has(slug);
 }
 
+export function getPublicHtmlFilename(slug: string): string {
+  const clean = String(slug || "home").trim().toLowerCase().replace(/\.html$/i, "");
+  if (!clean || clean === "home" || clean === "index") return "index.html";
+  const found = BUILTIN_SITE_PAGES.find((p) => p.slug === clean);
+  if (found) return found.htmlFile;
+  return `${clean}.html`;
+}
+
+export function slugToPublicHtmlPath(slug: string): string {
+  return `public/${getPublicHtmlFilename(slug)}`;
+}
+
+export function publicHtmlNameToSlug(filename: string): string {
+  const base = String(filename || "")
+    .trim()
+    .split("/")
+    .pop()
+    ?.replace(/\.html$/i, "")
+    .toLowerCase();
+  if (!base || base === "index") return "home";
+  return base;
+}
+
 export function getPageRoute(slug: string): string {
   const found = BUILTIN_SITE_PAGES.find((p) => p.slug === slug);
-  return found ? found.route : `/p/${encodeURIComponent(slug)}`;
+  if (found) return found.route;
+  if (/^[a-z0-9-]+$/i.test(slug)) return `/${getPublicHtmlFilename(slug)}`;
+  return `/p/${encodeURIComponent(slug)}`;
 }
 
 export function getPageDisplayTitle(slug: string, rowTitle?: string | null): string {
   const found = BUILTIN_SITE_PAGES.find((p) => p.slug === slug);
   if (found) return rowTitle?.trim() || found.title;
-  return rowTitle?.trim() || slug;
+  if (rowTitle?.trim()) return rowTitle.trim();
+  const pretty = slug
+    .replace(/\.html$/i, "")
+    .split("-")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+  return pretty || slug;
 }
 
 function buildHeaderArtboard(
@@ -244,6 +279,14 @@ const PAGE_COPY: Record<
       "Explore captured moments, stage performances, and creative showcases.",
     accent: "#E6007E",
     icon: "images",
+  },
+  team: {
+    badge: "TEAM PORTAL",
+    title: "Team Leader Workspace",
+    subtitle:
+      "Manage house participants, program entries, and team schedules.",
+    accent: "#0038FF",
+    icon: "users",
   },
 };
 

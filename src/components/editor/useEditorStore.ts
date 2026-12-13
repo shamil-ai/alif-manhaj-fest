@@ -13,16 +13,15 @@ import { buildDefaultHomeDocument } from "@/lib/siteEditor/defaultDocument";
 import {
   BUILTIN_SITE_PAGES,
   buildDefaultDocumentForSlug,
+  getPageDisplayTitle,
   isBuiltinPageSlug,
 } from "@/lib/siteEditor/pages";
 import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import {
+  fetchGitHubPublicPages,
   getBundledSiteDocFallback,
   getInitialTripleSyncStatus,
-  getReadyGitHubStatus,
-  isValidGitHubToken,
-  isValidRepoFullName,
-  readGitHubSyncConfig,
+  pullGitHubPageForEditor,
   syncEditorStateToDevCode,
   type TripleSyncStatus,
 } from "@/lib/siteEditor/siteContentSync";
@@ -136,6 +135,16 @@ function extractStoreErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+export type GitHubSyncPhase = "idle" | "loading" | "syncing" | "synced" | "error";
+
+export interface GitHubUiSyncState {
+  phase: GitHubSyncPhase;
+  message: string;
+  tokenConfigured: boolean;
+  sha?: string | null;
+  updatedAt?: string;
+}
+
 export interface EditorState {
   loading: boolean;
   loadError: string | null;
@@ -159,6 +168,10 @@ export interface EditorState {
   conflict: boolean;
   tripleSync: TripleSyncStatus;
   setTripleSync: (next: TripleSyncStatus) => void;
+  githubSyncState: GitHubUiSyncState;
+  setGithubSyncState: (next: Partial<GitHubUiSyncState>) => void;
+  syncFromGitHub: (slug?: string) => Promise<void>;
+  syncToGitHubNow: () => Promise<boolean>;
   clipboard: SiteElement | null;
   copiedStyle: {
     fx?: Fx;
@@ -314,6 +327,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   conflict: false,
   tripleSync: getInitialTripleSyncStatus(),
   setTripleSync: (tripleSync) => set({ tripleSync }),
+  githubSyncState: {
+    phase: "idle",
+    message: "Ready to sync",
+    tokenConfigured: true,
+  },
+  setGithubSyncState: (next) =>
+    set((cur) => ({
+      githubSyncState: { ...cur.githubSyncState, ...next },
+    })),
   clipboard: null,
   copiedStyle: null,
   copyElementStyle: (el) =>
@@ -396,88 +418,156 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   transaction: null,
 
   refreshPagesList: async () => {
-    try {
-      const existing = await adminListSitePages();
-      const bySlug = new Map(existing.map((p) => [p.slug, p]));
-      const merged: SitePageRow[] = [];
-      for (const meta of BUILTIN_SITE_PAGES) {
-        const row = bySlug.get(meta.slug);
-        if (row) {
-          merged.push({ ...row, title: row.title || meta.title });
-          bySlug.delete(meta.slug);
-        } else {
-          merged.push({
-            id: `virtual_${meta.slug}`,
-            tenant_id: "",
-            slug: meta.slug,
-            title: meta.title,
-            published_version_id: null,
-            created_at: "",
-            updated_at: "",
-          });
-        }
-      }
-      for (const custom of bySlug.values()) {
-        merged.push(custom);
-      }
-      set({ pagesList: merged });
-    } catch {
-      // Non-fatal fallback
-      if (get().pagesList.length === 0) {
-        set({
-          pagesList: BUILTIN_SITE_PAGES.map((m) => ({
-            id: `virtual_${m.slug}`,
-            tenant_id: "",
-            slug: m.slug,
-            title: m.title,
-            published_version_id: null,
-            created_at: "",
-            updated_at: "",
-          })),
+    const [supaRes, ghRes] = await Promise.allSettled([
+      adminListSitePages(),
+      fetchGitHubPublicPages(),
+    ]);
+    const existing = supaRes.status === "fulfilled" ? supaRes.value : [];
+    const ghPages = ghRes.status === "fulfilled" && ghRes.value.ok ? ghRes.value.pages : [];
+
+    if (ghRes.status === "fulfilled") {
+      set((cur) => ({
+        githubSyncState: {
+          ...cur.githubSyncState,
+          tokenConfigured: ghRes.value.tokenConfigured,
+        },
+      }));
+    }
+
+    const bySlug = new Map(existing.map((p) => [p.slug, p]));
+    const merged: SitePageRow[] = [];
+    const seen = new Set<string>();
+
+    for (const meta of BUILTIN_SITE_PAGES) {
+      const row = bySlug.get(meta.slug);
+      seen.add(meta.slug);
+      if (row) {
+        merged.push({ ...row, title: row.title || meta.title });
+        bySlug.delete(meta.slug);
+      } else {
+        merged.push({
+          id: `virtual_${meta.slug}`,
+          tenant_id: "",
+          slug: meta.slug,
+          title: meta.title,
+          published_version_id: null,
+          created_at: "",
+          updated_at: "",
         });
       }
     }
+
+    for (const gp of ghPages) {
+      if (seen.has(gp.slug)) continue;
+      seen.add(gp.slug);
+      const row = bySlug.get(gp.slug);
+      if (row) {
+        merged.push({ ...row, title: row.title || getPageDisplayTitle(gp.slug) });
+        bySlug.delete(gp.slug);
+      } else {
+        merged.push({
+          id: `virtual_${gp.slug}`,
+          tenant_id: "",
+          slug: gp.slug,
+          title: getPageDisplayTitle(gp.slug),
+          published_version_id: null,
+          created_at: "",
+          updated_at: "",
+        });
+      }
+    }
+
+    for (const custom of bySlug.values()) {
+      merged.push(custom);
+    }
+    set({ pagesList: merged });
   },
 
   loadDraft: async (slug = "home") => {
     const seq = ++activeLoadSeq;
-    set({ loading: true, loadError: null, currentSlug: slug });
+    set({
+      loading: true,
+      loadError: null,
+      currentSlug: slug,
+      githubSyncState: {
+        ...get().githubSyncState,
+        phase: "loading",
+        message: "Loading from GitHub...",
+      },
+    });
     try {
-      const page = await adminGetSitePage(slug);
-      if (!page?.id) {
-        throw new Error(`Supabase did not return a valid page for "${slug}".`);
-      }
-      const draft = await adminGetDraft(page.id);
-      if (!draft?.id) {
-        throw new Error(`Supabase did not return a valid draft for "${slug}".`);
-      }
+      const [ghPullRes, supaPair] = await Promise.all([
+        pullGitHubPageForEditor(slug),
+        (async () => {
+          try {
+            const page = await adminGetSitePage(slug);
+            if (!page?.id) return null;
+            const draft = await adminGetDraft(page.id);
+            return { page, draft };
+          } catch {
+            return null;
+          }
+        })(),
+      ]);
+
       if (seq !== activeLoadSeq) return;
 
-      const rawDoc = draft.document;
-      const hasSections =
+      const page = supaPair?.page ?? null;
+      const draft = supaPair?.draft ?? null;
+      const rawDoc = draft?.document;
+      const hasSupaSections =
         Boolean(rawDoc) &&
         typeof rawDoc === "object" &&
         Array.isArray(rawDoc.sections) &&
         rawDoc.sections.length > 0;
-      const initialDoc = hasSections
-        ? rawDoc
-        : getBundledSiteDocFallback(slug) ??
-          buildDefaultDocumentForSlug(slug, page.title || slug);
+
+      const initialDoc =
+        ghPullRes.doc ??
+        (hasSupaSections
+          ? rawDoc
+          : getBundledSiteDocFallback(slug) ??
+            buildDefaultDocumentForSlug(slug, page?.title || slug));
 
       const valid = validateSiteDocument(initialDoc);
       const baseDoc = valid.ok
         ? valid.doc
-        : buildDefaultDocumentForSlug(slug, page.title || slug);
+        : buildDefaultDocumentForSlug(slug, page?.title || slug);
       const doc = ensureDocumentChromeGroups(baseDoc, slug);
       const firstSectionId = doc.sections[0]?.id ?? null;
 
       const storedSnapshots = readStoredSnapshots(slug);
+      const ghNowStr = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      const nextGhState: GitHubUiSyncState = ghPullRes.ok
+        ? ghPullRes.tokenConfigured
+          ? {
+              phase: "synced",
+              message: "Synced with GitHub ✓",
+              tokenConfigured: true,
+              sha: ghPullRes.sha,
+              updatedAt: ghNowStr,
+            }
+          : {
+              phase: "error",
+              message: "GITHUB_TOKEN missing in Vercel",
+              tokenConfigured: false,
+              sha: ghPullRes.sha,
+            }
+        : {
+            phase: "error",
+            message: ghPullRes.error || "GitHub load failed",
+            tokenConfigured: ghPullRes.tokenConfigured,
+          };
+
       set({
         loading: false,
         currentSlug: slug,
-        pageId: page.id,
-        draftVersionId: draft.id,
-        publishedVersionId: page.published_version_id ?? null,
+        pageId: page?.id ?? `virtual_${slug}`,
+        draftVersionId: draft?.id ?? null,
+        publishedVersionId: page?.published_version_id ?? null,
         doc,
         savedDocJson: JSON.stringify(doc),
         selectedSectionId: firstSectionId,
@@ -495,6 +585,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         undoLabel: null,
         redoLabel: null,
         autoSnapshots: storedSnapshots,
+        githubSyncState: nextGhState,
+        tripleSync: {
+          ...get().tripleSync,
+          github:
+            nextGhState.phase === "synced"
+              ? { state: "ok", message: nextGhState.message, updatedAt: ghNowStr }
+              : { state: "error", message: nextGhState.message },
+        },
       });
       void get().refreshPagesList();
     } catch (err) {
@@ -503,8 +601,60 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       set({
         loading: false,
         loadError: errMsg,
+        githubSyncState: {
+          ...get().githubSyncState,
+          phase: "error",
+          message: errMsg,
+        },
       });
     }
+  },
+
+  syncFromGitHub: async (slugArg) => {
+    const targetSlug = slugArg || get().currentSlug || "home";
+    await get().loadDraft(targetSlug);
+  },
+
+  syncToGitHubNow: async () => {
+    const state = get();
+    const check = validateSiteDocument(state.doc);
+    if (!check.ok) {
+      set({
+        githubSyncState: {
+          ...state.githubSyncState,
+          phase: "error",
+          message: `Invalid doc: ${check.errors[0]}`,
+        },
+      });
+      return false;
+    }
+    set({
+      githubSyncState: {
+        ...state.githubSyncState,
+        phase: "syncing",
+        message: "Syncing to GitHub...",
+      },
+      tripleSync: {
+        ...state.tripleSync,
+        github: { state: "syncing", message: "Syncing to GitHub..." },
+      },
+    });
+    const res = await syncEditorStateToDevCode(state.currentSlug, check.doc);
+    const ok = res.github.state === "ok";
+    set((cur) => ({
+      githubSyncState: {
+        ...cur.githubSyncState,
+        phase: ok ? "synced" : "error",
+        message: ok ? "Synced with GitHub ✓" : res.github.message,
+        updatedAt: res.github.updatedAt,
+      },
+      tripleSync: {
+        ...cur.tripleSync,
+        localFile: res.localFile,
+        github: res.github,
+      },
+    }));
+    return ok;
   },
 
   switchPage: async (slug: string) => {
@@ -1006,13 +1156,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return false;
     }
 
-    const ghCfg = readGitHubSyncConfig();
-    const pendingGhStatus =
-      ghCfg.enabled &&
-      isValidRepoFullName(ghCfg.repoFullName) &&
-      isValidGitHubToken(ghCfg.token)
-        ? ({ state: "syncing", message: "Pushing to GitHub..." } as const)
-        : getReadyGitHubStatus(ghCfg);
+    const pendingGhStatus = { state: "syncing", message: "Syncing to GitHub..." } as const;
+
+    const applyGithubSyncResult = (
+      res: { localFile: TripleSyncStatus["localFile"]; github: TripleSyncStatus["github"] },
+      supabaseStatusOverride?: TripleSyncStatus["supabase"]
+    ) => {
+      const ghOk = res.github.state === "ok";
+      set((cur) => ({
+        githubSyncState: {
+          ...cur.githubSyncState,
+          phase: ghOk ? "synced" : "error",
+          message: ghOk ? "Synced with GitHub ✓" : res.github.message,
+          updatedAt: res.github.updatedAt,
+        },
+        tripleSync: {
+          supabase: supabaseStatusOverride ?? cur.tripleSync.supabase,
+          localFile: res.localFile,
+          github: res.github,
+        },
+      }));
+    };
 
     let activePageId =
       state.pageId && !state.pageId.startsWith("virtual_")
@@ -1063,6 +1227,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           saving: false,
           saveStatus: "offline",
           saveError: msg,
+          githubSyncState: skipDevSync
+            ? get().githubSyncState
+            : { ...get().githubSyncState, phase: "syncing", message: "Syncing to GitHub..." },
           tripleSync: {
             supabase: { state: "error", message: msg },
             localFile: skipDevSync
@@ -1073,14 +1240,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         });
         if (!skipDevSync) {
           const res = await syncEditorStateToDevCode(state.currentSlug, check.doc);
-          set({
-            saving: false,
-            tripleSync: {
-              supabase: { state: "error", message: msg },
-              localFile: res.localFile,
-              github: res.github,
-            },
-          });
+          set({ saving: false });
+          applyGithubSyncResult(res, { state: "error", message: msg });
+          if (res.github.state === "ok") {
+            set({
+              savedDocJson: JSON.stringify(check.doc),
+              dirty: JSON.stringify(get().doc) !== JSON.stringify(check.doc),
+              saveStatus: "saved",
+              saveError: null,
+            });
+            return true;
+          }
         }
         return false;
       }
@@ -1090,6 +1260,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       saving: true,
       saveStatus: "saving",
       saveError: null,
+      githubSyncState: skipDevSync
+        ? get().githubSyncState
+        : { ...get().githubSyncState, phase: "syncing", message: "Syncing to GitHub..." },
       tripleSync: {
         supabase: { state: "syncing", message: "Saving to Supabase..." },
         localFile: skipDevSync
@@ -1144,21 +1317,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (!skipDevSync) {
           void syncEditorStateToDevCode(state.currentSlug, check.doc)
             .then((res) => {
-              set((cur) => ({
-                tripleSync: {
-                  supabase: cur.tripleSync.supabase,
-                  localFile: res.localFile,
-                  github: res.github,
-                },
-              }));
+              applyGithubSyncResult(res);
             })
             .catch((syncErr) => {
+              const errMsg = extractStoreErrorMessage(syncErr, "GitHub sync failed");
               set((cur) => ({
+                githubSyncState: {
+                  ...cur.githubSyncState,
+                  phase: "error",
+                  message: errMsg,
+                },
                 tripleSync: {
                   ...cur.tripleSync,
                   github: {
                     state: "error",
-                    message: extractStoreErrorMessage(syncErr, "GitHub sync failed"),
+                    message: errMsg,
                   },
                 },
               }));
@@ -1193,21 +1366,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           if (!skipDevSync) {
             void syncEditorStateToDevCode(state.currentSlug, check.doc)
               .then((res) => {
-                set((cur) => ({
-                  tripleSync: {
-                    supabase: cur.tripleSync.supabase,
-                    localFile: res.localFile,
-                    github: res.github,
-                  },
-                }));
+                applyGithubSyncResult(res);
               })
               .catch((syncErr) => {
+                const errMsg = extractStoreErrorMessage(syncErr, "GitHub sync failed");
                 set((cur) => ({
+                  githubSyncState: {
+                    ...cur.githubSyncState,
+                    phase: "error",
+                    message: errMsg,
+                  },
                   tripleSync: {
                     ...cur.tripleSync,
                     github: {
                       state: "error",
-                      message: extractStoreErrorMessage(syncErr, "GitHub sync failed"),
+                      message: errMsg,
                     },
                   },
                 }));

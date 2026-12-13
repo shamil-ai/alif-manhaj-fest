@@ -6,7 +6,7 @@ import {
 } from "@/components/editor/editorHelpers";
 import type { DrawerProps } from "@/components/editor/tools/registry";
 import { useEditorStore } from "@/components/editor/useEditorStore";
-import { isBuiltinPageSlug } from "@/lib/siteEditor/pages";
+import { isBuiltinPageSlug, slugToPublicHtmlPath } from "@/lib/siteEditor/pages";
 import {
   DrawerPillButton,
   DrawerSectionLabel,
@@ -19,6 +19,7 @@ export function PagesManagerDrawer({ ctx }: DrawerProps) {
   const switchPage = useEditorStore((s) => s.switchPage);
   const createCustomPage = useEditorStore((s) => s.createCustomPage);
   const deleteCustomPage = useEditorStore((s) => s.deleteCustomPage);
+  const syncFromGitHub = useEditorStore((s) => s.syncFromGitHub);
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -36,11 +37,22 @@ export function PagesManagerDrawer({ ctx }: DrawerProps) {
 
   return (
     <View className="gap-3 pb-2">
-      <DrawerSectionLabel>All Editable Pages ({pagesList.length})</DrawerSectionLabel>
+      <View className="flex-row items-center justify-between gap-2">
+        <DrawerSectionLabel>All Editable Pages ({pagesList.length})</DrawerSectionLabel>
+        <DrawerPillButton
+          label="Sync from GitHub"
+          onPress={() => {
+            void syncFromGitHub().then(() => {
+              ctx.onShowToast("Synced pages from GitHub");
+            });
+          }}
+        />
+      </View>
       <View className="gap-1.5">
         {pagesList.map((pg, idx) => {
           const active = pg.slug === currentSlug;
           const isCustom = !isBuiltinPageSlug(pg.slug);
+          const htmlPath = slugToPublicHtmlPath(pg.slug);
           return (
             <View
               key={pg.slug}
@@ -65,7 +77,7 @@ export function PagesManagerDrawer({ ctx }: DrawerProps) {
                   {idx + 1}. {pg.title || pg.slug}
                 </Text>
                 <Text className={`text-[10px] ${active ? "text-[#333333]" : "text-[#A1A1AA]"}`}>
-                  /{pg.slug === "home" ? "" : isCustom ? `p/${pg.slug}` : pg.slug}
+                  {isCustom && !pg.id.startsWith("virtual_") ? `/p/${pg.slug}` : htmlPath}
                   {pg.published_version_id ? " • Published" : ""}
                 </Text>
               </Pressable>

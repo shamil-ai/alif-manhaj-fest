@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SpinningLoader, Trash2, Upload } from "@/components/editor/icons";
 import { processAndUploadSiteImageWithStats } from "@/components/editor/imageUpload";
+import { useEditorStore } from "@/components/editor/useEditorStore";
 import { formatBytes } from "@/lib/imageCompressor";
 import {
   AssetInUseError,
@@ -54,6 +55,10 @@ export function AssetsPanel({
     setUploading(true);
     setError(null);
     setCompressSummary(null);
+    useEditorStore.getState().setGithubSyncState({
+      phase: "syncing",
+      message: "Syncing to GitHub...",
+    });
     try {
       const { asset, stats } = await processAndUploadSiteImageWithStats(
         files[0],
@@ -61,6 +66,10 @@ export function AssetsPanel({
         { compress: autoCompress }
       );
       setAssets((prev) => [asset, ...prev]);
+      useEditorStore.getState().setGithubSyncState({
+        phase: "synced",
+        message: "Synced with GitHub ✓",
+      });
       setCompressSummary(
         stats.compressed
           ? `Compressed ${formatBytes(stats.originalBytes)} → ${formatBytes(
@@ -69,7 +78,12 @@ export function AssetsPanel({
           : `Uploaded original (${formatBytes(stats.originalBytes)})`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      const msg = err instanceof Error ? err.message : "Upload failed";
+      setError(msg);
+      useEditorStore.getState().setGithubSyncState({
+        phase: "error",
+        message: msg,
+      });
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";

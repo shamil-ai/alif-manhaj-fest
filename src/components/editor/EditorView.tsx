@@ -192,6 +192,9 @@ function EditorWorkspace() {
   const undoLabel = useEditorStore((s) => s.undoLabel);
   const redoLabel = useEditorStore((s) => s.redoLabel);
   const tripleSync = useEditorStore((s) => s.tripleSync);
+  const githubSyncState = useEditorStore((s) => s.githubSyncState);
+  const syncFromGitHub = useEditorStore((s) => s.syncFromGitHub);
+  const syncToGitHubNow = useEditorStore((s) => s.syncToGitHubNow);
 
   const loadDraft = useEditorStore((s) => s.loadDraft);
   const switchPage = useEditorStore((s) => s.switchPage);
@@ -406,7 +409,7 @@ function EditorWorkspace() {
     }
   }, [width, viewportWidth, autoFitViewport, gestureActive, fitWidth]);
 
-  // Autosave with 2s debounce, 15s maxWait, backoff retry
+  // Autosave & GitHub Auto-Sync with 1.5s debounce, 15s maxWait, backoff retry
   useEffect(() => {
     if (
       !dirty ||
@@ -454,7 +457,7 @@ function EditorWorkspace() {
 
     if (!maxWaitStartRef.current) maxWaitStartRef.current = Date.now();
     const elapsed = Date.now() - maxWaitStartRef.current;
-    const waitMs = elapsed >= 15_000 ? 0 : Math.min(2000, 15_000 - elapsed);
+    const waitMs = elapsed >= 15_000 ? 0 : Math.min(1500, 15_000 - elapsed);
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
@@ -1419,6 +1422,104 @@ function EditorWorkspace() {
                 </Text>
               </Pressable>
 
+              {/* Live GitHub Two-Way Sync Indicator + Sync from GitHub + Retry */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                  flexShrink: 0,
+                }}
+              >
+                <View
+                  style={{
+                    borderWidth: 1,
+                    borderColor:
+                      githubSyncState.phase === "error"
+                        ? "#EF4444"
+                        : githubSyncState.phase === "synced"
+                        ? "#22C55E"
+                        : "#262626",
+                    backgroundColor: "#121212",
+                    borderRadius: 999,
+                    paddingHorizontal: 8,
+                    height: 30,
+                  }}
+                  className="flex-row items-center gap-1.5 justify-center shrink-0"
+                >
+                  {githubSyncState.phase === "loading" ||
+                  githubSyncState.phase === "syncing" ? (
+                    <SpinningLoader size={11} color="#FFFFFF" />
+                  ) : githubSyncState.phase === "error" ? (
+                    <AlertTriangle size={11} color="#F87171" />
+                  ) : (
+                    <CheckCircle size={11} color="#4ADE80" />
+                  )}
+                  <Text
+                    numberOfLines={1}
+                    style={{ maxWidth: 145 }}
+                    className="text-[10px] font-bold text-white"
+                  >
+                    {githubSyncState.phase === "loading"
+                      ? "Loading from GitHub..."
+                      : githubSyncState.phase === "syncing"
+                      ? "Syncing to GitHub..."
+                      : githubSyncState.phase === "error"
+                      ? githubSyncState.message || "GitHub Sync Error"
+                      : "Synced with GitHub ✓"}
+                  </Text>
+                </View>
+
+                {githubSyncState.phase === "error" && (
+                  <Pressable
+                    onPress={() => {
+                      closeAllMenus();
+                      void syncToGitHubNow().then((ok) => {
+                        if (ok) showToast("Synced with GitHub ✓");
+                      });
+                    }}
+                    accessibilityLabel="Retry GitHub Sync"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#F87171",
+                      backgroundColor: "#2A1215",
+                      borderRadius: 999,
+                      paddingHorizontal: 8,
+                      height: 30,
+                    }}
+                    className="items-center justify-center active:opacity-80 shrink-0"
+                  >
+                    <Text className="text-[10px] font-extrabold text-[#FCA5A5]">
+                      Retry
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={() => {
+                    closeAllMenus();
+                    void syncFromGitHub().then(() => {
+                      showToast("Pulled latest from GitHub");
+                    });
+                  }}
+                  accessibilityLabel="Sync from GitHub"
+                  style={{
+                    borderWidth: 1,
+                    borderColor: "#262626",
+                    backgroundColor: "#121212",
+                    borderRadius: 999,
+                    paddingHorizontal: 8,
+                    height: 30,
+                  }}
+                  className="flex-row items-center gap-1 justify-center active:opacity-80 shrink-0"
+                >
+                  <RefreshCw size={11} color="#FFFFFF" />
+                  <Text className="text-[10px] font-bold text-white">
+                    Sync from GitHub
+                  </Text>
+                </Pressable>
+              </div>
+
               {/* 2. Prominent Undo */}
               <Pressable
                 onPress={() => {
@@ -1741,7 +1842,21 @@ function EditorWorkspace() {
                 >
                   <Save size={15} color="#FFFFFF" />
                   <Text className="text-xs font-bold text-white">
-                    Save & Triple Sync
+                    Save & Sync to GitHub
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setSaveMenuOpen(false);
+                    void syncFromGitHub().then(() => {
+                      showToast("Synced from GitHub");
+                    });
+                  }}
+                  className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
+                >
+                  <RefreshCw size={15} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-white">
+                    Sync from GitHub
                   </Text>
                 </Pressable>
                 <Pressable
@@ -2554,6 +2669,7 @@ function EditorWorkspace() {
               setPendingUploadFile(null);
               handleAssetPicked(asset, "insert");
               showToast(summary);
+              void saveDraft();
             }}
           />
         </Suspense>

@@ -1,52 +1,38 @@
-// Vercel Serverless Function: commits uploaded editor images directly to GitHub (public/assets/editor)
-const DEFAULT_OWNER = "shamil-ai";
-const DEFAULT_REPO = "alif-fest";
-const DEFAULT_BRANCH = "main";
+// Vercel Serverless Function: commits uploaded editor assets directly to GitHub (public/assets/editor or public/uploads/*)
+const {
+  resolveRepoConfig,
+  setNoStoreHeaders,
+  parseJsonBody,
+  verifySupabaseUser,
+  validateSyncPath,
+  putGitHubFileWithRetry,
+} = require("./_github-common");
+
 const DEFAULT_UPLOAD_DIR = "public/assets/editor";
-const ALLOWED_EXTS = new Set(["webp", "png", "jpg", "jpeg", "avif", "svg", "gif"]);
-
-async function parseJsonBody(req) {
-  if (req.body && typeof req.body === "object") return req.body;
-  if (typeof req.body === "string") return JSON.parse(req.body);
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  const raw = Buffer.concat(chunks).toString("utf8");
-  return raw ? JSON.parse(raw) : {};
-}
-
-async function verifySupabaseUser(authHeader) {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseKey) return false;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) return false;
-
-  const base = supabaseUrl.replace(/\/+$/, "");
-  const headers = { Authorization: authHeader, apikey: supabaseKey };
-  const resp = await fetch(`${base}/auth/v1/user`, { headers });
-  if (!resp.ok) return false;
-  const user = await resp.json().catch(() => null);
-  if (!user || !user.id) return false;
-
-  const profResp = await fetch(
-    `${base}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role_key,is_active&limit=1`,
-    { headers }
-  );
-  if (!profResp.ok) return false;
-  const rows = await profResp.json().catch(() => []);
-  const prof = Array.isArray(rows) ? rows[0] : null;
-  if (!prof || prof.is_active === false) return false;
-  return prof.role_key === "super_admin" || prof.role_key === "festival_admin";
-}
+const ALLOWED_EXTS = new Set([
+  "webp",
+  "png",
+  "jpg",
+  "jpeg",
+  "avif",
+  "svg",
+  "gif",
+  "woff2",
+  "woff",
+  "ttf",
+  "otf",
+]);
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  setNoStoreHeaders(res);
 
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const token = process.env.GITHUB_TOKEN;
+  const { owner, repo, branch, token } = resolveRepoConfig();
   if (!token) {
     return res.status(503).json({
       error: "GITHUB_TOKEN_NOT_SET",
@@ -62,63 +48,63 @@ module.exports = async function handler(req, res) {
 
     const body = await parseJsonBody(req);
     const rawFilename = String(body.filename || "").trim();
-    const contentBase64 = String(body.contentBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+    const requestedRepoPath = String(body.repoPath || "").trim();
+    const contentBase64 = String(body.contentBase64 || "")
+      .replace(/^data:[^;]+;base64,/, "")
+      .trim();
 
-    if (!rawFilename || !contentBase64) {
-      return res.status(400).json({ error: "Missing filename or contentBase64." });
+    if ((!rawFilename && !requestedRepoPath) || !contentBase64) {
+      return res.status(400).json({ error: "Missing filename/repoPath or contentBase64." });
     }
 
-    const cleanName = rawFilename
-      .replace(/^\/+/, "")
-      .replace(/[^a-zA-Z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "");
+    let repoFilePath = "";
+    let cleanName = "";
+
+    if (requestedRepoPath) {
+      const check = validateSyncPath(requestedRepoPath);
+      if (
+        !check.ok ||
+        (!check.path.startsWith("public/assets/") && !check.path.startsWith("public/uploads/"))
+      ) {
+        return res.status(400).json({
+          error: "INVALID_PATH",
+          message: "repoPath must reside inside public/assets/ or public/uploads/.",
+        });
+      }
+      repoFilePath = check.path;
+      cleanName = repoFilePath.split("/").pop() || "asset";
+    } else {
+      cleanName = rawFilename
+        .replace(/^\/+/, "")
+        .replace(/[^a-zA-Z0-9._-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const uploadDir = (process.env.GITHUB_UPLOAD_DIR || DEFAULT_UPLOAD_DIR).replace(
+        /^\/+|\/+$/g,
+        ""
+      );
+      repoFilePath = `${uploadDir}/${cleanName}`;
+      const check = validateSyncPath(repoFilePath);
+      if (!check.ok) {
+        return res.status(400).json({ error: "INVALID_PATH", message: check.error });
+      }
+      repoFilePath = check.path;
+    }
+
     const ext = cleanName.includes(".") ? cleanName.split(".").pop().toLowerCase() : "";
     if (!ALLOWED_EXTS.has(ext)) {
       return res.status(400).json({ error: `Unsupported file extension: .${ext}` });
     }
 
-    const owner = process.env.GITHUB_OWNER || DEFAULT_OWNER;
-    const repo = process.env.GITHUB_REPO || DEFAULT_REPO;
-    const branch = process.env.GITHUB_BRANCH || DEFAULT_BRANCH;
-    const uploadDir = (process.env.GITHUB_UPLOAD_DIR || DEFAULT_UPLOAD_DIR).replace(/^\/+|\/+$/g, "");
-    const repoFilePath = `${uploadDir}/${cleanName}`;
-
-    const ghApiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${repoFilePath}`;
-    const ghHeaders = {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-      "User-Agent": "alif-fest-site-editor",
-    };
-    let existingSha;
-    const checkResp = await fetch(`${ghApiUrl}?ref=${encodeURIComponent(branch)}`, {
-      method: "GET",
-      headers: ghHeaders,
+    const committed = await putGitHubFileWithRetry({
+      owner,
+      repo,
+      branch,
+      token,
+      filePath: repoFilePath,
+      contentBase64,
+      message: String(body.message || `chore(assets): upload ${cleanName} via site editor`),
+      maxRetries: 2,
     });
-    if (checkResp.ok) {
-      const checkJson = await checkResp.json().catch(() => ({}));
-      if (checkJson && typeof checkJson.sha === "string") {
-        existingSha = checkJson.sha;
-      }
-    }
-    const ghResp = await fetch(ghApiUrl, {
-      method: "PUT",
-      headers: ghHeaders,
-      body: JSON.stringify({
-        message: `chore(assets): upload ${cleanName} via site editor`,
-        content: contentBase64,
-        branch,
-        ...(existingSha ? { sha: existingSha } : {}),
-      }),
-    });
-
-    const ghJson = await ghResp.json().catch(() => ({}));
-    if (!ghResp.ok) {
-      return res.status(ghResp.status).json({
-        error: "GITHUB_API_ERROR",
-        message: ghJson.message || "GitHub upload failed",
-      });
-    }
 
     const localPath = repoFilePath.startsWith("public/")
       ? "/" + repoFilePath.slice("public/".length)
@@ -127,12 +113,18 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
+      owner,
+      repo,
+      branch,
+      sha: committed.sha,
+      commitSha: committed.commitSha,
       githubPath: repoFilePath,
       localPath,
       rawUrl,
     });
   } catch (err) {
-    return res.status(500).json({
+    const status = typeof err?.status === "number" && err.status >= 400 ? err.status : 500;
+    return res.status(status).json({
       error: "UPLOAD_FAILED",
       message: err instanceof Error ? err.message : "Unknown server error",
     });
