@@ -72,83 +72,38 @@
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="${color}" stroke-width="2.5"/><circle cx="12" cy="12" r="3.2" fill="${color}"/></svg>`;
   }
 
+  const PLAIN_NAV_LINKS = [
+    { href: "index.html", label: "Home" },
+    { href: "results.html", label: "Results" },
+    { href: "programs.html", label: "Programs" },
+    { href: "leaderboard.html", label: "Scoreboard" },
+    { href: "downloads.html", label: "Downloads" },
+    { href: "team.html", label: "Team" },
+  ];
+
   // --------------------------------------------------------------------------
-  // 1. Inject Shared Responsive Header & Navbar
+  // 1. Inject Shared Plain White-Text Header (If not already static in HTML)
   // --------------------------------------------------------------------------
   function renderHeader() {
+    if (document.querySelector(".plain-top-header")) return;
     const host = document.getElementById("site-header");
     if (!host) return;
     const activeFile = currentPageFile();
-
-    const desktopLinksHtml = NAV_LINKS.map((link) => {
-      const isActive = activeFile === link.href;
-      return `<a href="${link.href}" class="nav-link-item${isActive ? " is-active" : ""}">${link.label}</a>`;
-    }).join("");
-
-    const mobileLinksHtml = NAV_LINKS.map((link) => {
-      const isActive = activeFile === link.href;
-      return `
-        <a href="${link.href}" class="nav-mobile-link${isActive ? " is-active" : ""}">
-          <span>${link.label}</span>
-          ${isActive ? '<span style="width:8px;height:8px;border-radius:99px;background:#E6007E;"></span>' : '<span style="font-size:11px;color:#64748B;">→</span>'}
-        </a>`;
+    const linksHtml = PLAIN_NAV_LINKS.map((link) => {
+      const active = activeFile === link.href;
+      return `<a href="${link.href}" class="plain-top-link"${active ? ' aria-current="page"' : ""}>${link.label}</a>`;
     }).join("");
 
     host.innerHTML = `
-      <header class="site-header-wrap print-hidden">
-        <nav class="site-navbar fest-glass-nav" aria-label="Primary Navigation">
-          <a href="index.html" class="nav-brand">
-            ${crestSvg(36)}
-            <div>
-              <div class="nav-brand-title">ALIF 2K26</div>
-              <div class="nav-brand-subtitle">Manhaj Art Fiesta</div>
-            </div>
-          </a>
-
-          <div class="nav-links-desktop">${desktopLinksHtml}</div>
-
-          <div class="nav-actions">
-            <a href="candidate-search.html" class="nav-findme-btn" aria-label="Find Me Candidate Search">
-              ${findMeRingSvg(17)}
-              <span>Find Me</span>
-            </a>
-            <a href="results.html" class="nav-cta-btn" aria-label="Check Results">
-              <span>Check Results</span>
-            </a>
-            <a href="login.html" class="nav-portal-link" title="Staff, Team, Judge & Candidate Portals">
-              <span>Portal</span>
-            </a>
-            <button type="button" class="nav-mobile-toggle" id="alif-mobile-menu-btn" aria-label="Toggle Menu" aria-expanded="false">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
-              </svg>
-            </button>
-          </div>
-        </nav>
-
-        <div id="alif-mobile-drawer" class="nav-mobile-drawer fest-glass-nav">
-          ${mobileLinksHtml}
-          <div style="display:flex;gap:8px;padding-top:8px;border-top:1px solid rgba(15,23,42,0.08);">
-            <a href="candidate-search.html" class="btn btn-outline" style="flex:1;">
-              ${findMeRingSvg(15)} <span>Find Me</span>
-            </a>
-            <a href="results.html" class="btn btn-primary" style="flex:1;background:linear-gradient(135deg,#0038FF,#E6007E);">
-              Check Results
-            </a>
-          </div>
-          <a href="login.html" class="btn btn-soft" style="width:100%;">Staff &amp; Role Portals Login</a>
+      <header class="plain-top-header print-hidden">
+        <div class="plain-top-header-inner">
+          <a href="index.html" class="plain-top-brand">Alif 2k26</a>
+          <nav class="plain-top-nav" aria-label="Primary Navigation">
+            ${linksHtml}
+          </nav>
         </div>
       </header>
     `;
-
-    const toggleBtn = document.getElementById("alif-mobile-menu-btn");
-    const drawer = document.getElementById("alif-mobile-drawer");
-    if (toggleBtn && drawer) {
-      toggleBtn.addEventListener("click", () => {
-        const open = drawer.classList.toggle("is-open");
-        toggleBtn.setAttribute("aria-expanded", String(open));
-      });
-    }
   }
 
   // --------------------------------------------------------------------------

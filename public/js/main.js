@@ -1323,40 +1323,17 @@
       openGalleryBtn.focus();
     }
 
-    openGalleryBtn.addEventListener("click", openGallery);
-    footerGalleryLink.addEventListener("click", openGallery);
-    closeGalleryBtn.addEventListener("click", closeGallery);
+    if (openGalleryBtn) openGalleryBtn.addEventListener("click", openGallery);
+    if (closeGalleryBtn) closeGalleryBtn.addEventListener("click", closeGallery);
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeMenus();
-        if (!galleryOverlay.hidden) {
+        if (galleryOverlay && !galleryOverlay.hidden) {
           closeGallery();
         }
       }
     });
-  }
-
-  function initNavScroll() {
-    const links = document.querySelectorAll('a[href^="#"]');
-    for (const link of links) {
-      if (link.id === "footer-gallery-link") continue;
-      const hash = link.getAttribute("href");
-      if (!["#home", "#about", "#programs", "#results", "#contact"].includes(hash)) continue;
-      link.addEventListener("click", (e) => {
-        e.preventDefault();
-        const tl = getTimeline();
-        const targetProgressMap = {
-          "#home": 0,
-          "#about": tl.hold2Start,
-          "#programs": tl.hold3Start,
-          "#results": tl.hold4Start,
-          "#contact": 1,
-        };
-        const destY = Math.round(targetProgressMap[hash] * maxScroll);
-        window.scrollTo({ top: destY, behavior: "smooth" });
-      });
-    }
   }
 
   async function init() {
@@ -1372,7 +1349,6 @@
     initDebugOverlay();
     applyBackdropVisibility();
     measureLayout();
-    initNavScroll();
     initResultsAndGallery();
 
     targetProgress = maxScroll > 0 ? clamp01(window.scrollY / maxScroll) : 0;
