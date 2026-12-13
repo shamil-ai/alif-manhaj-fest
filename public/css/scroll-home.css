@@ -200,16 +200,21 @@ li {
   font-weight: 400;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 640px) {
   .plain-top-header-inner {
-    padding: 14px 12px;
+    padding: 12px 10px;
     gap: 8px;
+  }
+  .plain-top-brand {
+    font-size: 13px;
   }
   .plain-top-nav {
-    gap: 8px;
+    justify-content: flex-start;
+    gap: 6px;
+    flex: 1 1 auto;
   }
   .plain-top-link {
-    font-size: 11px;
+    font-size: 10.5px;
   }
 }
 
@@ -260,6 +265,15 @@ li {
   max-width: 34rem;
   opacity: 1;
   will-change: transform, opacity;
+}
+
+.stage[data-stage="2"] .stage-content,
+.stage[data-stage="3"] .stage-content,
+.stage[data-stage="4"] .stage-content,
+.stage[data-stage="5"] .stage-content {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Stage 1 — Hero */

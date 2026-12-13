@@ -721,7 +721,12 @@
       const pointer = opacity > 0.05 ? "auto" : "none";
       if (pointer !== lastSectionPointer[i]) {
         el.style.pointerEvents = pointer;
+        el.style.visibility = opacity > 0.005 ? "visible" : "hidden";
         lastSectionPointer[i] = pointer;
+      } else if (opacity <= 0.005 && el.style.visibility !== "hidden") {
+        el.style.visibility = "hidden";
+      } else if (opacity > 0.005 && el.style.visibility === "hidden") {
+        el.style.visibility = "visible";
       }
     }
     sectionsDirty = false;

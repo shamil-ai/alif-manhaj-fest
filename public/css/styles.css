@@ -1639,16 +1639,21 @@ body.alif-botanical-canvas {
   top: 48px;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 640px) {
   .plain-top-header-inner {
-    padding: 14px 12px;
+    padding: 12px 10px;
     gap: 8px;
+  }
+  .plain-top-brand {
+    font-size: 13px;
   }
   .plain-top-nav {
-    gap: 8px;
+    justify-content: flex-start;
+    gap: 6px;
+    flex: 1 1 auto;
   }
   .plain-top-link {
-    font-size: 11px;
+    font-size: 10.5px;
   }
 }
 
