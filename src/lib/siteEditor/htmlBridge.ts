@@ -48,6 +48,8 @@ export interface SelectedHtmlElementInfo {
   isTextEditable: boolean;
   isImage: boolean;
   isProtected: boolean;
+  isPositionLocked: boolean;
+  artboard: "navbar" | "main" | "footer";
   locked: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -103,6 +105,8 @@ export interface HtmlLayerNode {
   depth: number;
   isImage: boolean;
   isProtected: boolean;
+  isPositionLocked: boolean;
+  artboard: "navbar" | "main" | "footer";
   locked: boolean;
   hidden: boolean;
   canMoveUp: boolean;
@@ -194,11 +198,76 @@ const PROTECTED_IDS = new Set([
 ]);
 const PROTECTED_TAGS = new Set(["BODY", "MAIN", "HEADER"]);
 
+export function isFixedChromeRoot(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  const tag = el.tagName.toUpperCase();
+  if (tag === "HEADER" || tag === "NAV" || tag === "FOOTER") return true;
+  if (el.id === "contact" || el.id === "site-footer") return true;
+  if (el.classList?.contains("site-nav") || el.classList?.contains("plain-top-header")) return true;
+  return false;
+}
+
+export function isFixedChromeElement(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  if (isFixedChromeRoot(el)) return true;
+  if (el.hasAttribute("data-alif-dyn-footer")) return true;
+  return Boolean(
+    el.closest(
+      "header, nav, footer, .site-nav, .plain-top-header, #contact, #site-footer, [data-alif-dyn-footer]"
+    )
+  );
+}
+
+export function resolveArtboardId(el: Element | null | undefined): "navbar" | "main" | "footer" {
+  if (!el) return "main";
+  if (
+    el.tagName.toUpperCase() === "HEADER" ||
+    el.tagName.toUpperCase() === "NAV" ||
+    el.classList?.contains("site-nav") ||
+    el.classList?.contains("plain-top-header") ||
+    el.closest("header, nav, .site-nav, .plain-top-header")
+  ) {
+    return "navbar";
+  }
+  if (
+    el.tagName.toUpperCase() === "FOOTER" ||
+    el.id === "contact" ||
+    el.id === "site-footer" ||
+    el.hasAttribute("data-alif-dyn-footer") ||
+    el.closest("footer, #contact, #site-footer, [data-alif-dyn-footer]")
+  ) {
+    return "footer";
+  }
+  return "main";
+}
+
+/**
+ * Clears any accidental inline position/transform offsets on Navbar or Footer roots
+ * so they remain cleanly anchored at the top and bottom of the page.
+ */
+export function sanitizeFixedChromePositions(doc: Document): void {
+  doc
+    .querySelectorAll("header.site-nav, header.plain-top-header, header, footer, #contact, #site-footer")
+    .forEach((el) => {
+      const htmlEl = el as HTMLElement;
+      if (!htmlEl.style) return;
+      if (htmlEl.style.transform) htmlEl.style.removeProperty("transform");
+      if (htmlEl.style.top) htmlEl.style.removeProperty("top");
+      if (htmlEl.style.left) htmlEl.style.removeProperty("left");
+      if (htmlEl.style.right) htmlEl.style.removeProperty("right");
+      if (htmlEl.style.bottom) htmlEl.style.removeProperty("bottom");
+      if (htmlEl.style.position && htmlEl.style.position !== "sticky") {
+        htmlEl.style.removeProperty("position");
+      }
+    });
+}
+
 function isProtectedElement(el: Element): boolean {
   const tag = el.tagName.toUpperCase();
   if (PROTECTED_TAGS.has(tag)) return true;
   if (el.id && PROTECTED_IDS.has(el.id)) return true;
-  if (el.classList.contains("plain-top-header")) return true;
+  if (el.classList.contains("plain-top-header") || el.classList.contains("site-nav")) return true;
+  if (isFixedChromeRoot(el)) return true;
   return false;
 }
 
@@ -247,9 +316,10 @@ function serializeHtmlDocument(doc: Document): string {
       "[data-alif-editor-base], [data-alif-editor-ui], [data-alif-lr-svg], [data-alif-fx-canvas], #alif-anim-styles"
     )
     .forEach((n) => n.remove());
+  sanitizeFixedChromePositions(doc);
   doc
     .querySelectorAll(
-      "[data-alif-eid], [data-alif-selected], [data-alif-hover], [data-alif-lr-fid], [data-alif-anim-bound], [data-alif-fx-bound], [contenteditable]"
+      "[data-alif-eid], [data-alif-selected], [data-alif-hover], [data-alif-lr-fid], [data-alif-anim-bound], [data-alif-fx-bound], [data-alif-artboard-frame], [contenteditable]"
     )
     .forEach((el) => {
       el.removeAttribute("data-alif-eid");
@@ -258,6 +328,7 @@ function serializeHtmlDocument(doc: Document): string {
       el.removeAttribute("data-alif-lr-fid");
       el.removeAttribute("data-alif-anim-bound");
       el.removeAttribute("data-alif-fx-bound");
+      el.removeAttribute("data-alif-artboard-frame");
       el.removeAttribute("contenteditable");
       el.classList?.remove("alif-anim-play", "alif-anim-wait");
     });
@@ -433,23 +504,10 @@ export function buildElementLabel(el: Element): string {
 }
 
 function resolveSemanticGroup(el: Element): string {
-  if (
-    el.id === "scene-backdrop" ||
-    el.id === "scene-canvas" ||
-    el.id === "portrait-bg" ||
-    el.id === "birds-canvas" ||
-    el.id === "clouds-canvas" ||
-    el.classList.contains("alif-adj-layer")
-  ) {
-    return "Background & Sky";
-  }
-  if (el.closest("header.plain-top-header, header.site-nav")) return "Navbar";
-  if (el.closest("#home, .stage-hero")) return "Hero Stage";
-  if (el.closest("#about")) return "About Stage";
-  if (el.closest("#programs")) return "Programs Stage";
-  if (el.closest("#results")) return "Results Stage";
-  if (el.closest("#contact, #site-footer, footer")) return "Footer Stage";
-  return "Page Content";
+  const ab = resolveArtboardId(el);
+  if (ab === "navbar") return "Artboard 1: Navbar";
+  if (ab === "footer") return "Artboard 3: Footer";
+  return "Artboard 2: Main Page";
 }
 
 function getReorderableSiblings(el: Element): Element[] {
@@ -503,6 +561,8 @@ export function extractElementInfoFromDom(
   const siblings = getReorderableSiblings(el);
   const sibIdx = siblings.indexOf(el);
   const protectedEl = isProtectedElement(el);
+  const posLocked = isFixedChromeElement(el);
+  const artboard = resolveArtboardId(el);
 
   return {
     eid: el.getAttribute("data-alif-eid") || "",
@@ -515,9 +575,11 @@ export function extractElementInfoFromDom(
     isTextEditable,
     isImage,
     isProtected: protectedEl,
+    isPositionLocked: posLocked,
+    artboard,
     locked: el.getAttribute("data-alif-locked") === "true",
-    canMoveUp: !protectedEl && sibIdx > 0,
-    canMoveDown: !protectedEl && sibIdx >= 0 && sibIdx < siblings.length - 1,
+    canMoveUp: !protectedEl && !posLocked && sibIdx > 0,
+    canMoveDown: !protectedEl && !posLocked && sibIdx >= 0 && sibIdx < siblings.length - 1,
     imgSrc: effectiveImgSrc,
     imgAlt: tagName === "IMG" ? el.getAttribute("alt") || "" : undefined,
     bgImageUrl: bgUrlMatch ? bgUrlMatch[1] : undefined,
@@ -593,6 +655,7 @@ export function annotateHtmlForIframePreview(
   previewMode = false
 ): string {
   const doc = parseCleanHtml(cleanHtml);
+  sanitizeFixedChromePositions(doc);
   const origin = originUrl.replace(/\/+$/, "");
 
   if (doc.head) {
@@ -621,9 +684,68 @@ export function annotateHtmlForIframePreview(
           cursor: text !important;
           min-width: 12px;
         }
+        .alif-ab-badge {
+          position: absolute;
+          left: 8px;
+          top: 6px;
+          z-index: 9998;
+          pointer-events: none;
+          font-family: Inter, system-ui, sans-serif;
+          font-size: 9px;
+          font-weight: 800;
+          letter-spacing: 0.04em;
+          padding: 2px 7px;
+          border-radius: 6px;
+          backdrop-filter: blur(6px);
+          line-height: 1.3;
+          user-select: none;
+        }
+        .alif-ab-badge--locked {
+          background: rgba(15, 23, 42, 0.82);
+          color: #FBBF24;
+          border: 1px solid rgba(245, 158, 11, 0.45);
+        }
+        .alif-ab-badge--main {
+          background: rgba(15, 23, 42, 0.78);
+          color: #38BDF8;
+          border: 1px solid rgba(56, 189, 248, 0.45);
+        }
+        [data-alif-artboard-frame="navbar"],
+        [data-alif-artboard-frame="footer"] {
+          outline: 1.5px dashed rgba(245, 158, 11, 0.42) !important;
+          outline-offset: -2px !important;
+        }
+        [data-alif-artboard-frame="main"] {
+          outline: 1px dashed rgba(56, 189, 248, 0.25) !important;
+          outline-offset: -2px !important;
+        }
       `;
       doc.head.appendChild(style);
     }
+  }
+
+  if (!previewMode && doc.body) {
+    const injectBadge = (host: Element | null, text: string, variant: "locked" | "main", frameName: string) => {
+      if (!host) return;
+      const htmlHost = host as HTMLElement;
+      host.setAttribute("data-alif-artboard-frame", frameName);
+      if (htmlHost.style && !htmlHost.style.position && frameName !== "navbar") {
+        // Only ensure non-static positioning on non-body/non-fixed elements when needed
+      }
+      const badge = doc.createElement("div");
+      badge.setAttribute("data-alif-editor-ui", "1");
+      badge.className = `alif-ab-badge alif-ab-badge--${variant}`;
+      badge.textContent = text;
+      host.insertBefore(badge, host.firstChild);
+    };
+
+    const navEl = doc.querySelector("header.site-nav, header.plain-top-header, header, nav");
+    const mainEl = doc.querySelector("main, #scroll-container, .stage-content, .fest-glass-section");
+    const footerEl = doc.querySelector("footer, #contact, #site-footer");
+
+    injectBadge(navEl, "Artboard 1 • Navbar (Locked)", "locked", "navbar");
+    injectBadge(mainEl, "Artboard 2 • Main Page (Unified)", "main", "main");
+    injectBadge(footerEl, "Artboard 3 • Footer (Locked)", "locked", "footer");
   }
 
   const elements = collectEditableWalkElements(doc);
@@ -717,6 +839,8 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
     const siblings = getReorderableSiblings(el);
     const sibIdx = siblings.indexOf(el);
     const protectedEl = isProtectedElement(el);
+    const posLocked = isFixedChromeElement(el);
+    const artboard = resolveArtboardId(el);
 
     nodes.push({
       eid: `e${idx}`,
@@ -727,13 +851,15 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
       depth: Math.min(depth, 6),
       isImage: isImg || isSvg || Boolean(bgMatch) || isPortraitBg,
       isProtected: protectedEl,
+      isPositionLocked: posLocked,
+      artboard,
       locked: el.getAttribute("data-alif-locked") === "true",
       hidden:
         isPortraitBg
           ? el.getAttribute("data-alif-hidden") === "true" || htmlEl.style?.display === "none"
           : el.hasAttribute("hidden") || htmlEl.style?.display === "none",
-      canMoveUp: !protectedEl && sibIdx > 0,
-      canMoveDown: !protectedEl && sibIdx >= 0 && sibIdx < siblings.length - 1,
+      canMoveUp: !protectedEl && !posLocked && sibIdx > 0,
+      canMoveDown: !protectedEl && !posLocked && sibIdx >= 0 && sibIdx < siblings.length - 1,
       layerType,
       formatBadge,
       thumbSrc,
@@ -749,11 +875,13 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
         eid: "sky:birds",
         tagName: "CANVAS",
         label: "Birds Animation",
-        semanticGroup: "Background & Sky",
+        semanticGroup: "Artboard 2: Main Page",
         previewText: "Animated Flocks Layer",
         depth: 1,
         isImage: false,
         isProtected: true,
+        isPositionLocked: true,
+        artboard: "main",
         locked: backdrop.getAttribute("data-alif-lock-birds") === "true",
         hidden: backdrop.getAttribute("data-alif-hide-birds") === "true",
         canMoveUp: false,
@@ -766,11 +894,13 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
         eid: "sky:clouds",
         tagName: "DIV",
         label: "Clouds Animation",
-        semanticGroup: "Background & Sky",
+        semanticGroup: "Artboard 2: Main Page",
         previewText: "Drifting Sky Clouds",
         depth: 1,
         isImage: false,
         isProtected: true,
+        isPositionLocked: true,
+        artboard: "main",
         locked: backdrop.getAttribute("data-alif-lock-clouds") === "true",
         hidden: backdrop.getAttribute("data-alif-hide-clouds") === "true",
         canMoveUp: false,
@@ -980,6 +1110,8 @@ export function applyHtmlMutation(
         refEl &&
         target !== refEl &&
         !isProtectedElement(target) &&
+        !isFixedChromeElement(target) &&
+        !isFixedChromeElement(refEl) &&
         target.getAttribute("data-alif-locked") !== "true" &&
         refEl.parentElement
       ) {
@@ -1024,7 +1156,16 @@ export function applyHtmlMutation(
     }
     case "set-style": {
       if (target && target.getAttribute("data-alif-locked") !== "true") {
-        applyStyleToDomElement(target as HTMLElement, mutation.style);
+        if (isFixedChromeElement(target)) {
+          const safeStyle: Partial<HtmlElementStyleState> = { ...mutation.style };
+          delete safeStyle.transform;
+          delete safeStyle.position;
+          delete safeStyle.width;
+          delete safeStyle.height;
+          applyStyleToDomElement(target as HTMLElement, safeStyle);
+        } else {
+          applyStyleToDomElement(target as HTMLElement, mutation.style);
+        }
       }
       break;
     }
@@ -1067,6 +1208,7 @@ export function applyHtmlMutation(
         target &&
         target.parentElement &&
         !isProtectedElement(target) &&
+        !isFixedChromeElement(target) &&
         target.getAttribute("data-alif-locked") !== "true"
       ) {
         const siblings = getReorderableSiblings(target);
@@ -1087,7 +1229,7 @@ export function applyHtmlMutation(
       break;
     }
     case "duplicate": {
-      if (target && target.parentElement && !isProtectedElement(target)) {
+      if (target && target.parentElement && !isProtectedElement(target) && !isFixedChromeRoot(target)) {
         const clone = target.cloneNode(true) as Element;
         if (clone.id) clone.removeAttribute("id");
         clone.removeAttribute("data-alif-locked");
@@ -1104,6 +1246,7 @@ export function applyHtmlMutation(
         target &&
         target.parentElement &&
         !isProtectedElement(target) &&
+        !isFixedChromeRoot(target) &&
         target.getAttribute("data-alif-locked") !== "true"
       ) {
         target.remove();
@@ -1113,8 +1256,9 @@ export function applyHtmlMutation(
       break;
     }
     case "insert-element": {
+      const targetInMain = target && !isFixedChromeElement(target);
       const container =
-        target && target.tagName.toUpperCase() !== "IMG" && target.tagName.toUpperCase() !== "INPUT"
+        targetInMain && target.tagName.toUpperCase() !== "IMG" && target.tagName.toUpperCase() !== "INPUT"
           ? target.tagName.toUpperCase() === "A" ||
             target.tagName.toUpperCase() === "BUTTON" ||
             target.tagName.toUpperCase() === "SPAN" ||
@@ -1122,7 +1266,7 @@ export function applyHtmlMutation(
             /^H[1-6]$/.test(target.tagName.toUpperCase())
             ? target.parentElement || doc.body
             : target
-          : doc.querySelector(".stage-content, .fest-glass-section, main") || doc.body;
+          : doc.querySelector(".stage-content, .fest-glass-section, main, #scroll-container") || doc.body;
 
       let created: HTMLElement;
       if (mutation.preset === "heading") {

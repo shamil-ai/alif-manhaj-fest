@@ -249,6 +249,8 @@ function buildSkySelectionInfo(
     isTextEditable: false,
     isImage: false,
     isProtected: true,
+    isPositionLocked: true,
+    artboard: "main",
     locked,
     canMoveUp: false,
     canMoveDown: false,
@@ -996,7 +998,7 @@ export function HtmlPageStage({
 
   // Interactive Drag-to-Move on Selection Bounding Box
   const startMoveGesture = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!selectedHtmlElement || selectedHtmlElement.locked) return;
+    if (!selectedHtmlElement || selectedHtmlElement.locked || selectedHtmlElement.isPositionLocked) return;
     e.preventDefault();
     e.stopPropagation();
     const doc = iframeRef.current?.contentDocument;
@@ -1070,7 +1072,7 @@ export function HtmlPageStage({
     corner: "nw" | "ne" | "sw" | "se",
     e: React.PointerEvent<HTMLDivElement>
   ) => {
-    if (!selectedHtmlElement || selectedHtmlElement.locked) return;
+    if (!selectedHtmlElement || selectedHtmlElement.locked || selectedHtmlElement.isPositionLocked) return;
     e.preventDefault();
     e.stopPropagation();
     const doc = iframeRef.current?.contentDocument;
@@ -1197,6 +1199,25 @@ export function HtmlPageStage({
               >
                 {selectedHtmlElement.label}
               </span>
+              {selectedHtmlElement.isPositionLocked && (
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    color: "#FBBF24",
+                    backgroundColor: "rgba(245,158,11,0.14)",
+                    border: "1px solid rgba(245,158,11,0.35)",
+                    padding: "2px 6px",
+                    borderRadius: 6,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                  }}
+                >
+                  <Lock size={10} color="#FBBF24" />
+                  <span>Pinned • Fixed Position</span>
+                </span>
+              )}
               {selectedHtmlElement.locked && (
                 <span style={{ fontSize: 10, fontWeight: 700, color: "#F59E0B" }}>
                   Locked
@@ -1449,6 +1470,8 @@ export function HtmlPageStage({
                 border:
                   animPreviewActive || htmlAnimMotionBoxActive
                     ? "2px dashed #22D3EE"
+                    : selectedHtmlElement.isPositionLocked
+                    ? "2px dashed #F59E0B"
                     : `2px solid ${selectedHtmlElement.locked ? "#F59E0B" : "#38BDF8"}`,
                 boxShadow:
                   animPreviewActive || htmlAnimMotionBoxActive
@@ -1526,7 +1549,32 @@ export function HtmlPageStage({
                   </div>
                 </>
               )}
-              {!selectedHtmlElement.locked && !selectedHtmlElement.isProtected && (
+              {selectedHtmlElement.isPositionLocked && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: -19,
+                    left: 0,
+                    padding: "2px 6px",
+                    borderRadius: 5,
+                    backgroundColor: "rgba(15,23,42,0.92)",
+                    border: "1px solid rgba(245,158,11,0.5)",
+                    color: "#FBBF24",
+                    fontSize: 8.5,
+                    fontWeight: 800,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 3,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <Lock size={9} color="#FBBF24" />
+                  <span>Pinned • Fixed Position</span>
+                </div>
+              )}
+              {!selectedHtmlElement.locked &&
+                !selectedHtmlElement.isProtected &&
+                !selectedHtmlElement.isPositionLocked && (
                 <>
                   {/* Top Move Handle */}
                   <div
