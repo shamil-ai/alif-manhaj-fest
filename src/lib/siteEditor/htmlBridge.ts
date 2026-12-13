@@ -193,6 +193,7 @@ const PROTECTED_IDS = new Set([
   "scene-canvas",
   "portrait-bg",
   "scroll-container",
+  "main-artboard",
   "gallery-overlay",
   "site-footer",
 ]);
@@ -740,7 +741,7 @@ export function annotateHtmlForIframePreview(
     };
 
     const navEl = doc.querySelector("header.site-nav, header.plain-top-header, header, nav");
-    const mainEl = doc.querySelector("main, #scroll-container, .stage-content, .fest-glass-section");
+    const mainEl = doc.querySelector("#main-artboard, main, #scroll-container, .stage-content, .fest-glass-section");
     const footerEl = doc.querySelector("footer, #contact, #site-footer");
 
     injectBadge(navEl, "Artboard 1 • Navbar (Locked)", "locked", "navbar");
@@ -1266,7 +1267,7 @@ export function applyHtmlMutation(
             /^H[1-6]$/.test(target.tagName.toUpperCase())
             ? target.parentElement || doc.body
             : target
-          : doc.querySelector(".stage-content, .fest-glass-section, main, #scroll-container") || doc.body;
+          : doc.querySelector("#main-artboard, .stage-content, .fest-glass-section, main, #scroll-container") || doc.body;
 
       let created: HTMLElement;
       if (mutation.preset === "heading") {

@@ -58,19 +58,12 @@ import {
   X,
 } from "@/components/editor/icons";
 
-const HOME_STAGE_STOPS = [
-  { id: 1, label: "Hero", progress: 0 },
-  { id: 2, label: "About", progress: 0.29 },
-  { id: 3, label: "Programs", progress: 0.56 },
-  { id: 4, label: "Results", progress: 0.81 },
-  { id: 5, label: "Footer", progress: 0.98 },
-] as const;
-
 const IGNORE_HIT_IDS = new Set([
   "scene-backdrop",
   "scene-canvas",
   "portrait-bg",
   "scroll-container",
+  "main-artboard",
 ]);
 
 const IGNORE_HIT_TAGS = new Set(["HTML", "BODY", "MAIN"]);
@@ -320,7 +313,6 @@ export function HtmlPageStage({
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [renderedSrcDoc, setRenderedSrcDoc] = useState<string>("");
-  const [activeStageStop, setActiveStageStop] = useState<number>(1);
   const [inlineEditingEid, setInlineEditingEid] = useState<string | null>(null);
   const [selectionRect, setSelectionRect] = useState<BoxRect | null>(null);
   const [animPreviewActive, setAnimPreviewActive] = useState(false);
@@ -343,11 +335,6 @@ export function HtmlPageStage({
   const stageLogicalH = Math.max(480, viewportHeight || 844);
   const scaledW = Math.max(180, Math.round(stageLogicalW * zoom));
   const scaledH = Math.max(240, Math.round(stageLogicalH * zoom));
-
-  const isHomeScrollPage = useMemo(
-    () => currentSlug === "home" && htmlContent.includes("scroll-container"),
-    [currentSlug, htmlContent]
-  );
 
   useEffect(() => {
     if (!selectedHtmlElement) {
@@ -733,7 +720,6 @@ export function HtmlPageStage({
     if (!doc || !win) return;
     if (htmlScrollToEidRequest.eid === "sky:birds" || htmlScrollToEidRequest.eid === "sky:clouds") {
       win.scrollTo({ top: 0, behavior: "smooth" });
-      setActiveStageStop(1);
       selectHtmlElement(buildSkySelectionInfo(htmlScrollToEidRequest.eid, doc));
       return;
     }
@@ -747,18 +733,7 @@ export function HtmlPageStage({
       return;
     }
 
-    const stageParent = el.closest(".stage[data-stage]") as HTMLElement | null;
-    if (stageParent) {
-      const stageNum = Number(stageParent.getAttribute("data-stage") || "1");
-      const stop = HOME_STAGE_STOPS.find((s) => s.id === stageNum);
-      if (stop) {
-        const maxScroll = Math.max(0, doc.documentElement.scrollHeight - win.innerHeight);
-        win.scrollTo({ top: Math.round(maxScroll * stop.progress), behavior: "smooth" });
-        setActiveStageStop(stageNum);
-      }
-    } else {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
     selectHtmlElement(extractElementInfoFromDom(el, win));
     setTimeout(measureSelectedBox, 260);
   }, [htmlScrollToEidRequest, selectHtmlElement, measureSelectedBox]);
@@ -852,14 +827,6 @@ export function HtmlPageStage({
 
     const onScrollTrack = () => {
       requestAnimationFrame(measureSelectedBox);
-      if (!isHomeScrollPage) return;
-      const maxScroll = Math.max(1, doc.documentElement.scrollHeight - win.innerHeight);
-      const p = Math.min(1, Math.max(0, win.scrollY / maxScroll));
-      if (p < 0.18) setActiveStageStop(1);
-      else if (p < 0.44) setActiveStageStop(2);
-      else if (p < 0.70) setActiveStageStop(3);
-      else if (p < 0.90) setActiveStageStop(4);
-      else setActiveStageStop(5);
     };
 
     win.addEventListener("scroll", onScrollTrack, { passive: true });
@@ -969,7 +936,6 @@ export function HtmlPageStage({
     };
   }, [
     beginInlineEditOnEl,
-    isHomeScrollPage,
     measureSelectedBox,
     onOpenReplaceImage,
     originUrl,
@@ -983,18 +949,6 @@ export function HtmlPageStage({
       cleanupListenersRef.current?.();
     };
   }, []);
-
-  const jumpToHomeStage = (stageId: number, progress: number) => {
-    const iframe = iframeRef.current;
-    const doc = iframe?.contentDocument;
-    const win = iframe?.contentWindow;
-    if (!doc || !win) return;
-    const maxScroll = Math.max(0, doc.documentElement.scrollHeight - win.innerHeight);
-    const targetY = Math.round(maxScroll * progress);
-    win.scrollTo({ top: targetY, behavior: "smooth" });
-    setActiveStageStop(stageId);
-    setTimeout(measureSelectedBox, 350);
-  };
 
   // Interactive Drag-to-Move on Selection Bounding Box
   const startMoveGesture = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1629,51 +1583,6 @@ export function HtmlPageStage({
             </div>
           )}
       </div>
-
-      {/* Stage Quick-Jump Bar for index.html 5 scroll stages */}
-      {isHomeScrollPage && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexWrap: "wrap",
-            gap: 4,
-            padding: "4px 8px",
-            borderRadius: 999,
-            backgroundColor: "#0A0A0A",
-            border: "1px solid #262626",
-          }}
-        >
-          {HOME_STAGE_STOPS.map((stop) => {
-            const active = activeStageStop === stop.id;
-            return (
-              <Pressable
-                key={stop.id}
-                onPress={() => jumpToHomeStage(stop.id, stop.progress)}
-                style={{
-                  paddingHorizontal: 9,
-                  height: 26,
-                  borderRadius: 999,
-                  backgroundColor: active ? "#FFFFFF" : "transparent",
-                }}
-                className="items-center justify-center"
-              >
-                <Text
-                  style={{
-                    fontSize: 10,
-                    fontWeight: active ? "800" : "600",
-                    color: active ? "#000000" : "#A1A1AA",
-                  }}
-                >
-                  {stop.id}. {stop.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

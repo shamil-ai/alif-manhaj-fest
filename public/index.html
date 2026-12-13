@@ -1,21 +1,25 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en">
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Alif 2k26 — Manhaj Art Fiesta</title>
   <meta name="description" content="Alif 2k26 is the Manhaj Art Fiesta of Al Manhajul Hidaya, a festival where students bring their talent, creativity and culture to the stage.">
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/scroll-home.css">
-<script src="js/animation-runtime.js" defer=""></script><script src="js/webgl-effects-runtime.js" defer=""></script></head>
+  <script src="js/animation-runtime.js" defer=""></script>
+</head>
 <body>
   <div id="scene-backdrop" aria-hidden="true">
     <canvas id="scene-canvas"></canvas>
-    <img id="portrait-bg" alt="" decoding="async" hidden="">
+    <img id="portrait-bg" src="assets/scroll_background_1620_mobile_nobirds.webp" alt="" decoding="async">
   </div>
 
-  <header class="plain-top-header print-hidden">
+  <!-- Zone 1: Fixed Top Navbar (Plain White Text, Position Locked) -->
+  <header class="plain-top-header site-nav print-hidden">
     <div class="plain-top-header-inner">
       <a href="index.html" class="plain-top-brand">Alif 2k26</a>
       <nav class="plain-top-nav" aria-label="Primary Navigation">
@@ -29,20 +33,19 @@
     </div>
   </header>
 
-  <main id="scroll-container">
-    <!-- Stage 1: Hero -->
-    <section id="home" class="stage stage-hero" data-stage="1">
-      <div class="stage-scrim stage-scrim-top" aria-hidden="true"></div>
-      <div class="stage-content hero-content">
-        <h1 class="hero-title alif-anim alif-anim--text-scramble alif-trig--load" style="transform: translate(2px, 1px); --alif-dur: 1.2s; --alif-delay: 0s; --alif-ease: linear;" data-alif-anim="{&quot;id&quot;:&quot;text-scramble&quot;,&quot;duration&quot;:1.2,&quot;delay&quot;:0,&quot;trigger&quot;:&quot;load&quot;,&quot;easing&quot;:&quot;linear&quot;,&quot;once&quot;:true,&quot;speed&quot;:1.6}" data-alif-fx="{&quot;id&quot;:&quot;shader-based-image-morph&quot;,&quot;intensity&quot;:1,&quot;speed&quot;:1,&quot;dirX&quot;:0,&quot;dirY&quot;:0,&quot;dirZ&quot;:1,&quot;interactive&quot;:false,&quot;scrollScrub&quot;:false,&quot;duration&quot;:1.8,&quot;trigger&quot;:&quot;load&quot;}">Alif 2k26</h1>
+  <!-- Zone 2: ONE Unified Continuous Main Page -->
+  <main id="main-artboard">
+    <!-- Hero -->
+    <section id="home" class="page-section section-hero">
+      <div class="section-inner hero-content">
+        <h1 class="hero-title alif-anim alif-anim--text-scramble alif-trig--load" data-alif-anim="{&quot;id&quot;:&quot;text-scramble&quot;,&quot;duration&quot;:1.2,&quot;delay&quot;:0,&quot;trigger&quot;:&quot;load&quot;,&quot;easing&quot;:&quot;linear&quot;,&quot;once&quot;:true,&quot;speed&quot;:1.6}">Alif 2k26</h1>
         <p class="hero-subtitle">Manhaj Art Fiesta</p>
       </div>
     </section>
 
-    <!-- Stage 2: About -->
-    <section id="about" class="stage" data-stage="2">
-      <div class="stage-scrim"></div>
-      <div class="stage-content about-split-stage">
+    <!-- About & Countdown -->
+    <section id="about" class="page-section">
+      <div class="section-inner about-split-stage">
         <div class="about-glass-card">
           <h2 class="about-card-title">About Alif</h2>
           <div class="about-card-divider"><span></span><i></i><span></span></div>
@@ -63,7 +66,7 @@
           </div>
           <div class="time-box">
             <span class="time-num" id="cd-hours">10</span>
-            <span class="time-lbl">HOUR</span>
+            <span class="time-lbl">HOURS</span>
           </div>
           <div class="time-box">
             <span class="time-num" id="cd-mins">20</span>
@@ -77,11 +80,10 @@
       </div>
     </section>
 
-    <!-- Stage 3: Programs -->
-    <section id="programs" class="stage" data-stage="3">
-      <div class="stage-scrim"></div>
-      <div class="stage-content about-split-stage programs-split-stage">
-        <div class="about-glass-card" style="width: 723px; height: 531px;">
+    <!-- Programs & Fest at a Glance -->
+    <section id="programs" class="page-section">
+      <div class="section-inner about-split-stage programs-split-stage">
+        <div class="about-glass-card">
           <h2 class="about-card-title">Programs</h2>
           <div class="about-card-divider"><span></span><i></i><span></span></div>
           <p class="about-card-body">
@@ -90,7 +92,7 @@
           <p class="about-card-tagline">
             Competitions, performances and showcases for every talent.
           </p>
-          <div class="about-card-footer">Scroll on to see the latest results.</div>
+          <div class="about-card-footer">Explore events &amp; latest results below.</div>
         </div>
 
         <div class="time-column">
@@ -115,10 +117,9 @@
       </div>
     </section>
 
-    <!-- Stage 4: Check Results -->
-    <section id="results" class="stage stage-results" data-stage="4">
-      <div class="stage-scrim"></div>
-      <div class="stage-content results-bottom-stage">
+    <!-- Check Results -->
+    <section id="results" class="page-section">
+      <div class="section-inner results-bottom-stage">
         <div class="results-glass-card">
           <h2 class="about-card-title">Check Results</h2>
           <div class="about-card-divider"><span></span><i></i><span></span></div>
@@ -152,51 +153,48 @@
 
           <div class="results-gallery-footer">
             <button type="button" class="plain-cta" id="open-gallery-btn">
-            Open Alif Gallery <span class="arrow" aria-hidden="true">→</span>
-          </button>
+              Open Alif Gallery <span class="arrow" aria-hidden="true">→</span>
+            </button>
           </div>
         </div>
       </div>
     </section>
+  </main>
 
-    <!-- Section 5 (sits on Stage 4 final frames): Footer -->
-    <footer id="contact" class="stage stage-footer" data-stage="5">
-      <div class="stage-scrim stage-scrim-bottom" aria-hidden="true"></div>
-      <div class="stage-content footer-content contact-bottom-stage alif-anim alif-anim--fade-in-up alif-trig--load" data-alif-anim="{&quot;id&quot;:&quot;fade-in-up&quot;,&quot;duration&quot;:0.75,&quot;delay&quot;:0,&quot;trigger&quot;:&quot;load&quot;,&quot;easing&quot;:&quot;ease-out&quot;,&quot;once&quot;:true}" style="--alif-dur: 0.75s; --alif-delay: 0s; --alif-ease: cubic-bezier(0.22, 1, 0.36, 1);">
-        <div class="contact-glass-card">
-        <div class="footer-columns">
-          <div class="footer-col">
-            <h2 class="footer-heading">Al Manhajul Hidaya</h2>
-            <p class="footer-text">Nediyiruppu, Malappuram DT, Kerala, India – 673638</p>
-          </div>
-
-          <div class="footer-col">
-            <h3 class="footer-subheading">Contact Details</h3>
-            <p class="footer-text"><a href="tel:+919895580196">+91 9895580196</a></p>
-            <p class="footer-text"><a href="mailto:manhajulhidaya@gmail.com">manhajulhidaya@gmail.com</a></p>
-          </div>
-
-          <div class="footer-col">
-            <h3 class="footer-subheading">Navigation</h3>
-            <nav class="footer-nav" aria-label="Footer Navigation">
-              <a href="index.html">Home</a>
-              <a href="programs.html">Programs</a>
-              <a href="results.html">Results</a>
-              <a href="leaderboard.html">Scoreboard</a>
-              <a href="schedule.html">Schedule</a>
-              <a href="downloads.html">Downloads</a>
-              <a href="gallery.html">Gallery</a>
-              <a href="candidate-search.html">Find Me</a>
-              <a href="admin.html">Admin Portal</a>
-            </nav>
-          </div>
+  <!-- Zone 3: Rock-Solid Anchored Footer (Static Flow, Zero Movement) -->
+  <footer id="contact" class="site-footer">
+    <div class="contact-glass-card">
+      <div class="footer-columns">
+        <div class="footer-col">
+          <h2 class="footer-heading">Al Manhajul Hidaya</h2>
+          <p class="footer-text">Nediyiruppu, Malappuram DT, Kerala, India – 673638</p>
         </div>
 
-        <p class="footer-copyright">© 2026 Al Manhajul Hidaya. All Rights Reserved.</p>
+        <div class="footer-col">
+          <h3 class="footer-subheading">Contact Details</h3>
+          <p class="footer-text"><a href="tel:+919895580196">+91 9895580196</a></p>
+          <p class="footer-text"><a href="mailto:manhajulhidaya@gmail.com">manhajulhidaya@gmail.com</a></p>
+        </div>
+
+        <div class="footer-col">
+          <h3 class="footer-subheading">Navigation</h3>
+          <nav class="footer-nav" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="programs.html">Programs</a>
+            <a href="results.html">Results</a>
+            <a href="leaderboard.html">Scoreboard</a>
+            <a href="schedule.html">Schedule</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="gallery.html">Gallery</a>
+            <a href="candidate-search.html">Find Me</a>
+            <a href="admin.html">Admin Portal</a>
+          </nav>
+        </div>
       </div>
-      </div>
-    </footer>
-  </main>
+
+      <p class="footer-copyright">© 2026 Al Manhajul Hidaya. All Rights Reserved.</p>
+    </div>
+  </footer>
 
   <!-- Frameless Alif Gallery overlay -->
   <div id="gallery-overlay" class="gallery-overlay" hidden="" aria-modal="true" role="dialog" aria-labelledby="gallery-heading">
@@ -211,13 +209,18 @@
   </div>
 
   <script type="module">
-    import * as birds from "./assets/Moving%20/birds-layer.js";
-    import * as clouds from "./assets/Moving%20/clouds-layer.js";
-    window.AlifMovingLayers = { birds, clouds };
-    window.dispatchEvent(new CustomEvent("alif-moving-layers-ready"));
+    try {
+      const [birds, clouds] = await Promise.all([
+        import("./assets/Moving%20/birds-layer.js"),
+        import("./assets/Moving%20/clouds-layer.js"),
+      ]);
+      window.AlifMovingLayers = { birds, clouds };
+      window.dispatchEvent(new CustomEvent("alif-moving-layers-ready"));
+    } catch (e) {
+      console.warn("[Alif] Moving sky layers skipped:", e);
+    }
   </script>
-  <script src="js/frames.js"></script>
-  <script src="js/main.js"></script>
-
-
-</body></html>
+  <script src="js/frames.js" defer=""></script>
+  <script src="js/main.js" defer=""></script>
+</body>
+</html>

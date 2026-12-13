@@ -212,9 +212,12 @@
 
   const backdropEl = document.getElementById("scene-backdrop");
   const canvas = document.getElementById("scene-canvas");
-  const ctx = canvas.getContext("2d", { alpha: false });
+  const ctx = canvas ? canvas.getContext("2d", { alpha: false }) : null;
   const portraitBgEl = document.getElementById("portrait-bg");
-  const scrollContainerEl = document.getElementById("scroll-container");
+  const scrollContainerEl =
+    document.getElementById("main-artboard") ||
+    document.getElementById("scroll-container") ||
+    document.body;
 
   const portraitMql = window.matchMedia("(orientation: portrait)");
   const reducedMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -318,36 +321,7 @@
   }
 
   function mapScrollToVisualProgress(scrollP) {
-    const p = clamp01(scrollP);
-    const tl = getTimeline();
-    const K = getActiveKeyframes();
-
-    if (p <= tl.hold1End) {
-      const u = p / tl.hold1End;
-      return K[0] + HOLD_DRIFT * u;
-    }
-    if (p <= tl.hold2Start) {
-      const u = (p - tl.hold1End) / (tl.hold2Start - tl.hold1End);
-      return lerp(K[0] + HOLD_DRIFT, K[1], easeInOutPower(u));
-    }
-    if (p <= tl.hold2End) {
-      const u = (p - tl.hold2Start) / (tl.hold2End - tl.hold2Start);
-      return K[1] + HOLD_DRIFT * u;
-    }
-    if (p <= tl.hold3Start) {
-      const u = (p - tl.hold2End) / (tl.hold3Start - tl.hold2End);
-      return lerp(K[1] + HOLD_DRIFT, K[2], easeInOutPower(u));
-    }
-    if (p <= tl.hold3End) {
-      const u = (p - tl.hold3Start) / (tl.hold3End - tl.hold3Start);
-      return K[2] + HOLD_DRIFT * u;
-    }
-    if (p <= tl.hold4Start) {
-      const u = (p - tl.hold3End) / (tl.hold4Start - tl.hold3End);
-      return lerp(K[2] + HOLD_DRIFT, K[3], easeInOutPower(u));
-    }
-    const u = (p - tl.hold4Start) / (1 - tl.hold4Start);
-    return lerp(K[3], 1.0, u);
+    return clamp01(scrollP);
   }
 
   function visualToFramePos(v) {
@@ -368,13 +342,7 @@
   }
 
   function lockScroll() {
-    if (scrollLocked) return;
-    scrollLocked = true;
-    document.documentElement.style.overflow = "hidden";
-    if (document.body) {
-      document.body.style.overflow = "hidden";
-      document.body.style.touchAction = "none";
-    }
+    // Non-blocking: unified page scrolls naturally from first paint
   }
 
   function unlockScroll() {
@@ -389,21 +357,6 @@
 
   function showPortraitLoader() {
     window.clearTimeout(loaderFadeTimer);
-    lockScroll();
-    if (!loaderEl) {
-      loaderEl = document.createElement("div");
-      loaderEl.id = "portrait-loader";
-      loaderEl.setAttribute("aria-live", "polite");
-      loaderEl.style.cssText =
-        "position:fixed;inset:0;z-index:30;display:flex;align-items:center;" +
-        "justify-content:center;pointer-events:none;color:#ffffff;" +
-        "font-family:var(--font-main);font-size:clamp(1rem,3.6vw,1.25rem);" +
-        "font-weight:400;letter-spacing:0.04em;" +
-        "text-shadow:var(--text-shadow-body);opacity:1;transition:opacity 380ms ease;";
-      document.body.appendChild(loaderEl);
-    }
-    loaderEl.style.opacity = "1";
-    loaderEl.textContent = "Loading 0%";
   }
 
   function setPortraitLoaderPercent(pct) {
@@ -647,83 +600,7 @@
     }
   }
 
-  function updateTextSections(scrollP) {
-    if (stageContentEls.length === 0) return;
-
-    const p = clamp01(scrollP);
-    const reduceMotion = reducedMotionMql.matches;
-    const tl = getTimeline();
-
-    const t1Len = tl.hold2Start - tl.hold1End;
-    const t2Len = tl.hold3Start - tl.hold2End;
-    const t3Len = tl.hold4Start - tl.hold3End;
-    const h4Len = 1 - tl.hold4Start;
-
-    for (let i = 0; i < stageContentEls.length; i++) {
-      const el = stageContentEls[i];
-      const scrim = stageScrimEls[i];
-      if (!el) continue;
-
-      let opacity = 0;
-      let y = 0;
-
-      if (i === 0) {
-        const tOut = smoothstep(tl.hold1End, tl.hold1End + 0.25 * t1Len, p);
-        opacity = 1 - tOut;
-        y = -24 * tOut;
-      } else if (i === 1) {
-        const tIn = smoothstep(tl.hold1End + 0.75 * t1Len, tl.hold2Start, p);
-        const tOut = smoothstep(tl.hold2End, tl.hold2End + 0.25 * t2Len, p);
-        opacity = tIn * (1 - tOut);
-        y = 28 * (1 - tIn) - 24 * tOut;
-      } else if (i === 2) {
-        const tIn = smoothstep(tl.hold2End + 0.75 * t2Len, tl.hold3Start, p);
-        const tOut = smoothstep(tl.hold3End, tl.hold3End + 0.25 * t3Len, p);
-        opacity = tIn * (1 - tOut);
-        y = 28 * (1 - tIn) - 24 * tOut;
-      } else if (i === 3) {
-        const tIn = smoothstep(tl.hold3End + 0.75 * t3Len, tl.hold4Start, p);
-        const tOut = smoothstep(tl.hold4Start + 0.42 * h4Len, tl.hold4Start + 0.50 * h4Len, p);
-        opacity = tIn * (1 - tOut);
-        y = 28 * (1 - tIn) - 20 * tOut;
-      } else if (i === 4) {
-        const tIn = smoothstep(tl.hold4Start + 0.50 * h4Len, tl.hold4Start + 0.58 * h4Len, p);
-        opacity = tIn;
-        y = 20 * (1 - tIn);
-      }
-
-      if (reduceMotion) y = 0;
-
-      const hitBoundary =
-        (opacity === 0 && lastSectionOpacity[i] !== 0) ||
-        (opacity === 1 && lastSectionOpacity[i] !== 1) ||
-        (y === 0 && lastSectionY[i] !== 0);
-
-      const opacityStr = opacity === 0 ? "0" : opacity === 1 ? "1" : opacity.toFixed(3);
-
-      if (
-        hitBoundary ||
-        Math.abs(opacity - lastSectionOpacity[i]) > 0.001 ||
-        Math.abs(y - lastSectionY[i]) > 0.03 ||
-        Number.isNaN(lastSectionY[i])
-      ) {
-        el.style.opacity = opacityStr;
-        el.style.transform = `translate3d(0, ${y === 0 ? "0.00" : y.toFixed(2)}px, 0)`;
-        lastSectionOpacity[i] = opacity;
-        lastSectionY[i] = y;
-      }
-
-      if (scrim && (hitBoundary || Math.abs(opacity - lastScrimOpacity[i]) > 0.002)) {
-        scrim.style.opacity = opacityStr;
-        lastScrimOpacity[i] = opacity;
-      }
-
-      const pointer = opacity > 0.05 ? "auto" : "none";
-      if (pointer !== lastSectionPointer[i]) {
-        el.style.pointerEvents = pointer;
-        lastSectionPointer[i] = pointer;
-      }
-    }
+  function updateTextSections(_scrollP) {
     sectionsDirty = false;
   }
 
@@ -1338,69 +1215,63 @@
   }
 
   async function init() {
-    stageContentEls = STAGE_IDS.map((id) => {
-      const stage = document.getElementById(id);
-      return stage ? stage.querySelector(".stage-content") : null;
-    });
-    stageScrimEls = STAGE_IDS.map((id) => {
-      const stage = document.getElementById(id);
-      return stage ? stage.querySelector(".stage-scrim") : null;
-    });
-
-    initDebugOverlay();
-    applyBackdropVisibility();
-    measureLayout();
-    initResultsAndGallery();
-
-    targetProgress = maxScroll > 0 ? clamp01(window.scrollY / maxScroll) : 0;
-    displayedProgress = targetProgress;
-    lastTargetProgress = targetProgress;
-    lastRenderedProgress = -1;
-
-    updateTextSections(displayedProgress);
-    updateDebugOverlay();
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize, { passive: true });
-
-    if (typeof portraitMql.addEventListener === "function") {
-      portraitMql.addEventListener("change", scheduleOrientationCheck);
-    } else if (typeof portraitMql.addListener === "function") {
-      portraitMql.addListener(scheduleOrientationCheck);
-    }
-
-    if (typeof ResizeObserver !== "undefined" && scrollContainerEl) {
-      const ro = new ResizeObserver(() => {
-        measureLayout();
-        scheduleLoop();
-      });
-      ro.observe(scrollContainerEl);
-    }
-
-    if (activeOrientation === "portrait") {
-      ensurePortraitWrapper();
-      await ensurePortraitImageDecoded(true);
+    try {
+      initDebugOverlay();
+      applyBackdropVisibility();
       measureLayout();
-      hidePortraitLoader(false);
-      createPortraitSkyLayer();
-    } else {
-      const v = mapScrollToVisualProgress(displayedProgress);
-      const initialFrame = Math.round(visualToFramePos(v));
-      await frames.boot(initialFrame);
-    }
+      initResultsAndGallery();
 
-    document.addEventListener("visibilitychange", syncPortraitSkyLayerPlayback);
-    window.addEventListener("alif-moving-layers-ready", () => {
-      if (activeOrientation === "portrait") {
-        createPortraitSkyLayer();
-        updateDebugOverlay();
+      targetProgress = maxScroll > 0 ? clamp01(window.scrollY / maxScroll) : 0;
+      displayedProgress = targetProgress;
+      lastTargetProgress = targetProgress;
+      lastRenderedProgress = -1;
+
+      updateDebugOverlay();
+
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onResize, { passive: true });
+
+      if (typeof portraitMql.addEventListener === "function") {
+        portraitMql.addEventListener("change", scheduleOrientationCheck);
+      } else if (typeof portraitMql.addListener === "function") {
+        portraitMql.addListener(scheduleOrientationCheck);
       }
-    });
 
-    needsRedraw = true;
-    renderVisualIfNeeded();
-    lastRenderedProgress = displayedProgress;
-    updateDebugOverlay();
+      if (typeof ResizeObserver !== "undefined" && scrollContainerEl) {
+        const ro = new ResizeObserver(() => {
+          measureLayout();
+          scheduleLoop();
+        });
+        ro.observe(scrollContainerEl);
+      }
+
+      if (activeOrientation === "portrait") {
+        ensurePortraitWrapper();
+        await ensurePortraitImageDecoded(false);
+        measureLayout();
+        hidePortraitLoader(true);
+        createPortraitSkyLayer();
+      } else if (frames && typeof frames.boot === "function") {
+        const v = mapScrollToVisualProgress(displayedProgress);
+        const initialFrame = Math.round(visualToFramePos(v));
+        await frames.boot(initialFrame);
+      }
+
+      document.addEventListener("visibilitychange", syncPortraitSkyLayerPlayback);
+      window.addEventListener("alif-moving-layers-ready", () => {
+        if (activeOrientation === "portrait") {
+          createPortraitSkyLayer();
+          updateDebugOverlay();
+        }
+      });
+
+      needsRedraw = true;
+      renderVisualIfNeeded();
+      lastRenderedProgress = displayedProgress;
+      updateDebugOverlay();
+    } catch (err) {
+      console.warn("[Alif] Non-fatal init notice:", err);
+    }
   }
 
   if (document.readyState === "loading") {
