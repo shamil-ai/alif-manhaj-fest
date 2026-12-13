@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/scroll-home.css">
-<script src="js/animation-runtime.js" defer=""></script></head>
+<script src="js/animation-runtime.js" defer=""></script><script src="js/webgl-effects-runtime.js" defer=""></script></head>
 <body>
-  <div id="scene-backdrop" aria-hidden="true" data-alif-lr-clouds="{&quot;light&quot;:{&quot;exposure&quot;:0.05,&quot;whites&quot;:3}}">
+  <div id="scene-backdrop" aria-hidden="true">
     <canvas id="scene-canvas"></canvas>
     <img id="portrait-bg" alt="" decoding="async" hidden="">
   </div>
@@ -34,7 +34,7 @@
     <section id="home" class="stage stage-hero" data-stage="1">
       <div class="stage-scrim stage-scrim-top" aria-hidden="true"></div>
       <div class="stage-content hero-content">
-        <h1 class="hero-title" style="transform: translate(2px, 1px);">Alif 2k26</h1>
+        <h1 class="hero-title alif-anim alif-anim--text-scramble alif-trig--load" style="transform: translate(2px, 1px); --alif-dur: 1.2s; --alif-delay: 0s; --alif-ease: linear;" data-alif-anim="{&quot;id&quot;:&quot;text-scramble&quot;,&quot;duration&quot;:1.2,&quot;delay&quot;:0,&quot;trigger&quot;:&quot;load&quot;,&quot;easing&quot;:&quot;linear&quot;,&quot;once&quot;:true,&quot;speed&quot;:1.6}" data-alif-fx="{&quot;id&quot;:&quot;shader-based-image-morph&quot;,&quot;intensity&quot;:1,&quot;speed&quot;:1,&quot;dirX&quot;:0,&quot;dirY&quot;:0,&quot;dirZ&quot;:1,&quot;interactive&quot;:false,&quot;scrollScrub&quot;:false,&quot;duration&quot;:1.8,&quot;trigger&quot;:&quot;load&quot;}">Alif 2k26</h1>
         <p class="hero-subtitle">Manhaj Art Fiesta</p>
       </div>
     </section>
@@ -46,7 +46,7 @@
         <div class="about-glass-card">
           <h2 class="about-card-title">About Alif</h2>
           <div class="about-card-divider"><span></span><i></i><span></span></div>
-          <p class="about-card-body alif-anim alif-anim--fade-in-left alif-trig--load" data-alif-anim="{&quot;id&quot;:&quot;fade-in-left&quot;,&quot;duration&quot;:0.75,&quot;delay&quot;:0,&quot;trigger&quot;:&quot;load&quot;,&quot;easing&quot;:&quot;ease-out&quot;,&quot;once&quot;:true}" style="--alif-dur: 0.75s; --alif-delay: 0s; --alif-ease: cubic-bezier(0.22, 1, 0.36, 1);">
+          <p class="about-card-body">
             Alif 2k26 is the Manhaj Art Fiesta of Al Manhajul Hidaya, a festival where students bring their talent, creativity, and culture to the stage.
           </p>
           <p class="about-card-tagline">
@@ -220,4 +220,4 @@
   <script src="js/main.js"></script>
 
 
-<script src="js/lightroom-runtime.js" defer=""></script></body></html>
+</body></html>
