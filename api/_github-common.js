@@ -1,11 +1,23 @@
 // Shared GitHub Contents API + Supabase Auth helpers for Vercel Serverless Functions
+const https = require("node:https");
+
 const DEFAULT_OWNER = "shamil-ai";
 const DEFAULT_REPO = "alif-manhaj-fest";
 const DEFAULT_BRANCH = "main";
+const DEFAULT_SUPABASE_URL = "https://xlqysqfwixlgfsoedukt.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhscXlzcWZ3aXhsZ2Zzb2VkdWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMTg3OTcsImV4cCI6MjExMTY5NDc5N30.hrSsOJir_J_c4XzQMLPj2jrHlECXTq3Ea7KA5FaYBAk";
+
+function sanitizeEnvValue(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/[\r\n]+/g, "");
+}
 
 function resolveRepoConfig() {
-  let owner = (process.env.GITHUB_OWNER || DEFAULT_OWNER).trim();
-  let repo = (process.env.GITHUB_REPO || DEFAULT_REPO).trim();
+  let owner = sanitizeEnvValue(process.env.GITHUB_OWNER) || DEFAULT_OWNER;
+  let repo = sanitizeEnvValue(process.env.GITHUB_REPO) || DEFAULT_REPO;
   if (repo.includes("/")) {
     const parts = repo
       .split("/")
@@ -16,8 +28,8 @@ function resolveRepoConfig() {
       repo = parts[1];
     }
   }
-  const branch = (process.env.GITHUB_BRANCH || DEFAULT_BRANCH).trim() || DEFAULT_BRANCH;
-  const token = (process.env.GITHUB_TOKEN || "").trim();
+  const branch = sanitizeEnvValue(process.env.GITHUB_BRANCH) || DEFAULT_BRANCH;
+  const token = sanitizeEnvValue(process.env.GITHUB_TOKEN || process.env.GH_TOKEN);
   return { owner, repo, branch, token };
 }
 
@@ -27,6 +39,69 @@ function setNoStoreHeaders(res) {
   res.setHeader("Pragma", "no-cache");
   res.setHeader("CDN-Cache-Control", "no-store");
   res.setHeader("Vercel-CDN-Cache-Control", "no-store");
+}
+
+function formatErrorMessage(err, fallback = "Unknown server error") {
+  if (!err || typeof err !== "object") return String(err || fallback);
+  const base = err.message || fallback;
+  const causeMsg =
+    err.cause && typeof err.cause === "object"
+      ? err.cause.message || err.cause.code || ""
+      : "";
+  return causeMsg && !base.includes(causeMsg) ? `${base} (${causeMsg})` : base;
+}
+
+function httpsRequestJson(urlStr, { method = "GET", headers = {}, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const req = https.request(
+      {
+        hostname: u.hostname,
+        port: u.port || 443,
+        path: `${u.pathname}${u.search}`,
+        method,
+        headers,
+      },
+      (resp) => {
+        const chunks = [];
+        resp.on("data", (chunk) => chunks.push(chunk));
+        resp.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          let json = {};
+          try {
+            json = text ? JSON.parse(text) : {};
+          } catch {
+            json = {};
+          }
+          const status = resp.statusCode || 500;
+          resolve({ status, ok: status >= 200 && status < 300, json });
+        });
+      }
+    );
+    req.on("error", reject);
+    if (body !== undefined) {
+      req.write(body);
+    }
+    req.end();
+  });
+}
+
+async function resilientFetchJson(url, options = {}) {
+  const { method = "GET", headers = {}, body } = options;
+  if (typeof fetch === "function") {
+    try {
+      const resp = await fetch(url, {
+        method,
+        headers,
+        ...(body !== undefined ? { body } : {}),
+      });
+      const json = await resp.json().catch(() => ({}));
+      return { status: resp.status, ok: resp.ok, json };
+    } catch {
+      // Fallback to native node:https if undici fetch throws "fetch failed"
+    }
+  }
+  return httpsRequestJson(url, { method, headers, body });
 }
 
 async function parseJsonBody(req) {
@@ -39,24 +114,30 @@ async function parseJsonBody(req) {
 }
 
 async function verifySupabaseUser(authHeader) {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+  const supabaseUrl =
+    sanitizeEnvValue(process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) ||
+    DEFAULT_SUPABASE_URL;
+  const supabaseKey =
+    sanitizeEnvValue(
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+    ) || DEFAULT_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseKey) return false;
   if (!authHeader || !authHeader.startsWith("Bearer ")) return false;
 
   const base = supabaseUrl.replace(/\/+$/, "");
   const headers = { Authorization: authHeader, apikey: supabaseKey };
-  const resp = await fetch(`${base}/auth/v1/user`, { headers });
-  if (!resp.ok) return false;
-  const user = await resp.json().catch(() => null);
+
+  const userRes = await resilientFetchJson(`${base}/auth/v1/user`, { headers });
+  if (!userRes.ok) return false;
+  const user = userRes.json;
   if (!user || !user.id) return false;
 
-  const profResp = await fetch(
+  const profRes = await resilientFetchJson(
     `${base}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role_key,is_active&limit=1`,
     { headers }
   );
-  if (!profResp.ok) return false;
-  const rows = await profResp.json().catch(() => []);
+  if (!profRes.ok) return false;
+  const rows = profRes.json;
   const prof = Array.isArray(rows) ? rows[0] : null;
   if (!prof || prof.is_active === false) return false;
   return prof.role_key === "super_admin" || prof.role_key === "festival_admin";
@@ -113,14 +194,17 @@ function encodeGitHubContentsPath(filePath) {
     .join("/");
 }
 
-function buildGitHubHeaders(token) {
+function buildGitHubHeaders(token, hasBody = false) {
   const headers = {
     Accept: "application/vnd.github+json",
-    "Content-Type": "application/json",
-    "User-Agent": "alif-fest-site-editor",
+    "User-Agent": "alif-fest-editor",
   };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  if (hasBody) {
+    headers["Content-Type"] = "application/json";
+  }
+  const cleanToken = sanitizeEnvValue(token);
+  if (cleanToken) {
+    headers.Authorization = `Bearer ${cleanToken}`;
   }
   return headers;
 }
@@ -128,13 +212,11 @@ function buildGitHubHeaders(token) {
 async function fetchGitHubFile({ owner, repo, branch, token, filePath }) {
   const encodedPath = encodeGitHubContentsPath(filePath);
   const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`;
-  const resp = await fetch(url, {
+  const resp = await resilientFetchJson(url, {
     method: "GET",
-    headers: buildGitHubHeaders(token),
-    cache: "no-store",
+    headers: buildGitHubHeaders(token, false),
   });
-  const json = await resp.json().catch(() => ({}));
-  return { resp, json, url };
+  return { resp, json: resp.json, url };
 }
 
 async function putGitHubFileWithRetry({
@@ -145,11 +227,11 @@ async function putGitHubFileWithRetry({
   filePath,
   contentBase64,
   message,
-  maxRetries = 2,
+  maxRetries = 3,
 }) {
   const encodedPath = encodeGitHubContentsPath(filePath);
   const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
-  const ghHeaders = buildGitHubHeaders(token);
+  const ghHeaders = buildGitHubHeaders(token, true);
   const cleanB64 = String(contentBase64 || "")
     .replace(/^data:[^;]+;base64,/, "")
     .replace(/\s+/g, "");
@@ -172,10 +254,9 @@ async function putGitHubFileWithRetry({
       throw err;
     }
 
-    const putResp = await fetch(apiUrl, {
+    const putResp = await resilientFetchJson(apiUrl, {
       method: "PUT",
       headers: ghHeaders,
-      cache: "no-store",
       body: JSON.stringify({
         message,
         content: cleanB64,
@@ -184,7 +265,7 @@ async function putGitHubFileWithRetry({
       }),
     });
 
-    const putJson = await putResp.json().catch(() => ({}));
+    const putJson = putResp.json || {};
     if (putResp.ok) {
       return {
         path: filePath,
@@ -212,6 +293,8 @@ async function putGitHubFileWithRetry({
 module.exports = {
   resolveRepoConfig,
   setNoStoreHeaders,
+  formatErrorMessage,
+  resilientFetchJson,
   parseJsonBody,
   verifySupabaseUser,
   validateSyncPath,

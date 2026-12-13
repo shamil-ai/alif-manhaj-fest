@@ -74,7 +74,7 @@ export interface GitHubPublicPageInfo {
 
 export interface GitHubPullResult {
   ok: boolean;
-  source?: "github" | "local-origin" | "local-draft";
+  source?: "github" | "github-direct" | "local-origin" | "local-draft";
   htmlPath: string;
   sha: string | null;
   html?: string;
@@ -292,6 +292,19 @@ function readStoredGitHubConfig(): StoredGitHubSyncConfig | null {
   }
 }
 
+function readExtraLocalStorageToken(): string {
+  if (Platform.OS !== "web" || typeof localStorage === "undefined") return "";
+  for (const key of ["VITE_GITHUB_TOKEN", "github_token", "gh_token"]) {
+    try {
+      const val = localStorage.getItem(key);
+      if (isValidGitHubToken(val)) return String(val).trim();
+    } catch {
+      // ignore
+    }
+  }
+  return "";
+}
+
 export function readGitHubSyncConfig(): GitHubSyncConfig {
   const env = readEnvGitHubRaw();
   const envConfigured = Boolean(env.token && isValidRepoFullName(env.repoFullName));
@@ -299,9 +312,10 @@ export function readGitHubSyncConfig(): GitHubSyncConfig {
 
   const manualRepo = normalizeGitHubRepoFullName(parsed?.repoFullName ?? "");
   const manualBranch = String(parsed?.branch ?? "").trim();
+  const extraToken = readExtraLocalStorageToken();
   const manualToken = isValidGitHubToken(parsed?.token)
     ? String(parsed?.token).trim()
-    : "";
+    : extraToken;
 
   const repoFullName = manualRepo || env.repoFullName;
   const branch = manualBranch || env.branch || "main";
@@ -331,16 +345,37 @@ export function readGitHubSyncConfig(): GitHubSyncConfig {
   };
 }
 
+/**
+ * If VITE_GITHUB_TOKEN is configured or a valid token is saved in localStorage,
+ * automatically enable Direct GitHub Contents API sync and persist the state.
+ */
+export function autoEnableGitHubDirectSync(): GitHubSyncConfig {
+  const cfg = readGitHubSyncConfig();
+  const hasValid =
+    isValidRepoFullName(cfg.repoFullName) && isValidGitHubToken(cfg.token);
+  const parsed = readStoredGitHubConfig();
+  if (hasValid && (!parsed?.explicitToggle || parsed?.enabled)) {
+    const enabledCfg: GitHubSyncConfig = {
+      ...cfg,
+      enabled: true,
+    };
+    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+      writeGitHubSyncConfig(enabledCfg, { explicitToggle: Boolean(parsed?.explicitToggle) });
+    }
+    return enabledCfg;
+  }
+  return cfg;
+}
+
 export function writeGitHubSyncConfig(
   cfg: GitHubSyncConfig,
   opts?: { explicitToggle?: boolean }
 ): void {
   if (Platform.OS !== "web" || typeof localStorage === "undefined") return;
   try {
-    const env = readEnvGitHubRaw();
     const prev = readStoredGitHubConfig();
-    const normalizedRepo = normalizeGitHubRepoFullName(cfg.repoFullName);
-    const cleanBranch = String(cfg.branch || "").trim();
+    const normalizedRepo = normalizeGitHubRepoFullName(cfg.repoFullName) || DEFAULT_GITHUB_REPO;
+    const cleanBranch = String(cfg.branch || "").trim() || "main";
     const cleanToken = isValidGitHubToken(cfg.token) ? String(cfg.token).trim() : "";
 
     const explicitToggle =
@@ -348,22 +383,12 @@ export function writeGitHubSyncConfig(
         ? opts.explicitToggle
         : Boolean(prev?.explicitToggle);
 
-    // Store only manual overrides; empty or matching-env values defer cleanly to .env.local
     const toSave: StoredGitHubSyncConfig = {
       enabled: Boolean(cfg.enabled),
       explicitToggle,
-      repoFullName:
-        normalizedRepo && normalizedRepo !== env.repoFullName
-          ? normalizedRepo
-          : "",
-      branch:
-        cleanBranch && cleanBranch !== env.branch
-          ? cleanBranch
-          : "",
-      token:
-        cleanToken && cleanToken !== env.token
-          ? cleanToken
-          : "",
+      repoFullName: normalizedRepo,
+      branch: cleanBranch,
+      token: cleanToken,
       autoGitPushLocal: Boolean(cfg.autoGitPushLocal),
       source: cfg.source ?? "manual",
     };
@@ -471,6 +496,118 @@ function buildBuiltinFallbackPages(): GitHubPublicPageInfo[] {
   }));
 }
 
+function base64ToUtf8(b64: string): string {
+  const clean = String(b64 || "").replace(/\s+/g, "");
+  if (!clean) return "";
+  if (typeof atob === "function") {
+    const bin = atob(clean);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  return Buffer.from(clean, "base64").toString("utf8");
+}
+
+async function listGitHubPublicPagesDirect(
+  cfg: GitHubSyncConfig
+): Promise<GitHubPublicPageInfo[] | null> {
+  const parts = normalizeGitHubRepoFullName(cfg.repoFullName).split("/").filter(Boolean);
+  if (parts.length !== 2 || !isValidGitHubToken(cfg.token)) return null;
+  const [owner, repo] = parts;
+  const branch = cfg.branch || "main";
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/public?ref=${encodeURIComponent(branch)}`;
+  try {
+    const resp = await fetch(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${cfg.token.trim()}`,
+        Accept: "application/vnd.github+json",
+      },
+      cache: "no-store",
+    });
+    if (!resp.ok) return null;
+    const json = (await resp.json().catch(() => [])) as Array<{
+      type?: string;
+      name?: string;
+      path?: string;
+      sha?: string;
+      size?: number;
+      html_url?: string;
+    }>;
+    if (!Array.isArray(json)) return null;
+    const pages = json
+      .filter(
+        (item) =>
+          item &&
+          item.type === "file" &&
+          typeof item.name === "string" &&
+          item.name.toLowerCase().endsWith(".html") &&
+          item.name !== "index.old.html"
+      )
+      .map((item) => ({
+        name: item.name!,
+        slug: item.name === "index.html" ? "home" : item.name!.replace(/\.html$/i, ""),
+        path: item.path || `public/${item.name}`,
+        sha: item.sha || null,
+        size: item.size || 0,
+        htmlUrl: item.html_url || null,
+      }));
+    return pages.length > 0 ? pages : null;
+  } catch {
+    return null;
+  }
+}
+
+async function pullGitHubFileDirect(
+  cfg: GitHubSyncConfig,
+  filePath: string
+): Promise<{ ok: boolean; html?: string; sha?: string | null; error?: string }> {
+  const parts = normalizeGitHubRepoFullName(cfg.repoFullName).split("/").filter(Boolean);
+  if (parts.length !== 2 || !isValidGitHubToken(cfg.token)) {
+    return { ok: false, error: "Direct GitHub token not configured" };
+  }
+  const [owner, repo] = parts;
+  const branch = cfg.branch || "main";
+  const encoded = encodeGitHubContentsPath(filePath);
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encoded}?ref=${encodeURIComponent(branch)}`;
+  try {
+    const resp = await fetch(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${cfg.token.trim()}`,
+        Accept: "application/vnd.github+json",
+      },
+      cache: "no-store",
+    });
+    const json = (await resp.json().catch(() => ({}))) as {
+      content?: string;
+      sha?: string;
+      message?: string;
+    };
+    if (!resp.ok || typeof json.content !== "string") {
+      return {
+        ok: false,
+        error: `Direct GitHub HTTP ${resp.status}: ${json.message || "fetch failed"}`,
+      };
+    }
+    return {
+      ok: true,
+      html: base64ToUtf8(json.content),
+      sha: json.sha || null,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Direct GitHub network error: ${err.message}`
+          : "Direct GitHub network error",
+    };
+  }
+}
+
 export async function fetchGitHubPublicPages(): Promise<{
   ok: boolean;
   pages: GitHubPublicPageInfo[];
@@ -487,6 +624,7 @@ export async function fetchGitHubPublicPages(): Promise<{
       source: "local-origin",
     };
   }
+  const ghCfg = autoEnableGitHubDirectSync();
   try {
     const headers = await getApiAuthHeaders();
     const resp = await fetch("/api/github-sync", {
@@ -495,43 +633,43 @@ export async function fetchGitHubPublicPages(): Promise<{
       cache: "no-store",
     });
     const contentType = resp.headers.get("content-type") || "";
-    if (!resp.ok || !contentType.includes("application/json")) {
-      return {
-        ok: true,
-        pages: buildBuiltinFallbackPages(),
-        tokenConfigured: false,
-        source: "local-origin",
+    if (resp.ok && contentType.includes("application/json")) {
+      const json = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        pages?: GitHubPublicPageInfo[];
+        tokenConfigured?: boolean;
       };
+      if (json.ok && Array.isArray(json.pages) && json.pages.length > 0) {
+        return {
+          ok: true,
+          pages: json.pages,
+          tokenConfigured: Boolean(json.tokenConfigured),
+          source: "github",
+        };
+      }
     }
-    const json = (await resp.json().catch(() => ({}))) as {
-      ok?: boolean;
-      pages?: GitHubPublicPageInfo[];
-      tokenConfigured?: boolean;
-      error?: string;
-      message?: string;
-    };
-    if (!json.ok || !Array.isArray(json.pages) || json.pages.length === 0) {
-      return {
-        ok: true,
-        pages: buildBuiltinFallbackPages(),
-        tokenConfigured: Boolean(json.tokenConfigured),
-        source: "local-origin",
-      };
-    }
-    return {
-      ok: true,
-      pages: json.pages,
-      tokenConfigured: Boolean(json.tokenConfigured),
-      source: "github",
-    };
   } catch {
-    return {
-      ok: true,
-      pages: buildBuiltinFallbackPages(),
-      tokenConfigured: false,
-      source: "local-origin",
-    };
+    // Fall through to Direct GitHub Contents API / built-in fallback
   }
+
+  if (ghCfg.enabled && isValidGitHubToken(ghCfg.token)) {
+    const directPages = await listGitHubPublicPagesDirect(ghCfg);
+    if (directPages) {
+      return {
+        ok: true,
+        pages: directPages,
+        tokenConfigured: true,
+        source: "github",
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    pages: buildBuiltinFallbackPages(),
+    tokenConfigured: Boolean(ghCfg.enabled && isValidGitHubToken(ghCfg.token)),
+    source: "local-origin",
+  };
 }
 
 export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullResult> {
@@ -555,10 +693,12 @@ export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullR
     };
   }
 
-  let ghTokenConfigured = false;
+  const ghCfg = autoEnableGitHubDirectSync();
+  let ghTokenConfigured = Boolean(ghCfg.enabled && isValidGitHubToken(ghCfg.token));
   let ghErrorMsg = "";
   let ghErrorCode: string | undefined;
 
+  // 1) Primary: Server-side /api/github-sync (uses Vercel GITHUB_TOKEN automatically)
   try {
     const headers = await getApiAuthHeaders();
     const resp = await fetch(`/api/github-sync?path=${encodeURIComponent(htmlPath)}`, {
@@ -579,7 +719,9 @@ export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullR
         })
       : {};
 
-    ghTokenConfigured = Boolean(json.tokenConfigured);
+    if (json.tokenConfigured !== undefined) {
+      ghTokenConfigured = Boolean(json.tokenConfigured) || ghTokenConfigured;
+    }
 
     if (resp.ok && json.ok && typeof json.content === "string" && json.content.trim()) {
       const html = json.content;
@@ -621,13 +763,38 @@ export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullR
       };
     }
 
-    ghErrorCode = json.error;
-    ghErrorMsg = json.message || `GitHub pull failed (${resp.status})`;
+    ghErrorCode = json.error || `HTTP_${resp.status}`;
+    const detail = json.message || json.error || `Request failed`;
+    ghErrorMsg = `HTTP ${resp.status}: ${detail}`;
   } catch (err) {
-    ghErrorMsg = err instanceof Error ? err.message : "Network error pulling from GitHub";
+    ghErrorMsg =
+      err instanceof Error
+        ? `Network error reaching /api/github-sync (${err.message})`
+        : "Network error reaching /api/github-sync";
   }
 
-  // Smart Fallback (Zero 404 Error on Localhost / Static Preview / Missing Token):
+  // 2) Secondary: Direct GitHub Contents API when VITE_GITHUB_TOKEN or localStorage token is configured
+  if (ghCfg.enabled && isValidGitHubToken(ghCfg.token)) {
+    const directRes = await pullGitHubFileDirect(ghCfg, htmlPath);
+    if (directRes.ok && typeof directRes.html === "string" && directRes.html.trim()) {
+      const sha = directRes.sha ?? null;
+      githubHtmlCache.set(safeSlug, { path: htmlPath, sha, html: directRes.html });
+      return {
+        ok: true,
+        source: "github-direct",
+        htmlPath,
+        sha,
+        html: directRes.html,
+        doc: extractDocFromHtml(directRes.html),
+        tokenConfigured: true,
+      };
+    }
+    if (directRes.error) {
+      ghErrorMsg = `${ghErrorMsg} | ${directRes.error}`;
+    }
+  }
+
+  // 3) Smart Same-Origin Fallback (Zero 404 Error on Localhost / Static Preview):
   // Fetch /<active-page>.html directly from the same origin.
   const originHtml = await fetchSameOriginHtml(htmlFile);
   if (originHtml) {
@@ -642,6 +809,7 @@ export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullR
       html: effectiveHtml,
       doc: extractDocFromHtml(effectiveHtml),
       tokenConfigured: ghTokenConfigured,
+      ...(ghErrorMsg ? { errorCode: ghErrorCode, error: ghErrorMsg } : {}),
     };
   }
 
@@ -683,11 +851,12 @@ async function commitGitHubFilesViaApi(
         })
       : {};
     if (!resp.ok || !json.ok) {
+      const detail = json.message || json.error || "GitHub sync failed";
       return {
         ok: false,
         status: resp.status,
-        errorCode: json.error,
-        message: json.message || `GitHub sync failed (${resp.status})`,
+        errorCode: json.error || `HTTP_${resp.status}`,
+        message: detail.startsWith("HTTP ") ? detail : `HTTP ${resp.status}: ${detail}`,
       };
     }
     const firstSha = Array.isArray(json.committed) ? json.committed[0]?.sha ?? null : null;
@@ -695,7 +864,10 @@ async function commitGitHubFilesViaApi(
   } catch (err) {
     return {
       ok: false,
-      message: err instanceof Error ? err.message : "Network error reaching /api/github-sync",
+      message:
+        err instanceof Error
+          ? `Network error reaching /api/github-sync (${err.message})`
+          : "Network error reaching /api/github-sync",
     };
   }
 }
@@ -834,7 +1006,7 @@ async function putGitHubBase64File(opts: {
       return undefined;
     };
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const existingSha = await fetchExistingSha();
       const putResp = await fetch(apiUrl, {
         method: "PUT",
@@ -849,8 +1021,9 @@ async function putGitHubBase64File(opts: {
 
       if (putResp.ok) return;
 
-      // Retry once on 409 SHA conflict after re-fetching the latest blob SHA
-      if (putResp.status === 409 && attempt === 0) {
+      // Retry up to 2 times on 409 SHA conflict after re-fetching the latest blob SHA
+      if (putResp.status === 409 && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)));
         continue;
       }
 
@@ -1070,7 +1243,7 @@ export async function uploadBinaryAssetToLocalAndGitHub(params: {
   }
 
   // 2) Fallback: Direct GitHub Contents API when manual/local VITE_GITHUB_TOKEN is set
-  const ghCfg = readGitHubSyncConfig();
+  const ghCfg = autoEnableGitHubDirectSync();
   if (!githubUploaded && ghCfg.enabled && isValidGitHubToken(ghCfg.token)) {
     const normalizedRepo = normalizeGitHubRepoFullName(ghCfg.repoFullName);
     const parts = normalizedRepo.split("/").map((p) => p.trim());
@@ -1158,7 +1331,7 @@ export async function syncEditorStateToDevCode(
     }
   }
 
-  const ghCfg = readGitHubSyncConfig();
+  const ghCfg = autoEnableGitHubDirectSync();
   const nowStr = new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",

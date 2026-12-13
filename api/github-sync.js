@@ -2,6 +2,8 @@
 const {
   resolveRepoConfig,
   setNoStoreHeaders,
+  formatErrorMessage,
+  resilientFetchJson,
   parseJsonBody,
   verifySupabaseUser,
   validateSyncPath,
@@ -72,19 +74,21 @@ module.exports = async function handler(req, res) {
 
       if (!requestedPath) {
         const listUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/public?ref=${encodeURIComponent(branch)}`;
-        const ghResp = await fetch(listUrl, {
+        const ghResp = await resilientFetchJson(listUrl, {
           method: "GET",
-          headers: buildGitHubHeaders(token),
-          cache: "no-store",
+          headers: buildGitHubHeaders(token, false),
         });
-        const ghJson = await ghResp.json().catch(() => []);
+        const ghJson = ghResp.json;
         if (!ghResp.ok) {
-          return res.status(ghResp.status).json({
+          const statusOut = !token ? 500 : ghResp.status;
+          return res.status(statusOut).json({
             ok: false,
-            error: !token && (ghResp.status === 401 || ghResp.status === 403 || ghResp.status === 404)
-              ? "GITHUB_TOKEN_NOT_SET"
+            error: !token
+              ? "Missing GITHUB_TOKEN in Vercel env"
               : "GITHUB_API_ERROR",
-            message: ghJson?.message || `Failed to list public/*.html from GitHub (${ghResp.status})`,
+            message: !token
+              ? "Missing GITHUB_TOKEN in Vercel env. Add GITHUB_TOKEN in Vercel Environment Variables."
+              : ghJson?.message || `Failed to list public/*.html from GitHub (${ghResp.status})`,
             tokenConfigured: Boolean(token),
           });
         }
@@ -136,10 +140,19 @@ module.exports = async function handler(req, res) {
       });
 
       if (!ghResp.ok) {
-        return res.status(ghResp.status).json({
+        const statusOut = !token && (ghResp.status === 401 || ghResp.status === 403 || ghResp.status === 404)
+          ? 500
+          : ghResp.status;
+        return res.status(statusOut).json({
           ok: false,
-          error: ghResp.status === 404 ? "NOT_FOUND" : "GITHUB_API_ERROR",
-          message: ghJson?.message || `Failed to fetch ${pathCheck.path} (${ghResp.status})`,
+          error: !token && (ghResp.status === 401 || ghResp.status === 403 || ghResp.status === 404)
+            ? "Missing GITHUB_TOKEN in Vercel env"
+            : ghResp.status === 404
+            ? "NOT_FOUND"
+            : "GITHUB_API_ERROR",
+          message: !token && (ghResp.status === 401 || ghResp.status === 403 || ghResp.status === 404)
+            ? "Missing GITHUB_TOKEN in Vercel env. Add GITHUB_TOKEN in Vercel Environment Variables."
+            : ghJson?.message || `Failed to fetch ${pathCheck.path} (${ghResp.status})`,
           path: pathCheck.path,
           tokenConfigured: Boolean(token),
         });
@@ -164,10 +177,10 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "POST") {
       if (!token) {
-        return res.status(503).json({
+        return res.status(500).json({
           ok: false,
-          error: "GITHUB_TOKEN_NOT_SET",
-          message: "Add GITHUB_TOKEN in Vercel Environment Variables to enable automatic GitHub sync.",
+          error: "Missing GITHUB_TOKEN in Vercel env",
+          message: "Missing GITHUB_TOKEN in Vercel env. Add GITHUB_TOKEN in Vercel Environment Variables to enable automatic GitHub sync.",
         });
       }
 
@@ -234,7 +247,7 @@ module.exports = async function handler(req, res) {
           filePath: item.path,
           contentBase64: item.contentBase64,
           message: item.message,
-          maxRetries: 3,
+          maxRetries: 2,
         });
         results.push(committed);
       }
@@ -255,7 +268,7 @@ module.exports = async function handler(req, res) {
     return res.status(status).json({
       ok: false,
       error: "GITHUB_SYNC_FAILED",
-      message: err instanceof Error ? err.message : "Unknown GitHub sync error",
+      message: formatErrorMessage(err, "Unknown GitHub sync error"),
     });
   }
 };

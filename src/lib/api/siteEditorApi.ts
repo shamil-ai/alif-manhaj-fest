@@ -6,11 +6,14 @@ import {
   UNIFIED_STORAGE_BUCKET,
 } from "@/lib/siteEditor/assetRegistry";
 import {
+  autoEnableGitHubDirectSync,
   blobToCleanBase64,
   fetchGitHubPublicPages,
   pullGitHubPageForEditor,
+  readGitHubSyncConfig,
   syncEditorStateToDevCode,
   uploadBinaryAssetToLocalAndGitHub,
+  writeGitHubSyncConfig,
 } from "@/lib/siteEditor/siteContentSync";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type {
@@ -525,6 +528,12 @@ export async function adminUnpublish(pageId: string): Promise<void> {
     throw error;
   }
 }
+
+export {
+  autoEnableGitHubDirectSync,
+  readGitHubSyncConfig,
+  writeGitHubSyncConfig,
+};
 
 export async function listPublicHtmlPages() {
   return fetchGitHubPublicPages();

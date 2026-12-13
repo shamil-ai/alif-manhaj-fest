@@ -2,6 +2,7 @@
 const {
   resolveRepoConfig,
   setNoStoreHeaders,
+  formatErrorMessage,
   parseJsonBody,
   verifySupabaseUser,
   validateSyncPath,
@@ -126,7 +127,7 @@ module.exports = async function handler(req, res) {
     const status = typeof err?.status === "number" && err.status >= 400 ? err.status : 500;
     return res.status(status).json({
       error: "UPLOAD_FAILED",
-      message: err instanceof Error ? err.message : "Unknown server error",
+      message: formatErrorMessage(err, "Unknown server error"),
     });
   }
 };

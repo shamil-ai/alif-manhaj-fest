@@ -111,7 +111,10 @@ import {
 } from "@/components/site/fx/buildFxStyle";
 import { useHomeData } from "@/components/home/HomeDataContext";
 import { HomeDataLoader } from "@/components/home/HomeDataLoader";
-import { adminListVersions } from "@/lib/api/siteEditorApi";
+import {
+  adminListVersions,
+  autoEnableGitHubDirectSync,
+} from "@/lib/api/siteEditorApi";
 import { resolveUnifiedAssetUrl } from "@/lib/siteEditor/assetRegistry";
 import { getBuiltinAsset, type BuiltinAssetEntry } from "@/lib/siteEditor/builtinAssets";
 import { readHtmlElementsTree } from "@/lib/siteEditor/htmlBridge";
@@ -342,6 +345,7 @@ function EditorWorkspace() {
 
   useEffect(() => {
     if (Platform.OS === "web" && isSuperAdmin) {
+      autoEnableGitHubDirectSync();
       loadDraft("home");
     }
   }, [isSuperAdmin, loadDraft]);
@@ -1608,7 +1612,7 @@ function EditorWorkspace() {
                   )}
                   <Text
                     numberOfLines={1}
-                    style={{ maxWidth: 145 }}
+                    style={{ maxWidth: githubSyncState.phase === "error" ? 260 : 165 }}
                     className="text-[10px] font-bold text-white"
                   >
                     {githubSyncState.phase === "loading"

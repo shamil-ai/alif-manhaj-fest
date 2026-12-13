@@ -24,6 +24,7 @@ import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import {
   fetchGitHubPublicPages,
   getInitialTripleSyncStatus,
+  isLocalhostRuntime,
   pullGitHubPageForEditor,
   syncEditorStateToDevCode,
   type TripleSyncStatus,
@@ -168,7 +169,7 @@ export interface EditorState {
   htmlContent: string;
   baseHtmlContent: string;
   savedHtmlContent: string;
-  htmlSourceOrigin: "github" | "local-origin" | "local-draft" | null;
+  htmlSourceOrigin: "github" | "github-direct" | "local-origin" | "local-draft" | null;
   selectedHtmlElement: SelectedHtmlElementInfo | null;
   htmlUndoStack: HtmlHistoryEntry[];
   htmlRedoStack: HtmlHistoryEntry[];
@@ -576,14 +577,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (ghPullRes.ok && typeof ghPullRes.html === "string" && ghPullRes.html.trim()) {
         const loadedHtml = ghPullRes.html;
         const storedSnapshots = readStoredSnapshots(slug);
-        const isGithub = ghPullRes.source === "github";
+        const isGithub =
+          ghPullRes.source === "github" || ghPullRes.source === "github-direct";
         const isLocalDraft = ghPullRes.source === "local-draft";
+        const isLocalhost = isLocalhostRuntime();
+        const hasRemoteError = !isGithub && !isLocalhost && Boolean(ghPullRes.error);
 
         const nextGhState: GitHubUiSyncState = isGithub
           ? ghPullRes.tokenConfigured
             ? {
                 phase: "synced",
-                message: "Synced with GitHub ✓",
+                message:
+                  ghPullRes.source === "github-direct"
+                    ? "Synced via Direct GitHub API ✓"
+                    : "Synced with GitHub ✓",
                 tokenConfigured: true,
                 sha: ghPullRes.sha,
                 updatedAt: ghNowStr,
@@ -595,6 +602,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
                 sha: ghPullRes.sha,
                 updatedAt: ghNowStr,
               }
+          : hasRemoteError
+          ? {
+              phase: "error",
+              message: ghPullRes.error || "GitHub sync error",
+              tokenConfigured: ghPullRes.tokenConfigured,
+              sha: null,
+              updatedAt: ghNowStr,
+            }
           : {
               phase: "synced",
               message: isLocalDraft ? "Local HTML Draft ✓" : "Local HTML Mode ✓",
@@ -643,7 +658,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           tripleSync: {
             ...get().tripleSync,
             github: {
-              state: isGithub ? "ok" : "idle",
+              state: isGithub ? "ok" : hasRemoteError ? "error" : "idle",
               message: nextGhState.message,
               updatedAt: ghNowStr,
             },
