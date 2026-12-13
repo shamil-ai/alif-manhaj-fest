@@ -448,9 +448,10 @@
 
     portraitBgLoadingPromise = (async () => {
       try {
+        const targetBgUrl = portraitBgEl.getAttribute("data-alif-custom-src") || PORTRAIT_BG_URL;
         let objectUrl = "";
         try {
-          const res = await fetch(PORTRAIT_BG_URL, { cache: "force-cache" });
+          const res = await fetch(targetBgUrl, { cache: "force-cache" });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
           const total = Number(res.headers.get("Content-Length")) || 0;
@@ -478,7 +479,7 @@
         } catch (_) {
           // Fallback for file:// or environments without fetch streaming
           if (showLoaderUI) setPortraitLoaderPercent(50);
-          objectUrl = PORTRAIT_BG_URL;
+          objectUrl = targetBgUrl;
         }
 
         portraitBgEl.src = objectUrl;

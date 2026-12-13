@@ -171,6 +171,7 @@ export function init(container) {
   containerEl.appendChild(defsSvg);
 
   layerEl = document.createElement("div");
+  layerEl.id = "clouds-canvas";
   layerEl.setAttribute("aria-hidden", "true");
   layerEl.style.cssText =
     "position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1;";

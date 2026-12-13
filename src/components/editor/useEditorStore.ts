@@ -175,6 +175,15 @@ export interface EditorState {
   htmlRedoStack: HtmlHistoryEntry[];
   htmlEditTextNonce: number;
   htmlScrollToEidRequest: { eid: string; ts: number } | null;
+  htmlLayerThumbnails: Record<string, string>;
+  lrBypassCompare: boolean;
+  htmlAnimMotionBoxActive: boolean;
+  htmlAnimPreviewRequest: { eid: string | "all"; animRaw?: string; ts: number } | null;
+  htmlLayerActionRequest: {
+    action: "adjust" | "replace-image" | "edit-text" | "transform" | "add-image";
+    eid?: string;
+    ts: number;
+  } | null;
   lastHtmlMutation: {
     eid: string;
     mutation: HtmlElementMutation;
@@ -259,6 +268,20 @@ export interface EditorState {
   selectHtmlElement: (info: SelectedHtmlElementInfo | null) => void;
   requestHtmlTextEdit: () => void;
   requestScrollToHtmlEid: (eid: string) => void;
+  setHtmlLayerThumbnails: (thumbs: Record<string, string>) => void;
+  setLrBypassCompare: (bypass: boolean) => void;
+  setHtmlAnimMotionBoxActive: (active: boolean) => void;
+  requestHtmlAnimPreview: (eid: string | "all", animRaw?: string) => void;
+  requestHtmlLayerAction: (
+    action: "adjust" | "replace-image" | "edit-text" | "transform" | "add-image",
+    eid?: string
+  ) => void;
+  mutateHtmlElementByEid: (
+    eid: string,
+    label: string,
+    mutation: HtmlElementMutation,
+    coalesceKey?: string
+  ) => { structural: boolean; nextEid?: string };
   commitHtml: (
     label: string,
     nextHtml: string,
@@ -358,6 +381,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   htmlRedoStack: [],
   htmlEditTextNonce: 0,
   htmlScrollToEidRequest: null,
+  htmlLayerThumbnails: {},
+  lrBypassCompare: false,
+  htmlAnimMotionBoxActive: false,
+  htmlAnimPreviewRequest: null,
+  htmlLayerActionRequest: null,
   lastHtmlMutation: null,
   doc: { schema: 1, sections: [] },
   savedDocJson: "",
@@ -1307,6 +1335,41 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   requestScrollToHtmlEid: (eid) =>
     set({ htmlScrollToEidRequest: { eid, ts: Date.now() } }),
+
+  setHtmlLayerThumbnails: (thumbs) => set({ htmlLayerThumbnails: thumbs }),
+
+  setLrBypassCompare: (bypass) => set({ lrBypassCompare: bypass }),
+
+  setHtmlAnimMotionBoxActive: (active) => set({ htmlAnimMotionBoxActive: active }),
+
+  requestHtmlAnimPreview: (eid, animRaw) =>
+    set({ htmlAnimPreviewRequest: { eid, animRaw, ts: Date.now() } }),
+
+  requestHtmlLayerAction: (action, eid) =>
+    set({ htmlLayerActionRequest: { action, eid, ts: Date.now() } }),
+
+  mutateHtmlElementByEid: (eid, label, mutation, coalesceKey) => {
+    const state = get();
+    const result = applyHtmlMutation(state.htmlContent, eid, mutation);
+    if (result.html !== state.htmlContent) {
+      state.commitHtml(
+        label,
+        result.html,
+        mutation.type === "delete" && state.selectedHtmlElement?.eid === eid
+          ? null
+          : undefined,
+        coalesceKey
+      );
+      set({
+        lastHtmlMutation: result.structural
+          ? null
+          : { eid, mutation, html: result.html, ts: Date.now() },
+      });
+    } else if (mutation.type === "delete" && state.selectedHtmlElement?.eid === eid) {
+      set({ selectedHtmlElement: null });
+    }
+    return { structural: result.structural, nextEid: result.nextEid };
+  },
 
   commitHtml: (label, nextHtml, nextSelection, coalesceKey) => {
     const state = get();

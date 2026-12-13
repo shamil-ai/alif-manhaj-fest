@@ -8,8 +8,11 @@ import {
   EditIcon,
   Eye,
   EyeOff,
+  ImageIcon,
   Lock,
   Plus,
+  SlidersHorizontal,
+  Sparkles,
   Trash2,
   Unlock,
 } from "@/components/editor/icons";
@@ -22,7 +25,6 @@ import {
 import { makeEditorId, useEditorStore } from "@/components/editor/useEditorStore";
 import { useHomeData } from "@/components/home/HomeDataContext";
 import {
-  applyHtmlMutation,
   readHtmlElementsTree,
   type HtmlLayerNode,
 } from "@/lib/siteEditor/htmlBridge";
@@ -321,268 +323,865 @@ type LayerDisplayItem =
       members: SiteElement[];
     };
 
+type LayerFilterMode = "media" | "all" | "text" | "raw";
+
+const HTML_CHECKERBOARD_BG =
+  "repeating-conic-gradient(#2a2d35 0% 25%, #3c404a 0% 50%) 50% / 10px 10px";
+
+function resolveThumbUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("/")
+  ) {
+    return trimmed;
+  }
+  return `/${trimmed.replace(/^\.?\//, "")}`;
+}
+
+function SixDotGrip() {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "3px 3px",
+        gridTemplateRows: "3px 3px 3px",
+        gap: 3,
+        padding: "6px 4px",
+        opacity: 0.72,
+      }}
+    >
+      {Array.from({ length: 6 }).map((_, idx) => (
+        <span
+          key={idx}
+          style={{
+            width: 3,
+            height: 3,
+            borderRadius: 999,
+            backgroundColor: "#CBD5E1",
+            display: "block",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function formatBadgeColors(badge: string): { bg: string; text: string } {
+  const b = badge.toUpperCase();
+  if (b === "WEBP" || b === "PNG" || b === "JPG" || b === "JPEG" || b === "SVG") {
+    return { bg: "rgba(56,189,248,0.16)", text: "#38BDF8" };
+  }
+  if (b === "BG" || b === "CANVAS") {
+    return { bg: "rgba(16,185,129,0.18)", text: "#34D399" };
+  }
+  if (b === "LR" || b === "ADJ") {
+    return { bg: "rgba(250,204,21,0.18)", text: "#FACC15" };
+  }
+  if (b === "CARD") {
+    return { bg: "rgba(168,85,247,0.18)", text: "#C084FC" };
+  }
+  return { bg: "rgba(148,163,184,0.16)", text: "#CBD5E1" };
+}
+
 function HtmlLayersList() {
   const htmlContent = useEditorStore((s) => s.htmlContent);
   const selectedHtmlElement = useEditorStore((s) => s.selectedHtmlElement);
   const selectHtmlElement = useEditorStore((s) => s.selectHtmlElement);
   const requestScrollToHtmlEid = useEditorStore((s) => s.requestScrollToHtmlEid);
-  const commitHtml = useEditorStore((s) => s.commitHtml);
+  const htmlLayerThumbnails = useEditorStore((s) => s.htmlLayerThumbnails);
+  const mutateHtmlElementByEid = useEditorStore((s) => s.mutateHtmlElementByEid);
+  const requestHtmlLayerAction = useEditorStore((s) => s.requestHtmlLayerAction);
 
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-  const nodes = useMemo(() => readHtmlElementsTree(htmlContent), [htmlContent]);
+  const [filterMode, setFilterMode] = useState<LayerFilterMode>("media");
+  const [menuEid, setMenuEid] = useState<string | null>(null);
+  const [dragState, setDragState] = useState<{
+    dragEid: string;
+    overEid: string | null;
+    position: "before" | "after";
+  } | null>(null);
 
-  const grouped = useMemo(() => {
-    const order: string[] = [];
-    const map = new Map<string, HtmlLayerNode[]>();
-    for (const node of nodes) {
-      const grp = node.semanticGroup || "Page Content";
-      if (!map.has(grp)) {
-        map.set(grp, []);
-        order.push(grp);
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const allNodes = useMemo(() => readHtmlElementsTree(htmlContent), [htmlContent]);
+
+  const counts = useMemo(() => {
+    let media = 0;
+    let text = 0;
+    for (const n of allNodes) {
+      if (
+        n.layerType === "bg" ||
+        n.layerType === "sky" ||
+        n.layerType === "image" ||
+        n.layerType === "adj" ||
+        n.layerType === "card"
+      ) {
+        media++;
+      } else if (n.layerType === "text") {
+        text++;
       }
-      map.get(grp)!.push(node);
     }
-    return order.map((name) => ({ name, items: map.get(name)! }));
-  }, [nodes]);
+    return { media, text, all: allNodes.length };
+  }, [allNodes]);
+
+  const visibleNodes = useMemo(() => {
+    if (filterMode === "media") {
+      return allNodes.filter(
+        (n) =>
+          n.layerType === "bg" ||
+          n.layerType === "sky" ||
+          n.layerType === "image" ||
+          n.layerType === "adj" ||
+          n.layerType === "card"
+      );
+    }
+    if (filterMode === "text") {
+      return allNodes.filter((n) => n.layerType === "text");
+    }
+    if (filterMode === "all") {
+      return allNodes.filter((n) => n.layerType !== "other" || n.hasLightroom);
+    }
+    return allNodes;
+  }, [allNodes, filterMode]);
 
   const handleSelectNode = (node: HtmlLayerNode) => {
     requestScrollToHtmlEid(node.eid);
   };
 
   const handleToggleHide = (node: HtmlLayerNode) => {
-    const res = applyHtmlMutation(htmlContent, node.eid, {
+    mutateHtmlElementByEid(node.eid, node.hidden ? "Show layer" : "Hide layer", {
       type: "set-attr",
       hidden: !node.hidden,
     });
-    if (res.html !== htmlContent) {
-      commitHtml(node.hidden ? "Show element" : "Hide element", res.html);
-    }
   };
 
   const handleToggleLock = (node: HtmlLayerNode) => {
-    const res = applyHtmlMutation(htmlContent, node.eid, {
+    mutateHtmlElementByEid(node.eid, node.locked ? "Unlock layer" : "Lock layer", {
       type: "set-attr",
       locked: !node.locked,
     });
-    if (res.html !== htmlContent) {
-      commitHtml(node.locked ? "Unlock element" : "Lock element", res.html);
-    }
-  };
-
-  const handleMoveSibling = (node: HtmlLayerNode, direction: "up" | "down") => {
-    if (node.isProtected || node.locked) return;
-    const res = applyHtmlMutation(htmlContent, node.eid, {
-      type: "move-sibling",
-      direction,
-    });
-    if (res.html !== htmlContent) {
-      commitHtml(`Move element ${direction}`, res.html);
-    }
   };
 
   const handleDuplicateNode = (node: HtmlLayerNode) => {
     if (node.isProtected) return;
-    const res = applyHtmlMutation(htmlContent, node.eid, { type: "duplicate" });
-    if (res.html !== htmlContent) {
-      commitHtml("Duplicate element", res.html);
-    }
+    mutateHtmlElementByEid(node.eid, "Duplicate layer", { type: "duplicate" });
+    setMenuEid(null);
   };
 
   const handleDeleteNode = (node: HtmlLayerNode) => {
     if (node.isProtected || node.locked) return;
-    const res = applyHtmlMutation(htmlContent, node.eid, { type: "delete" });
-    if (res.html !== htmlContent) {
-      commitHtml(
-        "Delete element",
-        res.html,
-        selectedHtmlElement?.eid === node.eid ? null : undefined
-      );
-      if (selectedHtmlElement?.eid === node.eid) {
-        selectHtmlElement(null);
-      }
+    mutateHtmlElementByEid(node.eid, "Delete layer", { type: "delete" });
+    if (selectedHtmlElement?.eid === node.eid) {
+      selectHtmlElement(null);
+    }
+    if (menuEid === node.eid) setMenuEid(null);
+  };
+
+  const handleAddAdjLayer = () => {
+    const res = mutateHtmlElementByEid(
+      selectedHtmlElement?.eid || "root",
+      "Add Adjustment Layer",
+      { type: "add-adj-layer" }
+    );
+    setFilterMode("media");
+    if (res.nextEid) {
+      requestScrollToHtmlEid(res.nextEid);
+      requestHtmlLayerAction("adjust", res.nextEid);
     }
   };
 
-  return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{ padding: 10, gap: 8 }}
-    >
-      <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#A1A1AA] px-1">
-        HTML Page Layers ({nodes.length})
-      </Text>
-      {grouped.length === 0 ? (
-        <View className="p-4 rounded-xl border border-[#262626] bg-[#121212]">
-          <Text className="text-xs text-[#A1A1AA]">
-            No editable HTML elements found on this page.
-          </Text>
-        </View>
-      ) : (
-        grouped.map((group) => {
-          const collapsed = Boolean(collapsedGroups[group.name]);
-          return (
-            <View
-              key={group.name}
-              className="rounded-xl border border-[#262626] bg-[#0F0F12] overflow-hidden"
-            >
-              <Pressable
-                onPress={() =>
-                  setCollapsedGroups((cur) => ({
-                    ...cur,
-                    [group.name]: !cur[group.name],
-                  }))
-                }
-                className="flex-row items-center justify-between px-2.5 py-2 bg-[#16161B] border-b border-[#262626]"
-              >
-                <View className="flex-row items-center gap-1.5">
-                  {collapsed ? (
-                    <ChevronRight size={13} color="#A1A1AA" />
-                  ) : (
-                    <ChevronDown size={13} color="#A1A1AA" />
-                  )}
-                  <Text className="text-[11px] font-extrabold text-white">
-                    {group.name}
-                  </Text>
-                </View>
-                <Text className="text-[10px] font-bold text-[#71717A]">
-                  {group.items.length}
-                </Text>
-              </Pressable>
+  const handleGripPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    node: HtmlLayerNode
+  ) => {
+    if (node.isProtected || node.locked || node.layerType === "sky") return;
+    e.stopPropagation();
+    e.preventDefault();
+    setMenuEid(null);
+    setDragState({ dragEid: node.eid, overEid: node.eid, position: "before" });
 
-              {!collapsed && (
-                <View className="p-1.5 gap-1">
-                  {group.items.map((node) => {
-                    const isSelected = selectedHtmlElement?.eid === node.eid;
-                    return (
-                      <Pressable
-                        key={node.eid}
-                        onPress={() => handleSelectNode(node)}
+    let latestOver: string | null = node.eid;
+    let latestPos: "before" | "after" = "before";
+
+    const findTargetAtY = (clientY: number) => {
+      let bestEid: string | null = null;
+      let bestDist = Infinity;
+      let bestPos: "before" | "after" = "before";
+      for (const candidate of visibleNodes) {
+        const el = rowRefs.current[candidate.eid];
+        if (!el || candidate.eid === node.eid) continue;
+        if (candidate.isProtected || candidate.layerType === "sky") continue;
+        const r = el.getBoundingClientRect();
+        const mid = r.top + r.height / 2;
+        const dist = Math.abs(clientY - mid);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestEid = candidate.eid;
+          bestPos = clientY < mid ? "before" : "after";
+        }
+      }
+      return { bestEid, bestPos };
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const { bestEid, bestPos } = findTargetAtY(ev.clientY);
+      latestOver = bestEid;
+      latestPos = bestPos;
+      setDragState({ dragEid: node.eid, overEid: bestEid, position: bestPos });
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (latestOver && latestOver !== node.eid) {
+        mutateHtmlElementByEid(node.eid, "Reorder layer", {
+          type: "move-order",
+          targetEid: latestOver,
+          position: latestPos,
+        });
+      }
+      setDragState(null);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        flex: 1,
+        minHeight: 0,
+        backgroundColor: "#0B0D12",
+      }}
+    >
+      {/* Top Action Header (+ Image / BG, + Adj Layer) */}
+      <div
+        style={{
+          padding: "8px 10px",
+          borderBottom: "1px solid #1E222E",
+          display: "flex",
+          flexDirection: "column",
+          gap: 7,
+        }}
+      >
+        <div style={{ display: "flex", gap: 6 }}>
+          <button
+            type="button"
+            onClick={() => requestHtmlLayerAction("add-image")}
+            style={{
+              flex: 1,
+              height: 32,
+              borderRadius: 9,
+              border: "1px solid #2A344B",
+              backgroundColor: "#141824",
+              color: "#38BDF8",
+              fontSize: 11,
+              fontWeight: 800,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 5,
+              cursor: "pointer",
+            }}
+          >
+            <Plus size={13} color="#38BDF8" />
+            <span>Image / BG</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleAddAdjLayer}
+            style={{
+              flex: 1,
+              height: 32,
+              borderRadius: 9,
+              border: "1px solid rgba(250,204,21,0.35)",
+              backgroundColor: "rgba(250,204,21,0.1)",
+              color: "#FACC15",
+              fontSize: 11,
+              fontWeight: 800,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 5,
+              cursor: "pointer",
+            }}
+          >
+            <Sparkles size={12} color="#FACC15" />
+            <span>+ Adj Layer</span>
+          </button>
+        </div>
+
+        {/* Filter Pills */}
+        <div
+          style={{
+            display: "flex",
+            gap: 4,
+            overflowX: "auto",
+            scrollbarWidth: "none",
+          }}
+        >
+          {(
+            [
+              { id: "media", label: `Media & BG (${counts.media})` },
+              { id: "all", label: `All (${counts.all})` },
+              { id: "text", label: `Text (${counts.text})` },
+              { id: "raw", label: "Raw DOM" },
+            ] as const
+          ).map((f) => {
+            const active = filterMode === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilterMode(f.id)}
+                style={{
+                  padding: "4px 9px",
+                  borderRadius: 999,
+                  border: `1px solid ${active ? "#FFFFFF" : "#242836"}`,
+                  backgroundColor: active ? "#FFFFFF" : "#141720",
+                  color: active ? "#000000" : "#94A3B8",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Scrollable PixelLab Visual Layer Rows */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: 8,
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+        }}
+      >
+        {visibleNodes.length === 0 ? (
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 12,
+              border: "1px solid #222634",
+              backgroundColor: "#141720",
+              color: "#94A3B8",
+              fontSize: 11,
+              textAlign: "center",
+            }}
+          >
+            No matching layers in this view. Try &ldquo;All&rdquo; or add an Image / Adjustment layer above.
+          </div>
+        ) : (
+          visibleNodes.map((node) => {
+            const isSelected = selectedHtmlElement?.eid === node.eid;
+            const liveThumb = resolveThumbUrl(
+              htmlLayerThumbnails[node.eid] || node.thumbSrc
+            );
+            const badgeStyle = formatBadgeColors(node.formatBadge || "DOM");
+            const canDrag = !node.isProtected && !node.locked && node.layerType !== "sky";
+            const isDropBefore =
+              dragState?.overEid === node.eid && dragState.position === "before";
+            const isDropAfter =
+              dragState?.overEid === node.eid && dragState.position === "after";
+            const isDragging = dragState?.dragEid === node.eid;
+            const menuOpen = menuEid === node.eid;
+            const canEditImage =
+              node.isImage || node.layerType === "bg" || node.layerType === "image";
+            const canDelete = !node.isProtected && !node.locked;
+
+            return (
+              <div
+                key={node.eid}
+                ref={(el) => {
+                  rowRefs.current[node.eid] = el;
+                }}
+                style={{ position: "relative" }}
+              >
+                {isDropBefore && (
+                  <div
+                    style={{
+                      height: 3,
+                      borderRadius: 999,
+                      backgroundColor: "#EF4444",
+                      boxShadow: "0 0 8px rgba(239,68,68,0.8)",
+                      marginBottom: 4,
+                    }}
+                  />
+                )}
+
+                <div
+                  onClick={() => handleSelectNode(node)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "6px 6px 6px 2px",
+                    borderRadius: 10,
+                    border: `1.5px solid ${isSelected ? "#38BDF8" : "#222634"}`,
+                    backgroundColor: isSelected
+                      ? "rgba(56,189,248,0.12)"
+                      : "#141720",
+                    opacity: isDragging ? 0.5 : node.hidden ? 0.48 : 1,
+                    cursor: "pointer",
+                  }}
+                >
+                  {/* Far-left 6-dot Drag Grip */}
+                  <div
+                    onPointerDown={(e) => handleGripPointerDown(e, node)}
+                    onClick={(e) => e.stopPropagation()}
+                    title={canDrag ? "Drag to reorder" : "Fixed layer order"}
+                    style={{
+                      touchAction: "none",
+                      cursor: canDrag ? "grab" : "default",
+                      opacity: canDrag ? 1 : 0.22,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <SixDotGrip />
+                  </div>
+
+                  {/* 56x40 PNG Checkerboard Thumbnail */}
+                  <div
+                    style={{
+                      width: 56,
+                      height: 40,
+                      borderRadius: 7,
+                      overflow: "hidden",
+                      border: "1px solid #303545",
+                      background: HTML_CHECKERBOARD_BG,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      position: "relative",
+                    }}
+                  >
+                    {liveThumb ? (
+                      <img
+                        src={liveThumb}
+                        alt={node.label}
                         style={{
-                          marginLeft: Math.max(0, (node.depth - 1) * 8),
-                          borderWidth: 1,
-                          borderColor: isSelected ? "#38BDF8" : "#262626",
-                          backgroundColor: isSelected
-                            ? "rgba(56,189,248,0.12)"
-                            : "#121212",
-                          borderRadius: 9,
-                          paddingHorizontal: 8,
-                          paddingVertical: 6,
+                          width: "100%",
+                          height: "100%",
+                          objectFit: node.layerType === "bg" ? "cover" : "contain",
+                          display: "block",
                         }}
-                        className="flex-row items-center justify-between gap-1.5"
+                      />
+                    ) : node.layerType === "adj" ? (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          background:
+                            "linear-gradient(135deg, rgba(250,204,21,0.35), rgba(56,189,248,0.35), rgba(236,72,153,0.35))",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
                       >
-                        <View className="flex-1 min-w-0">
-                          <View className="flex-row items-center gap-1.5">
-                            <View className="px-1.5 py-0.5 rounded bg-[#18181B] border border-[#333333]">
-                              <Text className="text-[9px] font-extrabold text-[#38BDF8]">
-                                {node.tagName}
-                              </Text>
-                            </View>
-                            <Text
-                              numberOfLines={1}
-                              className="text-[11px] font-bold text-white flex-1"
-                            >
-                              {node.label}
-                            </Text>
-                          </View>
-                          {Boolean(node.previewText) && (
-                            <Text
-                              numberOfLines={1}
-                              className="text-[10px] text-[#A1A1AA] mt-0.5"
-                            >
-                              {node.previewText}
-                            </Text>
-                          )}
-                        </View>
-                        <View className="flex-row items-center gap-0.5">
-                          {node.canMoveUp && !node.locked && (
-                            <Pressable
-                              onPress={(e) => {
-                                e.stopPropagation?.();
-                                handleMoveSibling(node, "up");
-                              }}
-                              className="p-1 rounded bg-[#18181B]"
-                              accessibilityLabel="Move up"
-                            >
-                              <ChevronUp size={12} color="#38BDF8" />
-                            </Pressable>
-                          )}
-                          {node.canMoveDown && !node.locked && (
-                            <Pressable
-                              onPress={(e) => {
-                                e.stopPropagation?.();
-                                handleMoveSibling(node, "down");
-                              }}
-                              className="p-1 rounded bg-[#18181B]"
-                              accessibilityLabel="Move down"
-                            >
-                              <ChevronDown size={12} color="#3B82F6" />
-                            </Pressable>
-                          )}
-                          <Pressable
-                            onPress={(e) => {
-                              e.stopPropagation?.();
-                              handleToggleHide(node);
-                            }}
-                            className="p-1 rounded bg-[#18181B]"
-                            accessibilityLabel={node.hidden ? "Show" : "Hide"}
-                          >
-                            {node.hidden ? (
-                              <EyeOff size={12} color="#71717A" />
-                            ) : (
-                              <Eye size={12} color="#10B981" />
-                            )}
-                          </Pressable>
-                          <Pressable
-                            onPress={(e) => {
-                              e.stopPropagation?.();
-                              handleToggleLock(node);
-                            }}
-                            className="p-1 rounded bg-[#18181B]"
-                            accessibilityLabel={node.locked ? "Unlock" : "Lock"}
-                          >
-                            {node.locked ? (
-                              <Lock size={12} color="#F59E0B" />
-                            ) : (
-                              <Unlock size={12} color="#71717A" />
-                            )}
-                          </Pressable>
-                          {!node.isProtected && (
-                            <>
-                              <Pressable
-                                onPress={(e) => {
-                                  e.stopPropagation?.();
-                                  handleDuplicateNode(node);
-                                }}
-                                className="p-1 rounded bg-[#18181B]"
-                                accessibilityLabel="Duplicate"
-                              >
-                                <Copy size={12} color="#818CF8" />
-                              </Pressable>
-                              {!node.locked && (
-                                <Pressable
-                                  onPress={(e) => {
-                                    e.stopPropagation?.();
-                                    handleDeleteNode(node);
-                                  }}
-                                  className="p-1 rounded bg-[#2A1215]"
-                                  accessibilityLabel="Delete"
-                                >
-                                  <Trash2 size={12} color="#FCA5A5" />
-                                </Pressable>
-                              )}
-                            </>
-                          )}
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
-          );
-        })
-      )}
-    </ScrollView>
+                        <SlidersHorizontal size={16} color="#FACC15" />
+                      </div>
+                    ) : node.layerType === "sky" ? (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          background:
+                            node.eid === "sky:birds"
+                              ? "linear-gradient(180deg, #1E3A8A, #38BDF8)"
+                              : "linear-gradient(180deg, #334155, #94A3B8)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Sparkles size={15} color="#FFFFFF" />
+                      </div>
+                    ) : node.layerType === "card" ? (
+                      <div
+                        style={{
+                          width: 42,
+                          height: 26,
+                          borderRadius: 5,
+                          backgroundColor:
+                            node.swatchColor && node.swatchColor !== "transparent"
+                              ? node.swatchColor
+                              : "rgba(56,189,248,0.22)",
+                          border: "1px solid rgba(255,255,255,0.28)",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          padding: "2px 4px",
+                          fontSize: 9,
+                          fontWeight: 800,
+                          color: "#F8FAFC",
+                          textAlign: "center",
+                          lineHeight: 1.15,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                        }}
+                      >
+                        {node.previewText || node.label}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Title + Type Pill + Lightroom Dot */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: "#F8FAFC",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          flex: 1,
+                        }}
+                      >
+                        {node.label}
+                      </span>
+                      {node.hasLightroom && (
+                        <span
+                          title="Lightroom adjustments active"
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 999,
+                            backgroundColor: "#FACC15",
+                            boxShadow: "0 0 6px rgba(250,204,21,0.8)",
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 5,
+                        marginTop: 3,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: "1px 5px",
+                          borderRadius: 4,
+                          backgroundColor: badgeStyle.bg,
+                          color: badgeStyle.text,
+                          letterSpacing: 0.3,
+                        }}
+                      >
+                        {node.formatBadge}
+                      </span>
+                      {Boolean(node.previewText) && (
+                        <span
+                          style={{
+                            fontSize: 9,
+                            color: "#94A3B8",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {node.previewText}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right 2x2 PixelLab Action Icon Grid */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "24px 24px",
+                      gridTemplateRows: "22px 22px",
+                      gap: 3,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {/* 1. Lock / Unlock */}
+                    <button
+                      type="button"
+                      title={node.locked ? "Unlock layer" : "Lock layer"}
+                      onClick={() => handleToggleLock(node)}
+                      style={{
+                        width: 24,
+                        height: 22,
+                        borderRadius: 5,
+                        border: `1px solid ${node.locked ? "rgba(239,68,68,0.65)" : "#282D3B"}`,
+                        backgroundColor: node.locked ? "rgba(239,68,68,0.16)" : "#1B1F2B",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    >
+                      {node.locked ? (
+                        <Lock size={11} color="#EF4444" />
+                      ) : (
+                        <Unlock size={11} color="#E2E8F0" />
+                      )}
+                    </button>
+
+                    {/* 2. Edit Quick Actions */}
+                    <button
+                      type="button"
+                      title="Layer edit & Lightroom actions"
+                      onClick={() => {
+                        handleSelectNode(node);
+                        setMenuEid((cur) => (cur === node.eid ? null : node.eid));
+                      }}
+                      style={{
+                        width: 24,
+                        height: 22,
+                        borderRadius: 5,
+                        border: `1px solid ${menuOpen ? "#38BDF8" : "#282D3B"}`,
+                        backgroundColor: menuOpen ? "rgba(56,189,248,0.18)" : "#1B1F2B",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    >
+                      <EditIcon size={11} color={menuOpen ? "#38BDF8" : "#E2E8F0"} />
+                    </button>
+
+                    {/* 3. Hide / Show Eye */}
+                    <button
+                      type="button"
+                      title={node.hidden ? "Show layer" : "Hide layer"}
+                      onClick={() => handleToggleHide(node)}
+                      style={{
+                        width: 24,
+                        height: 22,
+                        borderRadius: 5,
+                        border: `1px solid ${node.hidden ? "rgba(239,68,68,0.65)" : "#282D3B"}`,
+                        backgroundColor: node.hidden ? "rgba(239,68,68,0.16)" : "#1B1F2B",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    >
+                      {node.hidden ? (
+                        <EyeOff size={11} color="#EF4444" />
+                      ) : (
+                        <Eye size={11} color="#E2E8F0" />
+                      )}
+                    </button>
+
+                    {/* 4. Delete */}
+                    <button
+                      type="button"
+                      disabled={!canDelete}
+                      title={canDelete ? "Delete layer" : "Core layer protected"}
+                      onClick={() => handleDeleteNode(node)}
+                      style={{
+                        width: 24,
+                        height: 22,
+                        borderRadius: 5,
+                        border: "1px solid #282D3B",
+                        backgroundColor: canDelete ? "#22171B" : "#161922",
+                        opacity: canDelete ? 1 : 0.28,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: canDelete ? "pointer" : "not-allowed",
+                        padding: 0,
+                      }}
+                    >
+                      <Trash2 size={11} color={canDelete ? "#FCA5A5" : "#64748B"} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick Actions Menu when Edit pencil clicked */}
+                {menuOpen && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      marginTop: 4,
+                      padding: 6,
+                      borderRadius: 9,
+                      border: "1px solid #2A3142",
+                      backgroundColor: "#10131C",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 5,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuEid(null);
+                        requestHtmlLayerAction("adjust", node.eid);
+                      }}
+                      style={{
+                        padding: "5px 8px",
+                        borderRadius: 7,
+                        border: "1px solid rgba(56,189,248,0.4)",
+                        backgroundColor: "rgba(56,189,248,0.14)",
+                        color: "#38BDF8",
+                        fontSize: 10,
+                        fontWeight: 800,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <SlidersHorizontal size={11} color="#38BDF8" />
+                      <span>Adjust (Lightroom)</span>
+                    </button>
+
+                    {canEditImage && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuEid(null);
+                          requestHtmlLayerAction("replace-image", node.eid);
+                        }}
+                        style={{
+                          padding: "5px 8px",
+                          borderRadius: 7,
+                          border: "1px solid #2D3244",
+                          backgroundColor: "#1B1E28",
+                          color: "#FFFFFF",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 4,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <ImageIcon size={11} color="#FFFFFF" />
+                        <span>Replace Image</span>
+                      </button>
+                    )}
+
+                    {node.layerType !== "sky" && node.layerType !== "adj" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuEid(null);
+                          requestHtmlLayerAction("edit-text", node.eid);
+                        }}
+                        style={{
+                          padding: "5px 8px",
+                          borderRadius: 7,
+                          border: "1px solid #2D3244",
+                          backgroundColor: "#1B1E28",
+                          color: "#E2E8F0",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Edit Text
+                      </button>
+                    )}
+
+                    {node.layerType !== "sky" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuEid(null);
+                          requestHtmlLayerAction("transform", node.eid);
+                        }}
+                        style={{
+                          padding: "5px 8px",
+                          borderRadius: 7,
+                          border: "1px solid #2D3244",
+                          backgroundColor: "#1B1E28",
+                          color: "#E2E8F0",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Transform / Blend
+                      </button>
+                    )}
+
+                    {!node.isProtected && (
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateNode(node)}
+                        style={{
+                          padding: "5px 8px",
+                          borderRadius: 7,
+                          border: "1px solid #2D3244",
+                          backgroundColor: "#1B1E28",
+                          color: "#C4B5FD",
+                          fontSize: 10,
+                          fontWeight: 700,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 4,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Copy size={11} color="#C4B5FD" />
+                        <span>Duplicate</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {isDropAfter && (
+                  <div
+                    style={{
+                      height: 3,
+                      borderRadius: 999,
+                      backgroundColor: "#EF4444",
+                      boxShadow: "0 0 8px rgba(239,68,68,0.8)",
+                      marginTop: 4,
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
   );
 }
 

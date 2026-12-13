@@ -28,6 +28,8 @@ import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { EditorStage } from "@/components/editor/EditorStage";
 import { HtmlNavFooterDrawer } from "@/components/editor/HtmlNavFooterDrawer";
 import { HtmlStyleDrawer, type HtmlDrawerSection } from "@/components/editor/HtmlStyleDrawer";
+import { AnimationDrawer } from "@/components/editor/AnimationDrawer";
+import type { LightroomSubTab } from "@/components/editor/LightroomAdjustPanel";
 import {
   computeAutoFitZoom,
   getDeviceBadgeLabel,
@@ -157,6 +159,7 @@ const TABS: {
   { id: "elements", label: "Elements", iconKey: "tab.elements" },
   { id: "canvas", label: "Canvas", iconKey: "tab.canvas" },
   { id: "adjust", label: "Adjust", iconKey: "tab.adjust" },
+  { id: "animations", label: "Animations", iconKey: "tab.animations" },
   { id: "blend", label: "Blend", iconKey: "tab.blend" },
 ];
 
@@ -194,7 +197,11 @@ function EditorWorkspace() {
   const selectedHtmlElement = useEditorStore((s) => s.selectedHtmlElement);
   const selectHtmlElement = useEditorStore((s) => s.selectHtmlElement);
   const mutateSelectedHtmlElement = useEditorStore((s) => s.mutateSelectedHtmlElement);
+  const mutateHtmlElementByEid = useEditorStore((s) => s.mutateHtmlElementByEid);
   const requestHtmlTextEdit = useEditorStore((s) => s.requestHtmlTextEdit);
+  const requestScrollToHtmlEid = useEditorStore((s) => s.requestScrollToHtmlEid);
+  const htmlLayerActionRequest = useEditorStore((s) => s.htmlLayerActionRequest);
+  const setHtmlAnimMotionBoxActive = useEditorStore((s) => s.setHtmlAnimMotionBoxActive);
   const doc = useEditorStore((s) => s.doc);
   const selectedSectionId = useEditorStore((s) => s.selectedSectionId);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
@@ -253,7 +260,8 @@ function EditorWorkspace() {
   });
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [htmlStyleSection, setHtmlStyleSection] =
-    useState<HtmlDrawerSection | null>(null);
+    useState<HtmlDrawerSection | "animations" | null>(null);
+  const [lrSubTab, setLrSubTab] = useState<LightroomSubTab>("light");
   const [htmlNavFooterOpen, setHtmlNavFooterOpen] = useState(false);
   const [htmlNavFooterRegion, setHtmlNavFooterRegion] = useState<"navbar" | "footer">("navbar");
   const [responsivePanelOpen, setResponsivePanelOpen] = useState(false);
@@ -285,6 +293,8 @@ function EditorWorkspace() {
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const nextHtmlTargetEidRef = useRef<string | null>(null);
+  const nextHtmlUploadModeRef = useRef<"replace-image" | "insert" | null>(null);
   const manualTabTsRef = useRef<number>(0);
   const manualZoomRef = useRef(false);
   const swipeTrackRef = useRef<{
@@ -325,12 +335,24 @@ function EditorWorkspace() {
   }, []);
 
   useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
 
   // Prevent browser pull-to-refresh on Android Chrome while editor is open
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
@@ -342,6 +364,12 @@ function EditorWorkspace() {
       document.body.style.overscrollBehavior = prevBodyOverscroll;
     };
   }, []);
+
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
 
   useEffect(() => {
     if (Platform.OS === "web" && isSuperAdmin) {
@@ -364,16 +392,34 @@ function EditorWorkspace() {
   }, [pageId, publishedVersionId]);
 
   useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
+  useEffect(() => {
     refreshPublishedDoc();
   }, [refreshPublishedDoc]);
 
   // Persist active tab in sessionStorage
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
   useEffect(() => {
     if (typeof sessionStorage !== "undefined") {
       sessionStorage.setItem(TAB_STORAGE_KEY, activeTab);
     }
   }, [activeTab]);
   // Auto-switch tab on element selection unless user manually picked a tab or is in Adjust/Blend/Canvas
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
   useEffect(() => {
     if (!selectedElement) return;
     if (Date.now() - manualTabTsRef.current < 3000) return;
@@ -398,6 +444,12 @@ function EditorWorkspace() {
   // so the canvas/background never jumps unexpectedly on mobile or desktop.
 
   // Soft keyboard detection via visualViewport -> CSS var --kb
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const vv = window.visualViewport;
@@ -429,6 +481,12 @@ function EditorWorkspace() {
 
   const lastFittedRef = useRef<{ vw: number; w: number } | null>(null);
   useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
+  useEffect(() => {
     if (gestureActive || manualZoomRef.current || !autoFitViewport) return;
     const prev = lastFittedRef.current;
     if (!prev || prev.vw !== viewportWidth || Math.abs(prev.w - width) > 24) {
@@ -438,6 +496,12 @@ function EditorWorkspace() {
   }, [width, viewportWidth, autoFitViewport, gestureActive, fitWidth]);
 
   // Autosave & GitHub Auto-Sync with 1.5s debounce, 15s maxWait, backoff retry
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
   useEffect(() => {
     if (
       !dirty ||
@@ -556,6 +620,12 @@ function EditorWorkspace() {
 
 
   useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
+  useEffect(() => {
     if (!htmlMode) {
       setHtmlStyleSection(null);
       setHtmlNavFooterOpen(false);
@@ -575,6 +645,12 @@ function EditorWorkspace() {
 
   // Auto-close open drawer if newly selected element doesn't match it
   useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
+  useEffect(() => {
     if (!activeToolId) return;
     const tool = getToolById(activeToolId);
     if (!tool) return;
@@ -587,6 +663,12 @@ function EditorWorkspace() {
     }
   }, [selectedElement?.id, selectedElement?.kind, activeToolId, closeDrawer]);
   // Keyboard shortcuts
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
 
@@ -995,8 +1077,11 @@ function EditorWorkspace() {
         showToast("Asset URL unavailable");
         return;
       }
-      if (mode === "replace-image" && selectedHtmlElement) {
-        mutateSelectedHtmlElement("Replace image", {
+      const targetEid = nextHtmlTargetEidRef.current || selectedHtmlElement?.eid || null;
+      nextHtmlTargetEidRef.current = null;
+      nextHtmlUploadModeRef.current = null;
+      if (mode === "replace-image" && targetEid) {
+        mutateHtmlElementByEid(targetEid, "Replace image", {
           type: "set-image",
           src: resolvedUrl,
           alt: meta.alt ?? undefined,
@@ -1207,6 +1292,49 @@ function EditorWorkspace() {
       modeOverride
     );
   };
+
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
+
+  useEffect(() => {
+    if (!htmlMode || !htmlLayerActionRequest) return;
+    const { action, eid } = htmlLayerActionRequest;
+    if (eid) {
+      requestScrollToHtmlEid(eid);
+    }
+    if (!isWide && (action === "adjust" || action === "transform" || action === "edit-text")) {
+      setLayersOpen(false);
+    }
+    if (action === "adjust") {
+      setHtmlNavFooterOpen(false);
+      setLrSubTab("light");
+      setHtmlStyleSection("adjust");
+    } else if (action === "transform") {
+      setHtmlNavFooterOpen(false);
+      setHtmlStyleSection("blend");
+    } else if (action === "edit-text") {
+      setHtmlNavFooterOpen(false);
+      setHtmlStyleSection("text");
+      setTimeout(() => requestHtmlTextEdit(), 60);
+    } else if (action === "replace-image") {
+      nextHtmlTargetEidRef.current = eid ?? selectedHtmlElement?.eid ?? null;
+      nextHtmlUploadModeRef.current = "replace-image";
+      setAssetPickerMode("replace-image");
+    } else if (action === "add-image") {
+      nextHtmlTargetEidRef.current = null;
+      nextHtmlUploadModeRef.current = "insert";
+      setAssetPickerMode("insert");
+    }
+  }, [htmlLayerActionRequest?.ts]);
+
+  useEffect(() => {
+    setHtmlAnimMotionBoxActive(
+      Boolean(htmlMode && (htmlStyleSection === "animations" || activeTab === "animations"))
+    );
+  }, [htmlMode, htmlStyleSection, activeTab, setHtmlAnimMotionBoxActive]);
 
   const handleBackToHome = () => {
     if (
@@ -2683,14 +2811,35 @@ function EditorWorkspace() {
                 onClose={() => setHtmlNavFooterOpen(false)}
                 onShowToast={(m) => showToast(m)}
               />
+            ) : htmlMode && htmlStyleSection === "animations" ? (
+              <AnimationDrawer
+                onClose={() => {
+                  setHtmlStyleSection(null);
+                  setHtmlAnimMotionBoxActive(false);
+                }}
+                onShowToast={(m) => showToast(m)}
+              />
             ) : htmlMode && htmlStyleSection ? (
               <HtmlStyleDrawer
                 visible={Boolean(htmlStyleSection)}
-                initialSection={htmlStyleSection}
+                initialSection={htmlStyleSection === "animations" ? "all" : htmlStyleSection}
+                initialLrSubTab={lrSubTab}
                 onClose={() => setHtmlStyleSection(null)}
-                onOpenAssetPicker={() => setAssetPickerMode("replace-image")}
-                onTriggerUpload={() => uploadInputRef.current?.click()}
-                onInsertImagePicker={() => setAssetPickerMode("insert")}
+                onOpenAssetPicker={() => {
+                  nextHtmlTargetEidRef.current = selectedHtmlElement?.eid ?? null;
+                  nextHtmlUploadModeRef.current = "replace-image";
+                  setAssetPickerMode("replace-image");
+                }}
+                onTriggerUpload={() => {
+                  nextHtmlTargetEidRef.current = selectedHtmlElement?.eid ?? null;
+                  nextHtmlUploadModeRef.current = "replace-image";
+                  uploadInputRef.current?.click();
+                }}
+                onInsertImagePicker={() => {
+                  nextHtmlTargetEidRef.current = null;
+                  nextHtmlUploadModeRef.current = "insert";
+                  setAssetPickerMode("insert");
+                }}
               />
             ) : (
               <PropertyDrawer
@@ -2739,7 +2888,15 @@ function EditorWorkspace() {
                     (htmlMode &&
                       (tool.id === "pages.brandKit" || tool.id === "canvas.brandKit") &&
                       htmlStyleSection === "brand") ||
-                    (htmlMode && tool.id === "canvas.bg" && htmlStyleSection === "canvas");
+                    (htmlMode && tool.id === "canvas.bg" && htmlStyleSection === "canvas") ||
+                    (htmlMode &&
+                      htmlStyleSection === "adjust" &&
+                      ((tool.id === "adjust.light" && lrSubTab === "light") ||
+                        (tool.id === "adjust.color" && lrSubTab === "color") ||
+                        (tool.id === "adjust.curve" && lrSubTab === "curve") ||
+                        ((tool.id === "adjust.blur" || tool.id === "adjust.effects") &&
+                          lrSubTab === "effects") ||
+                        (tool.id === "adjust.layer" && lrSubTab === "adj")));
                   return (
                     <Pressable
                       key={tool.id}
@@ -2865,6 +3022,21 @@ function EditorWorkspace() {
                             );
                             return;
                           }
+                          if (tool.id.startsWith("adjust.")) {
+                            const mapped: LightroomSubTab =
+                              tool.id === "adjust.color"
+                                ? "color"
+                                : tool.id === "adjust.curve"
+                                ? "curve"
+                                : tool.id === "adjust.blur" || tool.id === "adjust.effects"
+                                ? "effects"
+                                : tool.id === "adjust.layer"
+                                ? "adj"
+                                : "light";
+                            setLrSubTab(mapped);
+                            setHtmlStyleSection("adjust");
+                            return;
+                          }
                           if (tool.id === "text.edit") {
                             if (selectedHtmlElement?.isTextEditable) {
                               requestHtmlTextEdit();
@@ -2899,17 +3071,15 @@ function EditorWorkspace() {
                             setHtmlStyleSection("box");
                             return;
                           }
-                          if (tool.id.startsWith("adjust.")) {
-                            setHtmlStyleSection("adjust");
+                          if (tool.id === "el.anim" || tool.id === "text.anim") {
+                            setHtmlStyleSection("animations");
                             return;
                           }
                           if (
                             tool.id.startsWith("blend.") ||
                             tool.id === "shape.stroke" ||
                             tool.id === "shape.type" ||
-                            tool.id === "el.effects" ||
-                            tool.id === "el.anim" ||
-                            tool.id === "text.anim"
+                            tool.id === "el.effects"
                           ) {
                             setHtmlStyleSection("blend");
                             return;
@@ -2982,19 +3152,47 @@ function EditorWorkspace() {
                       if (activeToolId) closeDrawer(true);
                       if (responsivePanelOpen) setResponsivePanelOpen(false);
                       setHtmlNavFooterOpen(false);
+                      if (htmlMode && t.id === "adjust") {
+                        setHtmlStyleSection((cur) =>
+                          activeTab === "adjust" && cur === "adjust" ? null : "adjust"
+                        );
+                      } else if (htmlMode && t.id === "animations") {
+                        setHtmlStyleSection((cur) =>
+                          activeTab === "animations" && cur === "animations" ? null : "animations"
+                        );
+                      } else if (
+                        htmlMode &&
+                        (htmlStyleSection === "adjust" || htmlStyleSection === "animations")
+                      ) {
+                        setHtmlStyleSection(null);
+                      }
                       setActiveTab(t.id);
                     }}
                     accessibilityLabel={t?.label ?? t.id}
-                    style={{
-                      height: 44,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: active ? meta.color : "transparent",
-                      backgroundColor: active ? tintBg : "transparent",
-                    }}
-                    className="flex-1 items-center justify-center gap-0.5 mx-0.5 active:opacity-70"
-                  >
-                    <TabIcon size={16} color={meta.color} />
+                      style={{
+                        height: 44,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: active ? meta.color : "transparent",
+                        backgroundColor: active ? tintBg : "transparent",
+                        ...(t.id === "animations" && active
+                          ? { boxShadow: "0 0 14px rgba(34,211,238,0.4)" }
+                          : {}),
+                      }}
+                      className="flex-1 items-center justify-center gap-0.5 mx-0.5 active:opacity-70"
+                    >
+                      <span
+                        style={
+                          t.id === "animations"
+                            ? {
+                                display: "inline-flex",
+                                filter: "drop-shadow(0 0 6px rgba(34,211,238,0.85))",
+                              }
+                            : { display: "inline-flex" }
+                        }
+                      >
+                        <TabIcon size={16} color={meta.color} />
+                      </span>
                     <Text
                       numberOfLines={1}
                       style={{
@@ -3015,7 +3213,7 @@ function EditorWorkspace() {
         <input
           ref={uploadInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/avif"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif"
           style={{ display: "none" }}
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -3082,15 +3280,32 @@ function EditorWorkspace() {
           <View className="w-full max-w-lg h-[560px] max-h-[85vh] rounded-2xl bg-[#0A0A0A] border border-[#262626] overflow-hidden shadow-2xl">
             <View className="flex-row items-center justify-between border-b border-[#262626] px-4 py-3">
               <Text className="text-sm font-black text-[#FFFFFF]">
-                Select Asset
+                {assetPickerMode === "replace-image" ? "Replace Image" : "Select or Upload Asset"}
               </Text>
-              <Pressable
-                onPress={() => setAssetPickerMode(null)}
-                className="min-h-[44px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl bg-[#121212] border border-[#262626]"
-              >
-                <X size={13} color="#FFFFFF" />
-                <Text className="text-xs font-bold text-[#FFFFFF]">Close</Text>
-              </Pressable>
+              <View className="flex-row items-center gap-2">
+                <Pressable
+                  onPress={() => {
+                    nextHtmlUploadModeRef.current =
+                      assetPickerMode === "replace-image" ? "replace-image" : "insert";
+                    uploadInputRef.current?.click();
+                  }}
+                  className="min-h-[38px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl bg-[#38BDF8]"
+                >
+                  <Upload size={13} color="#000000" />
+                  <Text className="text-xs font-extrabold text-[#000000]">Upload Photo</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    nextHtmlTargetEidRef.current = null;
+                    nextHtmlUploadModeRef.current = null;
+                    setAssetPickerMode(null);
+                  }}
+                  className="min-h-[38px] px-3 flex-row items-center gap-1.5 justify-center rounded-xl bg-[#121212] border border-[#262626]"
+                >
+                  <X size={13} color="#FFFFFF" />
+                  <Text className="text-xs font-bold text-[#FFFFFF]">Close</Text>
+                </Pressable>
+              </View>
             </View>
             <Suspense fallback={null}>
               <LazyAssetsPanel
@@ -3120,12 +3335,15 @@ function EditorWorkspace() {
             onCancel={() => setPendingUploadFile(null)}
             onUploaded={(asset, summary) => {
               setPendingUploadFile(null);
+              const overrideMode = nextHtmlUploadModeRef.current;
+              nextHtmlUploadModeRef.current = null;
               const uploadMode: AssetPickerMode =
-                htmlMode &&
+                overrideMode ||
+                (htmlMode &&
                 selectedHtmlElement &&
                 (selectedHtmlElement.isImage || selectedHtmlElement.bgImageUrl)
                   ? "replace-image"
-                  : "insert";
+                  : "insert");
               handleAssetPicked(asset, uploadMode);
               showToast(summary);
               void saveDraft();

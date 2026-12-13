@@ -10,7 +10,18 @@ import {
   readEditableTextWithNewlines,
   writeEditableTextWithNewlines,
   type HtmlElementMutation,
+  type SelectedHtmlElementInfo,
 } from "@/lib/siteEditor/htmlBridge";
+import {
+  applyLightroomToDocument,
+  applyLightroomToDomElement,
+  parseLightroomJson,
+} from "@/lib/siteEditor/lightroomEngine";
+import {
+  parseAnimationConfig,
+  playAnimationOnDomElement,
+  stopAnimationOnDomElement,
+} from "@/lib/siteEditor/animationRegistry";
 import {
   ChevronDown,
   ChevronUp,
@@ -110,14 +121,39 @@ function findDeepestSelectableAtPoint(
 }
 
 function applyMutationToLiveDomElement(
+  doc: Document,
   liveEl: HTMLElement,
-  mut: HtmlElementMutation
+  mut: HtmlElementMutation,
+  bypassLr = false
 ): void {
-  if (mut.type === "set-text") {
+  if (mut.type === "set-lr") {
+    if (mut.lrRaw) liveEl.setAttribute("data-alif-lr", mut.lrRaw);
+    else liveEl.removeAttribute("data-alif-lr");
+    applyLightroomToDomElement(doc, liveEl, parseLightroomJson(mut.lrRaw), bypassLr);
+  } else if (mut.type === "set-anim") {
+    const kept = Array.from(liveEl.classList).filter(
+      (c) => !c.startsWith("alif-anim") && !c.startsWith("alif-trig--")
+    );
+    liveEl.className = kept.join(" ");
+    if (mut.animRaw) {
+      liveEl.setAttribute("data-alif-anim", mut.animRaw);
+      const cfg = parseAnimationConfig(mut.animRaw);
+      if (cfg) {
+        liveEl.classList.add("alif-anim", `alif-anim--${cfg.id}`, `alif-trig--${cfg.trigger}`);
+        playAnimationOnDomElement(doc, liveEl, cfg);
+      }
+    } else {
+      liveEl.removeAttribute("data-alif-anim");
+      stopAnimationOnDomElement(liveEl);
+    }
+  } else if (mut.type === "set-text") {
     writeEditableTextWithNewlines(liveEl, mut.text);
   } else if (mut.type === "set-image") {
     if (liveEl.tagName.toUpperCase() === "IMG") {
       liveEl.setAttribute("src", mut.src);
+      if (liveEl.id === "portrait-bg") {
+        liveEl.setAttribute("data-alif-custom-src", mut.src);
+      }
       if (mut.alt !== undefined) liveEl.setAttribute("alt", mut.alt);
       liveEl.removeAttribute("hidden");
     } else {
@@ -143,9 +179,58 @@ function applyMutationToLiveDomElement(
       liveEl.setAttribute("alt", mut.alt);
     }
     if (mut.hidden !== undefined) {
+      if (liveEl.id === "portrait-bg") {
+        if (mut.hidden) liveEl.setAttribute("data-alif-hidden", "true");
+        else liveEl.removeAttribute("data-alif-hidden");
+      }
       liveEl.style.display = mut.hidden ? "none" : "";
     }
   }
+}
+
+function buildSkySelectionInfo(
+  eid: "sky:birds" | "sky:clouds",
+  doc: Document
+): SelectedHtmlElementInfo {
+  const backdrop = doc.getElementById("scene-backdrop");
+  const isBirds = eid === "sky:birds";
+  const lrRaw = backdrop?.getAttribute(isBirds ? "data-alif-lr-birds" : "data-alif-lr-clouds") || "";
+  const locked = backdrop?.getAttribute(isBirds ? "data-alif-lock-birds" : "data-alif-lock-clouds") === "true";
+  return {
+    eid,
+    tagName: isBirds ? "CANVAS" : "DIV",
+    idAttr: isBirds ? "birds-canvas" : "clouds-canvas",
+    className: "",
+    label: isBirds ? "Birds Animation • CANVAS" : "Clouds Animation • CANVAS",
+    text: "",
+    hasElementChildren: false,
+    isTextEditable: false,
+    isImage: false,
+    isProtected: true,
+    locked,
+    canMoveUp: false,
+    canMoveDown: false,
+    lrRaw,
+    formatBadge: "CANVAS",
+    inlineStyle: {},
+    computedStyle: {
+      color: "#ffffff",
+      backgroundColor: "transparent",
+      fontFamily: "Poppins, sans-serif",
+      fontSize: "16px",
+      fontWeight: "400",
+      fontStyle: "normal",
+      textDecoration: "none",
+      textTransform: "none",
+      textAlign: "left",
+      letterSpacing: "0px",
+      lineHeight: "1.4",
+      borderRadius: "0px",
+      padding: "0px",
+      opacity: "1",
+      mixBlendMode: "normal",
+    },
+  };
 }
 
 function parseTranslateXY(transform: string | undefined): { x: number; y: number } {
@@ -177,6 +262,10 @@ export function HtmlPageStage({
   const mutateSelectedHtmlElement = useEditorStore((s) => s.mutateSelectedHtmlElement);
   const htmlEditTextNonce = useEditorStore((s) => s.htmlEditTextNonce);
   const htmlScrollToEidRequest = useEditorStore((s) => s.htmlScrollToEidRequest);
+  const lrBypassCompare = useEditorStore((s) => s.lrBypassCompare);
+  const htmlAnimMotionBoxActive = useEditorStore((s) => s.htmlAnimMotionBoxActive);
+  const htmlAnimPreviewRequest = useEditorStore((s) => s.htmlAnimPreviewRequest);
+  const setHtmlLayerThumbnails = useEditorStore((s) => s.setHtmlLayerThumbnails);
   const lastHtmlMutation = useEditorStore((s) => s.lastHtmlMutation);
   const viewportWidth = useEditorStore((s) => s.viewportWidth);
   const viewportHeight = useEditorStore((s) => s.viewportHeight);
@@ -187,6 +276,8 @@ export function HtmlPageStage({
   const [activeStageStop, setActiveStageStop] = useState<number>(1);
   const [inlineEditingEid, setInlineEditingEid] = useState<string | null>(null);
   const [selectionRect, setSelectionRect] = useState<BoxRect | null>(null);
+  const [animPreviewActive, setAnimPreviewActive] = useState(false);
+  const animPreviewTimerRef = useRef<number | null>(null);
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [linkHrefDraft, setLinkHrefDraft] = useState("");
   const [linkBlankDraft, setLinkBlankDraft] = useState(false);
@@ -250,6 +341,59 @@ export function HtmlPageStage({
     });
   }, [previewMode, zoom]);
 
+  // Apply Hold-to-Compare Lightroom bypass live without reloading
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc) return;
+    applyLightroomToDocument(doc, lrBypassCompare);
+  }, [lrBypassCompare]);
+
+  // Execute live element or full-stage animation preview requests
+  useEffect(() => {
+    if (!htmlAnimPreviewRequest) return;
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc) return;
+
+    if (animPreviewTimerRef.current) {
+      window.clearTimeout(animPreviewTimerRef.current);
+    }
+    setAnimPreviewActive(true);
+
+    if (htmlAnimPreviewRequest.eid === "all") {
+      const animated = doc.querySelectorAll("[data-alif-anim]");
+      let maxMs = 1500;
+      animated.forEach((node, idx) => {
+        const el = node as HTMLElement;
+        const cfg = parseAnimationConfig(el.getAttribute("data-alif-anim"));
+        if (cfg) {
+          const itemCfg = { ...cfg, delay: Number((cfg.delay + idx * 0.08).toFixed(2)) };
+          playAnimationOnDomElement(doc, el, itemCfg);
+          maxMs = Math.max(maxMs, Math.round((itemCfg.duration + itemCfg.delay) * 1000) + 400);
+        }
+      });
+      animPreviewTimerRef.current = window.setTimeout(() => setAnimPreviewActive(false), Math.min(5500, maxMs));
+      return;
+    }
+
+    const targetEl = doc.querySelector(
+      `[data-alif-eid="${htmlAnimPreviewRequest.eid}"]`
+    ) as HTMLElement | null;
+    if (!targetEl) {
+      setAnimPreviewActive(false);
+      return;
+    }
+    const cfg = parseAnimationConfig(
+      htmlAnimPreviewRequest.animRaw || targetEl.getAttribute("data-alif-anim")
+    );
+    if (cfg) {
+      playAnimationOnDomElement(doc, targetEl, cfg);
+      const ms = Math.min(5500, Math.round((cfg.duration + cfg.delay) * 1000) + 450);
+      animPreviewTimerRef.current = window.setTimeout(() => setAnimPreviewActive(false), ms);
+    } else {
+      setAnimPreviewActive(false);
+    }
+  }, [htmlAnimPreviewRequest]);
+
   // Refresh srcDoc only when HTML changes externally (page switch, undo/redo, structural mutation, previewMode)
   useEffect(() => {
     if (!htmlContent) return;
@@ -274,13 +418,44 @@ export function HtmlPageStage({
     ) {
       const iDoc = iframeRef.current.contentDocument;
       const iWin = iframeRef.current.contentWindow;
+      const mutEid = lastHtmlMutation.eid;
+      if (mutEid === "sky:birds" || mutEid === "sky:clouds") {
+        const backdrop = iDoc.getElementById("scene-backdrop");
+        const skyEl = iDoc.getElementById(
+          mutEid === "sky:birds" ? "birds-canvas" : "clouds-canvas"
+        ) as HTMLElement | null;
+        if (backdrop && lastHtmlMutation.mutation.type === "set-lr") {
+          const attr = mutEid === "sky:birds" ? "data-alif-lr-birds" : "data-alif-lr-clouds";
+          if (lastHtmlMutation.mutation.lrRaw) backdrop.setAttribute(attr, lastHtmlMutation.mutation.lrRaw);
+          else backdrop.removeAttribute(attr);
+          if (skyEl) {
+            applyLightroomToDomElement(
+              iDoc,
+              skyEl,
+              parseLightroomJson(lastHtmlMutation.mutation.lrRaw),
+              lrBypassCompare
+            );
+          }
+        } else if (backdrop && lastHtmlMutation.mutation.type === "set-attr") {
+          if (lastHtmlMutation.mutation.hidden !== undefined && skyEl) {
+            skyEl.style.display = lastHtmlMutation.mutation.hidden ? "none" : "";
+          }
+        }
+        liveSyncedHtmlRef.current = htmlContent;
+        if (useEditorStore.getState().selectedHtmlElement?.eid === mutEid) {
+          selectHtmlElement(buildSkySelectionInfo(mutEid, iDoc));
+        }
+        return;
+      }
       const liveEl = iDoc.querySelector(
-        `[data-alif-eid="${lastHtmlMutation.eid}"]`
+        `[data-alif-eid="${mutEid}"]`
       ) as HTMLElement | null;
       if (liveEl) {
-        applyMutationToLiveDomElement(liveEl, lastHtmlMutation.mutation);
+        applyMutationToLiveDomElement(iDoc, liveEl, lastHtmlMutation.mutation, lrBypassCompare);
         liveSyncedHtmlRef.current = htmlContent;
-        selectHtmlElement(extractElementInfoFromDom(liveEl, iWin));
+        if (useEditorStore.getState().selectedHtmlElement?.eid === mutEid) {
+          selectHtmlElement(extractElementInfoFromDom(liveEl, iWin));
+        }
         requestAnimationFrame(measureSelectedBox);
         return;
       }
@@ -322,8 +497,8 @@ export function HtmlPageStage({
       const iframeWin = iframeRef.current?.contentWindow;
       const liveEl = iframeDoc?.querySelector(`[data-alif-eid="${eid}"]`) as HTMLElement | null;
 
-      if (!result.structural && liveEl && iframeWin) {
-        applyMutationToLiveDomElement(liveEl, mutation);
+      if (!result.structural && liveEl && iframeWin && iframeDoc) {
+        applyMutationToLiveDomElement(iframeDoc, liveEl, mutation, lrBypassCompare);
         liveSyncedHtmlRef.current = result.html;
         const nextInfo = extractElementInfoFromDom(liveEl, iframeWin);
         commitHtml(label, result.html, nextInfo, coalesceKey);
@@ -452,8 +627,21 @@ export function HtmlPageStage({
     const doc = iframeRef.current?.contentDocument;
     const win = iframeRef.current?.contentWindow;
     if (!doc || !win) return;
+    if (htmlScrollToEidRequest.eid === "sky:birds" || htmlScrollToEidRequest.eid === "sky:clouds") {
+      win.scrollTo({ top: 0, behavior: "smooth" });
+      setActiveStageStop(1);
+      selectHtmlElement(buildSkySelectionInfo(htmlScrollToEidRequest.eid, doc));
+      return;
+    }
     const el = doc.querySelector(`[data-alif-eid="${htmlScrollToEidRequest.eid}"]`) as HTMLElement | null;
     if (!el) return;
+
+    if (el.id === "portrait-bg" || el.id === "scene-canvas" || el.classList.contains("alif-adj-layer")) {
+      win.scrollTo({ top: 0, behavior: "smooth" });
+      selectHtmlElement(extractElementInfoFromDom(el, win));
+      setTimeout(measureSelectedBox, 260);
+      return;
+    }
 
     const stageParent = el.closest(".stage[data-stage]") as HTMLElement | null;
     if (stageParent) {
@@ -480,18 +668,74 @@ export function HtmlPageStage({
     const win = iframe?.contentWindow;
     if (!doc || !win) return;
 
-    // Ensure dynamically injected footer nodes on subpages get clickable markers too
-    const ensureDynamicFooterMarkers = () => {
+    // Ensure dynamically injected footer nodes on subpages get clickable markers,
+    // apply Lightroom grading, and capture live canvas/background thumbnails
+    const syncRuntimeSkyAndThumbs = () => {
       const host = doc.getElementById("site-footer");
-      if (!host) return;
-      const footerNodes = host.querySelectorAll("*");
-      footerNodes.forEach((node) => {
-        if (!node.hasAttribute("data-alif-eid")) {
-          node.setAttribute("data-alif-dyn-footer", "1");
+      if (host) {
+        const footerNodes = host.querySelectorAll("*");
+        footerNodes.forEach((node) => {
+          if (!node.hasAttribute("data-alif-eid")) {
+            node.setAttribute("data-alif-dyn-footer", "1");
+          }
+        });
+      }
+
+      const backdrop = doc.getElementById("scene-backdrop");
+      const birdsEl = doc.getElementById("birds-canvas") as HTMLCanvasElement | null;
+      const cloudsEl = doc.getElementById("clouds-canvas") as HTMLElement | null;
+      if (backdrop) {
+        if (birdsEl) {
+          birdsEl.style.display =
+            backdrop.getAttribute("data-alif-hide-birds") === "true" ? "none" : "block";
         }
-      });
+        if (cloudsEl) {
+          cloudsEl.style.display =
+            backdrop.getAttribute("data-alif-hide-clouds") === "true" ? "none" : "block";
+        }
+        const portraitEl = doc.getElementById("portrait-bg") as HTMLImageElement | null;
+        if (portraitEl && backdrop.querySelector("#portrait-bg")?.getAttribute("data-alif-hidden") === "true") {
+          portraitEl.style.display = "none";
+        }
+      }
+
+      applyLightroomToDocument(doc, useEditorStore.getState().lrBypassCompare);
+
+      const nextThumbs: Record<string, string> = {};
+      const snapCanvas = (c: HTMLCanvasElement | null, key: string) => {
+        if (!c || c.width === 0 || c.height === 0) return;
+        try {
+          const tmp = doc.createElement("canvas");
+          tmp.width = 112;
+          tmp.height = 80;
+          const tctx = tmp.getContext("2d");
+          if (!tctx) return;
+          tctx.drawImage(c, 0, 0, 112, 80);
+          nextThumbs[key] = tmp.toDataURL("image/png");
+        } catch {
+          // Ignore tainted canvas
+        }
+      };
+      const sceneCanvas = doc.getElementById("scene-canvas") as HTMLCanvasElement | null;
+      const sceneEid = sceneCanvas?.getAttribute("data-alif-eid");
+      if (sceneCanvas && sceneEid) snapCanvas(sceneCanvas, sceneEid);
+      if (birdsEl) snapCanvas(birdsEl, "sky:birds");
+
+      const portraitBg = doc.getElementById("portrait-bg") as HTMLImageElement | null;
+      const portraitEid = portraitBg?.getAttribute("data-alif-eid");
+      if (portraitBg && portraitEid) {
+        nextThumbs[portraitEid] =
+          portraitBg.getAttribute("data-alif-custom-src") ||
+          portraitBg.currentSrc ||
+          portraitBg.getAttribute("src") ||
+          `${originUrl}/assets/scroll_background_1620_mobile_nobirds.webp`;
+      }
+      if (Object.keys(nextThumbs).length > 0) {
+        setHtmlLayerThumbnails(nextThumbs);
+      }
     };
-    const dynTimer = setTimeout(ensureDynamicFooterMarkers, 280);
+    const dynTimer = setTimeout(syncRuntimeSkyAndThumbs, 320);
+    const lateThumbTimer = setTimeout(syncRuntimeSkyAndThumbs, 1100);
 
     if (pendingScrollTopRef.current > 0) {
       const targetY = pendingScrollTopRef.current;
@@ -520,6 +764,7 @@ export function HtmlPageStage({
     if (previewMode) {
       cleanupListenersRef.current = () => {
         clearTimeout(dynTimer);
+        clearTimeout(lateThumbTimer);
         win.removeEventListener("scroll", onScrollTrack);
         win.removeEventListener("resize", measureSelectedBox);
       };
@@ -610,6 +855,7 @@ export function HtmlPageStage({
 
     cleanupListenersRef.current = () => {
       clearTimeout(dynTimer);
+      clearTimeout(lateThumbTimer);
       win.removeEventListener("scroll", onScrollTrack);
       win.removeEventListener("resize", measureSelectedBox);
       doc.removeEventListener("mousemove", onMouseMove, true);
@@ -622,8 +868,10 @@ export function HtmlPageStage({
     isHomeScrollPage,
     measureSelectedBox,
     onOpenReplaceImage,
+    originUrl,
     previewMode,
     selectHtmlElement,
+    setHtmlLayerThumbnails,
   ]);
 
   useEffect(() => {
@@ -1041,13 +1289,57 @@ export function HtmlPageStage({
                 top: selectionRect.top,
                 width: selectionRect.width,
                 height: selectionRect.height,
-                border: `2px solid ${selectedHtmlElement.locked ? "#F59E0B" : "#38BDF8"}`,
+                border:
+                  animPreviewActive || htmlAnimMotionBoxActive
+                    ? "2px dashed #22D3EE"
+                    : `2px solid ${selectedHtmlElement.locked ? "#F59E0B" : "#38BDF8"}`,
+                boxShadow:
+                  animPreviewActive || htmlAnimMotionBoxActive
+                    ? "0 0 18px rgba(34,211,238,0.45)"
+                    : undefined,
                 borderRadius: 4,
                 pointerEvents: "none",
                 boxSizing: "border-box",
                 zIndex: 20,
               }}
             >
+              {/* Cyan Motion Trail Preview Streaks when Animations active/previewing */}
+              {(animPreviewActive || htmlAnimMotionBoxActive) && (
+                <>
+                  <svg
+                    width={28}
+                    height={Math.max(24, Math.min(60, selectionRect.height))}
+                    viewBox="0 0 28 40"
+                    style={{
+                      position: "absolute",
+                      left: -30,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <line x1="2" y1="10" x2="24" y2="10" stroke="#22D3EE" strokeWidth="2" strokeLinecap="round" strokeDasharray="5 3" opacity="0.75" />
+                    <line x1="8" y1="20" x2="25" y2="20" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" opacity="0.9" />
+                    <line x1="4" y1="30" x2="24" y2="30" stroke="#22D3EE" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" opacity="0.6" />
+                  </svg>
+                  <div
+                    style={{
+                      position: "absolute",
+                      bottom: -18,
+                      right: 0,
+                      padding: "1px 6px",
+                      borderRadius: 5,
+                      backgroundColor: "#22D3EE",
+                      color: "#061018",
+                      fontSize: 9,
+                      fontWeight: 900,
+                      letterSpacing: 0.4,
+                    }}
+                  >
+                    {selectedHtmlElement.animRaw ? "ANIMATED" : "MOTION"}
+                  </div>
+                </>
+              )}
               {!selectedHtmlElement.locked && !selectedHtmlElement.isProtected && (
                 <>
                   {/* Top Move Handle */}

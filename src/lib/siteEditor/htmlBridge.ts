@@ -56,6 +56,9 @@ export interface SelectedHtmlElementInfo {
   bgImageUrl?: string;
   href?: string;
   target?: string;
+  lrRaw?: string;
+  animRaw?: string;
+  formatBadge?: string;
   inlineStyle: HtmlElementStyleState;
   computedStyle: Required<
     Pick<
@@ -79,6 +82,15 @@ export interface SelectedHtmlElementInfo {
   >;
 }
 
+export type HtmlVisualLayerType =
+  | "bg"
+  | "sky"
+  | "image"
+  | "adj"
+  | "card"
+  | "text"
+  | "other";
+
 export interface HtmlLayerNode {
   eid: string;
   tagName: string;
@@ -92,6 +104,11 @@ export interface HtmlLayerNode {
   hidden: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  layerType: HtmlVisualLayerType;
+  formatBadge: string;
+  thumbSrc?: string;
+  swatchColor?: string;
+  hasLightroom: boolean;
 }
 
 export type HtmlInsertPreset =
@@ -119,6 +136,10 @@ export type HtmlElementMutation =
       hidden?: boolean;
       locked?: boolean;
     }
+  | { type: "set-lr"; lrRaw: string }
+  | { type: "set-anim"; animRaw: string; cssClass?: string }
+  | { type: "add-adj-layer"; lrRaw?: string; scope?: "page" | "layer" }
+  | { type: "move-order"; targetEid: string; position: "before" | "after" }
   | { type: "move-sibling"; direction: "up" | "down" }
   | { type: "duplicate" }
   | { type: "delete" }
@@ -156,7 +177,7 @@ export interface HtmlPageMetaModel {
   bodyBg: string;
 }
 
-const SKIP_WALK_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG"]);
+const SKIP_WALK_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
 const PROTECTED_IDS = new Set([
   "scene-backdrop",
   "scene-canvas",
@@ -182,7 +203,9 @@ function collectEditableWalkElements(doc: Document): Element[] {
   const visit = (node: Element) => {
     const tag = node.tagName.toUpperCase();
     if (SKIP_WALK_TAGS.has(tag)) return;
+    if (node.hasAttribute("data-alif-editor-ui") || node.hasAttribute("data-alif-lr-svg")) return;
     out.push(node);
+    if (tag === "SVG") return; // treat inline <svg> as a single visual leaf
     for (let i = 0; i < node.children.length; i++) {
       visit(node.children[i]);
     }
@@ -201,14 +224,54 @@ function parseCleanHtml(cleanHtml: string): Document {
 
 function serializeHtmlDocument(doc: Document): string {
   // Strip all temporary editor attributes & overlays before serialization,
-  // while preserving scripts, stylesheets, canvas, and portrait sky layers.
-  doc.querySelectorAll("[data-alif-editor-base], [data-alif-editor-ui]").forEach((n) => n.remove());
-  doc.querySelectorAll("[data-alif-eid], [data-alif-selected], [data-alif-hover], [contenteditable]").forEach((el) => {
-    el.removeAttribute("data-alif-eid");
-    el.removeAttribute("data-alif-selected");
-    el.removeAttribute("data-alif-hover");
-    el.removeAttribute("contenteditable");
+  // while preserving scripts, stylesheets, canvas, portrait sky layers, and data-alif-lr.
+  // Restore any temporary editor animation wrappers & strip runtime preview style nodes
+  doc.querySelectorAll("[data-alif-anim-orig-html]").forEach((el) => {
+    const origHtml = el.getAttribute("data-alif-anim-orig-html");
+    if (origHtml !== null) el.innerHTML = origHtml;
+    el.removeAttribute("data-alif-anim-orig-html");
   });
+  doc.querySelectorAll("[data-alif-editor-base], [data-alif-editor-ui], [data-alif-lr-svg], #alif-anim-styles").forEach((n) => n.remove());
+  doc
+    .querySelectorAll(
+      "[data-alif-eid], [data-alif-selected], [data-alif-hover], [data-alif-lr-fid], [data-alif-anim-bound], [contenteditable]"
+    )
+    .forEach((el) => {
+      el.removeAttribute("data-alif-eid");
+      el.removeAttribute("data-alif-selected");
+      el.removeAttribute("data-alif-hover");
+      el.removeAttribute("data-alif-lr-fid");
+      el.removeAttribute("data-alif-anim-bound");
+      el.removeAttribute("contenteditable");
+      el.classList?.remove("alif-anim-play", "alif-anim-wait");
+    });
+
+  // Auto-link js/animation-runtime.js into <head> whenever any element carries data-alif-anim
+  const hasAnim = Boolean(doc.querySelector("[data-alif-anim]"));
+  const existingAnimRuntime = doc.querySelector('script[src*="animation-runtime.js"]');
+  if (hasAnim && !existingAnimRuntime && doc.head) {
+    const s = doc.createElement("script");
+    s.setAttribute("src", "js/animation-runtime.js");
+    s.setAttribute("defer", "");
+    doc.head.appendChild(s);
+  } else if (!hasAnim && existingAnimRuntime) {
+    existingAnimRuntime.remove();
+  }
+
+  // Auto-link js/lightroom-runtime.js whenever any element carries data-alif-lr
+  const hasLr = Boolean(
+    doc.querySelector("[data-alif-lr], [data-alif-lr-birds], [data-alif-lr-clouds], .alif-adj-layer")
+  );
+  const existingRuntime = doc.querySelector('script[src*="lightroom-runtime.js"]');
+  if (hasLr && !existingRuntime && doc.body) {
+    const s = doc.createElement("script");
+    s.setAttribute("src", "js/lightroom-runtime.js");
+    s.setAttribute("defer", "");
+    doc.body.appendChild(s);
+  } else if (!hasLr && existingRuntime) {
+    existingRuntime.remove();
+  }
+
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }
 
@@ -284,8 +347,32 @@ export function writeEditableTextWithNewlines(el: Element, text: string): void {
   }
 }
 
+function inferFormatBadgeFromUrl(url: string | undefined | null, fallback = "IMG"): string {
+  if (!url) return fallback;
+  const clean = url.split("?")[0].split("#")[0].toLowerCase();
+  if (clean.endsWith(".webp")) return "WEBP";
+  if (clean.endsWith(".png")) return "PNG";
+  if (clean.endsWith(".jpg") || clean.endsWith(".jpeg")) return "JPG";
+  if (clean.endsWith(".svg")) return "SVG";
+  if (clean.endsWith(".gif")) return "GIF";
+  if (clean.endsWith(".avif")) return "AVIF";
+  if (url.startsWith("data:image/png")) return "PNG";
+  if (url.startsWith("data:image/webp")) return "WEBP";
+  if (url.startsWith("data:image/jpeg")) return "JPG";
+  if (url.startsWith("data:image/svg")) return "SVG";
+  return fallback;
+}
+
 export function buildElementLabel(el: Element): string {
   const tag = el.tagName.toLowerCase();
+  if (el.id === "scene-canvas") return "3D Scroll Canvas";
+  if (el.id === "portrait-bg") {
+    const src = el.getAttribute("data-alif-custom-src") || el.getAttribute("src") || "assets/scroll_background_1620_mobile_nobirds.webp";
+    return `Background Scene • ${inferFormatBadgeFromUrl(src, "WEBP")}`;
+  }
+  if (el.id === "birds-canvas") return "Birds Animation • CANVAS";
+  if (el.id === "clouds-canvas") return "Clouds Animation • CANVAS";
+  if (el.classList.contains("alif-adj-layer")) return "Adjustment Layer • LR";
   if (el.classList.contains("plain-top-header") || el.classList.contains("site-nav")) {
     return "Navbar";
   }
@@ -304,6 +391,13 @@ export function buildElementLabel(el: Element): string {
     return "Footer Card";
   }
   if (el.classList.contains("plain-cta")) return `Button: ${(el.textContent || "").trim().slice(0, 18) || "CTA"}`;
+  if (tag === "img") {
+    const alt = (el.getAttribute("alt") || "").trim();
+    const src = el.getAttribute("src") || "";
+    const fname = src.split("/").pop()?.split("?")[0] || "Image";
+    return alt || fname;
+  }
+  if (tag === "svg") return "Vector Icon • SVG";
   const id = el.id ? `#${el.id}` : "";
   const firstClass = Array.from(el.classList).find((c) => !c.startsWith("alif-editor"));
   const cls = firstClass ? `.${firstClass}` : "";
@@ -311,6 +405,16 @@ export function buildElementLabel(el: Element): string {
 }
 
 function resolveSemanticGroup(el: Element): string {
+  if (
+    el.id === "scene-backdrop" ||
+    el.id === "scene-canvas" ||
+    el.id === "portrait-bg" ||
+    el.id === "birds-canvas" ||
+    el.id === "clouds-canvas" ||
+    el.classList.contains("alif-adj-layer")
+  ) {
+    return "Background & Sky";
+  }
   if (el.closest("header.plain-top-header, header.site-nav")) return "Navbar";
   if (el.closest("#home, .stage-hero")) return "Hero Stage";
   if (el.closest("#about")) return "About Stage";
@@ -336,7 +440,27 @@ export function extractElementInfoFromDom(
   const computed = win.getComputedStyle(el);
   const bgImg = computed.backgroundImage;
   const bgUrlMatch = bgImg && bgImg !== "none" ? /url\(["']?([^"')]+)["']?\)/.exec(bgImg) : null;
-  const isImage = tagName === "IMG";
+  const isImage = tagName === "IMG" || tagName === "SVG";
+  const effectiveImgSrc =
+    el.id === "portrait-bg"
+      ? el.getAttribute("data-alif-custom-src") ||
+        el.getAttribute("src") ||
+        "assets/scroll_background_1620_mobile_nobirds.webp"
+      : tagName === "IMG"
+      ? el.getAttribute("src") || (el as HTMLImageElement).src || ""
+      : undefined;
+  const formatBadge =
+    el.id === "scene-canvas" || el.id === "birds-canvas" || el.id === "clouds-canvas"
+      ? "CANVAS"
+      : el.classList.contains("alif-adj-layer")
+      ? "ADJ"
+      : tagName === "SVG"
+      ? "SVG"
+      : effectiveImgSrc
+      ? inferFormatBadgeFromUrl(effectiveImgSrc, "IMG")
+      : bgUrlMatch
+      ? inferFormatBadgeFromUrl(bgUrlMatch[1], "BG")
+      : "EL";
   const hasOnlyBr =
     el.children.length === 0 ||
     Array.from(el.children).every((c) => c.tagName === "BR");
@@ -346,6 +470,7 @@ export function extractElementInfoFromDom(
     tagName !== "INPUT" &&
     tagName !== "SELECT" &&
     tagName !== "CANVAS" &&
+    !el.classList.contains("alif-adj-layer") &&
     (hasOnlyBr || Boolean(text));
   const siblings = getReorderableSiblings(el);
   const sibIdx = siblings.indexOf(el);
@@ -365,11 +490,14 @@ export function extractElementInfoFromDom(
     locked: el.getAttribute("data-alif-locked") === "true",
     canMoveUp: !protectedEl && sibIdx > 0,
     canMoveDown: !protectedEl && sibIdx >= 0 && sibIdx < siblings.length - 1,
-    imgSrc: isImage ? el.getAttribute("src") || (el as HTMLImageElement).src || "" : undefined,
-    imgAlt: isImage ? el.getAttribute("alt") || "" : undefined,
+    imgSrc: effectiveImgSrc,
+    imgAlt: tagName === "IMG" ? el.getAttribute("alt") || "" : undefined,
     bgImageUrl: bgUrlMatch ? bgUrlMatch[1] : undefined,
     href: tagName === "A" ? el.getAttribute("href") || "" : undefined,
     target: tagName === "A" ? el.getAttribute("target") || "" : undefined,
+    lrRaw: el.getAttribute("data-alif-lr") || "",
+    animRaw: el.getAttribute("data-alif-anim") || "",
+    formatBadge,
     inlineStyle: {
       color: htmlEl.style?.color || undefined,
       backgroundColor: htmlEl.style?.backgroundColor || undefined,
@@ -484,9 +612,7 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
   elements.forEach((el, idx) => {
     const tagName = el.tagName.toUpperCase();
     if (tagName === "BR" || tagName === "HR" || tagName === "OPTION") return;
-    if (el.id === "scene-backdrop" || el.id === "scene-canvas" || el.id === "portrait-bg") {
-      return;
-    }
+    if (el.id === "scene-backdrop") return;
 
     let depth = 0;
     let cur: Element | null = el.parentElement;
@@ -495,11 +621,68 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
       cur = cur.parentElement;
     }
 
+    const htmlEl = el as HTMLElement;
     const rawText = readEditableTextWithNewlines(el);
-    const previewText =
-      tagName === "IMG"
-        ? el.getAttribute("alt") || el.getAttribute("src") || "Image"
-        : rawText.slice(0, 46);
+    const bgImgCss = htmlEl.style?.backgroundImage || "";
+    const bgMatch = bgImgCss && bgImgCss !== "none" ? /url\(["']?([^"')]+)["']?\)/.exec(bgImgCss) : null;
+    const isPortraitBg = el.id === "portrait-bg";
+    const isSceneCanvas = el.id === "scene-canvas";
+    const isAdjLayer = el.classList.contains("alif-adj-layer");
+    const isSvg = tagName === "SVG";
+    const isImg = tagName === "IMG";
+    const isCard =
+      el.classList.contains("fest-glass-card") ||
+      el.classList.contains("fest-glass-section") ||
+      el.classList.contains("about-card") ||
+      el.classList.contains("program-card") ||
+      el.classList.contains("countdown-box") ||
+      el.classList.contains("contact-glass-card") ||
+      el.classList.contains("site-footer-card") ||
+      el.classList.contains("plain-cta") ||
+      tagName === "BUTTON";
+
+    const portraitSrc = isPortraitBg
+      ? el.getAttribute("data-alif-custom-src") ||
+        el.getAttribute("src") ||
+        "assets/scroll_background_1620_mobile_nobirds.webp"
+      : undefined;
+    const thumbSrc =
+      portraitSrc ||
+      (isImg ? el.getAttribute("src") || undefined : undefined) ||
+      (bgMatch ? bgMatch[1] : undefined);
+
+    let layerType: HtmlVisualLayerType = "other";
+    let formatBadge = tagName;
+    if (isPortraitBg || isSceneCanvas) {
+      layerType = "bg";
+      formatBadge = isSceneCanvas ? "CANVAS" : inferFormatBadgeFromUrl(portraitSrc, "WEBP");
+    } else if (isAdjLayer) {
+      layerType = "adj";
+      formatBadge = "ADJ";
+    } else if (isImg || isSvg || bgMatch) {
+      layerType = "image";
+      formatBadge = isSvg
+        ? "SVG"
+        : inferFormatBadgeFromUrl(thumbSrc, bgMatch ? "BG" : "IMG");
+    } else if (isCard) {
+      layerType = "card";
+      formatBadge = tagName === "BUTTON" || el.classList.contains("plain-cta") ? "BTN" : "CARD";
+    } else if (/^H[1-6]$/.test(tagName) || tagName === "P" || tagName === "A" || tagName === "SPAN") {
+      layerType = "text";
+      formatBadge = "TEXT";
+    }
+
+    const previewText = isPortraitBg
+      ? portraitSrc || "Portrait Scenery"
+      : isSceneCanvas
+      ? "Animated Scroll Frames"
+      : isAdjLayer
+      ? el.getAttribute("data-alif-lr")?.includes('"scope":"page"')
+        ? "Whole Page Grade"
+        : "Scoped Grade"
+      : isImg
+      ? el.getAttribute("alt") || el.getAttribute("src") || "Image"
+      : rawText.slice(0, 46);
     const siblings = getReorderableSiblings(el);
     const sibIdx = siblings.indexOf(el);
     const protectedEl = isProtectedElement(el);
@@ -511,14 +694,62 @@ export function readHtmlElementsTree(cleanHtml: string): HtmlLayerNode[] {
       semanticGroup: resolveSemanticGroup(el),
       previewText,
       depth: Math.min(depth, 6),
-      isImage: tagName === "IMG",
+      isImage: isImg || isSvg || Boolean(bgMatch) || isPortraitBg,
       isProtected: protectedEl,
       locked: el.getAttribute("data-alif-locked") === "true",
-      hidden: el.hasAttribute("hidden") || (el as HTMLElement).style?.display === "none",
+      hidden:
+        isPortraitBg
+          ? el.getAttribute("data-alif-hidden") === "true" || htmlEl.style?.display === "none"
+          : el.hasAttribute("hidden") || htmlEl.style?.display === "none",
       canMoveUp: !protectedEl && sibIdx > 0,
       canMoveDown: !protectedEl && sibIdx >= 0 && sibIdx < siblings.length - 1,
+      layerType,
+      formatBadge,
+      thumbSrc,
+      swatchColor: htmlEl.style?.backgroundColor || undefined,
+      hasLightroom: Boolean(el.getAttribute("data-alif-lr")),
     });
   });
+
+  const backdrop = doc.getElementById("scene-backdrop");
+  if (backdrop && (cleanHtml.includes("birds-layer.js") || cleanHtml.includes("clouds-layer.js"))) {
+    nodes.unshift(
+      {
+        eid: "sky:birds",
+        tagName: "CANVAS",
+        label: "Birds Animation",
+        semanticGroup: "Background & Sky",
+        previewText: "Animated Flocks Layer",
+        depth: 1,
+        isImage: false,
+        isProtected: true,
+        locked: backdrop.getAttribute("data-alif-lock-birds") === "true",
+        hidden: backdrop.getAttribute("data-alif-hide-birds") === "true",
+        canMoveUp: false,
+        canMoveDown: false,
+        layerType: "sky",
+        formatBadge: "CANVAS",
+        hasLightroom: Boolean(backdrop.getAttribute("data-alif-lr-birds")),
+      },
+      {
+        eid: "sky:clouds",
+        tagName: "DIV",
+        label: "Clouds Animation",
+        semanticGroup: "Background & Sky",
+        previewText: "Drifting Sky Clouds",
+        depth: 1,
+        isImage: false,
+        isProtected: true,
+        locked: backdrop.getAttribute("data-alif-lock-clouds") === "true",
+        hidden: backdrop.getAttribute("data-alif-hide-clouds") === "true",
+        canMoveUp: false,
+        canMoveDown: false,
+        layerType: "sky",
+        formatBadge: "CANVAS",
+        hasLightroom: Boolean(backdrop.getAttribute("data-alif-lr-clouds")),
+      }
+    );
+  }
 
   return nodes;
 }
@@ -584,11 +815,34 @@ export function applyHtmlMutation(
   mutation: HtmlElementMutation
 ): { html: string; structural: boolean; nextEid?: string } {
   const doc = parseCleanHtml(cleanHtml);
+  if (eid === "sky:birds" || eid === "sky:clouds") {
+    const backdrop = doc.getElementById("scene-backdrop");
+    if (!backdrop) return { html: cleanHtml, structural: false };
+    const isBirds = eid === "sky:birds";
+    if (mutation.type === "set-lr") {
+      const attr = isBirds ? "data-alif-lr-birds" : "data-alif-lr-clouds";
+      if (mutation.lrRaw) backdrop.setAttribute(attr, mutation.lrRaw);
+      else backdrop.removeAttribute(attr);
+    } else if (mutation.type === "set-attr") {
+      if (mutation.hidden !== undefined) {
+        const attr = isBirds ? "data-alif-hide-birds" : "data-alif-hide-clouds";
+        if (mutation.hidden) backdrop.setAttribute(attr, "true");
+        else backdrop.removeAttribute(attr);
+      }
+      if (mutation.locked !== undefined) {
+        const attr = isBirds ? "data-alif-lock-birds" : "data-alif-lock-clouds";
+        if (mutation.locked) backdrop.setAttribute(attr, "true");
+        else backdrop.removeAttribute(attr);
+      }
+    }
+    return { html: serializeHtmlDocument(doc), structural: false, nextEid: eid };
+  }
+
   const elements = collectEditableWalkElements(doc);
   const idx = eid.startsWith("e") ? Number(eid.slice(1)) : -1;
   const target = idx >= 0 && idx < elements.length ? elements[idx] : null;
 
-  if (!target && mutation.type !== "insert-element") {
+  if (!target && mutation.type !== "insert-element" && mutation.type !== "add-adj-layer") {
     return { html: cleanHtml, structural: false };
   }
 
@@ -596,6 +850,101 @@ export function applyHtmlMutation(
   let nextEid: string | undefined = eid;
 
   switch (mutation.type) {
+    case "set-lr": {
+      if (target) {
+        if (mutation.lrRaw) target.setAttribute("data-alif-lr", mutation.lrRaw);
+        else target.removeAttribute("data-alif-lr");
+      }
+      break;
+    }
+    case "set-anim": {
+      if (target) {
+        const htmlTarget = target as HTMLElement;
+        const kept = Array.from(target.classList).filter(
+          (c) => !c.startsWith("alif-anim") && !c.startsWith("alif-trig--")
+        );
+        if (mutation.animRaw) {
+          target.setAttribute("data-alif-anim", mutation.animRaw);
+          try {
+            const parsed = JSON.parse(mutation.animRaw);
+            kept.push("alif-anim", `alif-anim--${parsed.id}`, `alif-trig--${parsed.trigger || "load"}`);
+            htmlTarget.style.setProperty("--alif-dur", `${parsed.duration ?? 0.75}s`);
+            htmlTarget.style.setProperty("--alif-delay", `${parsed.delay ?? 0}s`);
+            const easeMap: Record<string, string> = {
+              "ease-out": "cubic-bezier(0.22, 1, 0.36, 1)",
+              elastic: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+              bounce: "cubic-bezier(0.25, 1.85, 0.5, 0.92)",
+              linear: "linear",
+              bezier: "cubic-bezier(0.65, 0, 0.35, 1)",
+            };
+            htmlTarget.style.setProperty(
+              "--alif-ease",
+              easeMap[parsed.easing] || "cubic-bezier(0.22, 1, 0.36, 1)"
+            );
+          } catch {
+            // Keep basic attribute
+          }
+          target.className = kept.join(" ");
+        } else {
+          target.removeAttribute("data-alif-anim");
+          target.className = kept.join(" ");
+          htmlTarget.style.removeProperty("--alif-dur");
+          htmlTarget.style.removeProperty("--alif-delay");
+          htmlTarget.style.removeProperty("--alif-ease");
+        }
+      }
+      break;
+    }
+    case "add-adj-layer": {
+      const scope = mutation.scope ?? "page";
+      const backdrop = doc.getElementById("scene-backdrop");
+      const adj = doc.createElement("div");
+      adj.className = "alif-adj-layer";
+      adj.setAttribute("data-alif-lr", mutation.lrRaw || JSON.stringify({ scope }));
+      adj.style.cssText =
+        scope === "page"
+          ? "position:fixed;inset:0;pointer-events:none;z-index:15;"
+          : "position:absolute;inset:0;pointer-events:none;z-index:5;";
+      const host =
+        scope === "page"
+          ? doc.body
+          : target && target.tagName.toUpperCase() !== "IMG"
+          ? target
+          : backdrop || doc.body;
+      host.appendChild(adj);
+      structural = true;
+      const refreshed = collectEditableWalkElements(doc);
+      const adjIdx = refreshed.indexOf(adj);
+      if (adjIdx >= 0) nextEid = `e${adjIdx}`;
+      break;
+    }
+    case "move-order": {
+      const tIdx = mutation.targetEid.startsWith("e")
+        ? Number(mutation.targetEid.slice(1))
+        : -1;
+      const refEl = tIdx >= 0 && tIdx < elements.length ? elements[tIdx] : null;
+      if (
+        target &&
+        refEl &&
+        target !== refEl &&
+        !isProtectedElement(target) &&
+        target.getAttribute("data-alif-locked") !== "true" &&
+        refEl.parentElement
+      ) {
+        if (!target.contains(refEl)) {
+          if (mutation.position === "before") {
+            refEl.parentElement.insertBefore(target, refEl);
+          } else {
+            refEl.parentElement.insertBefore(target, refEl.nextSibling);
+          }
+          structural = true;
+          const refreshed = collectEditableWalkElements(doc);
+          const movedIdx = refreshed.indexOf(target);
+          if (movedIdx >= 0) nextEid = `e${movedIdx}`;
+        }
+      }
+      break;
+    }
     case "set-text": {
       if (target && target.getAttribute("data-alif-locked") !== "true") {
         writeEditableTextWithNewlines(target, mutation.text);
@@ -606,6 +955,9 @@ export function applyHtmlMutation(
       if (target && target.getAttribute("data-alif-locked") !== "true") {
         if (target.tagName.toUpperCase() === "IMG") {
           target.setAttribute("src", mutation.src);
+          if (target.id === "portrait-bg") {
+            target.setAttribute("data-alif-custom-src", mutation.src);
+          }
           if (mutation.alt !== undefined) {
             target.setAttribute("alt", mutation.alt);
           }
@@ -641,7 +993,15 @@ export function applyHtmlMutation(
           target.setAttribute("alt", mutation.alt);
         }
         if (mutation.hidden !== undefined) {
-          if (mutation.hidden) {
+          if (target.id === "portrait-bg") {
+            if (mutation.hidden) {
+              target.setAttribute("data-alif-hidden", "true");
+              (target as HTMLElement).style.display = "none";
+            } else {
+              target.removeAttribute("data-alif-hidden");
+              (target as HTMLElement).style.display = "";
+            }
+          } else if (mutation.hidden) {
             (target as HTMLElement).style.display = "none";
           } else if ((target as HTMLElement).style.display === "none") {
             (target as HTMLElement).style.display = "";

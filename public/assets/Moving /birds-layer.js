@@ -174,6 +174,7 @@ export function init(container) {
 
   containerEl = container;
   cv = document.createElement("canvas");
+  cv.id = "birds-canvas";
   cv.setAttribute("aria-hidden", "true");
   cv.style.cssText =
     "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2;";

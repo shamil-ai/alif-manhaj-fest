@@ -26,6 +26,7 @@ import Icon_tab_elements from "lucide-react-native/dist/esm/icons/shapes.js";
 import Icon_tab_canvas from "lucide-react-native/dist/esm/icons/frame.js";
 import Icon_tab_adjust from "lucide-react-native/dist/esm/icons/sliders-horizontal.js";
 import Icon_tab_blend from "lucide-react-native/dist/esm/icons/blend.js";
+import Icon_tab_animations from "lucide-react-native/dist/esm/icons/sparkle.js";
 import Icon_tab_siteBuilder from "lucide-react-native/dist/esm/icons/layout-template.js";
 
 import Icon_el_align from "lucide-react-native/dist/esm/icons/align-center-horizontal.js";
@@ -268,6 +269,7 @@ export const TOOL_ICON_REGISTRY = {
   "tab.elements": entry(Icon_tab_elements, "shapes", "#9333EA", "Elements"),
   "tab.canvas": entry(Icon_tab_canvas, "frame", "#0D9488", "Canvas"),
   "tab.adjust": entry(Icon_tab_adjust, "sliders-horizontal", "#D97706", "Adjust"),
+  "tab.animations": entry(Icon_tab_animations, "sparkle", "#22D3EE", "Animations"),
   "tab.blend": entry(Icon_tab_blend, "blend", "#D946EF", "Blend"),
   "tab.siteBuilder": entry(Icon_tab_siteBuilder, "layout-template", "#059669", "Site Builder"),
 

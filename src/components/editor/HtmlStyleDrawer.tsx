@@ -2,6 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 import {
+  LightroomAdjustPanel,
+  type LightroomSubTab,
+} from "@/components/editor/LightroomAdjustPanel";
+import {
   applyPageMetaToHtml,
   parseHtmlPageMeta,
   type HtmlInsertPreset,
@@ -113,27 +117,6 @@ function parsePx(val: string | undefined, fallback: number): number {
   return Number.isFinite(num) ? Math.round(num) : fallback;
 }
 
-function parseFilterNums(filterStr: string | undefined): {
-  brightness: number;
-  contrast: number;
-  saturate: number;
-  sepia: number;
-  blur: number;
-} {
-  const s = filterStr || "";
-  const grab = (fn: string, def: number) => {
-    const m = new RegExp(`${fn}\\(([\\d.]+)`, "i").exec(s);
-    return m ? Number(m[1]) : def;
-  };
-  return {
-    brightness: Math.round(grab("brightness", 1) * 100),
-    contrast: Math.round(grab("contrast", 1) * 100),
-    saturate: Math.round(grab("saturate", 1) * 100),
-    sepia: Math.round(grab("sepia", 0) * 100),
-    blur: Math.round(grab("blur", 0)),
-  };
-}
-
 function StepperRow({
   label,
   valueText,
@@ -172,6 +155,7 @@ function StepperRow({
 export function HtmlStyleDrawer({
   visible,
   initialSection = "all",
+  initialLrSubTab = "light",
   onClose,
   onOpenAssetPicker,
   onTriggerUpload,
@@ -179,6 +163,7 @@ export function HtmlStyleDrawer({
 }: {
   visible: boolean;
   initialSection?: HtmlDrawerSection;
+  initialLrSubTab?: LightroomSubTab;
   onClose: () => void;
   onOpenAssetPicker: () => void;
   onTriggerUpload: () => void;
@@ -230,6 +215,15 @@ export function HtmlStyleDrawer({
 
   if (!visible) return null;
 
+  if (activeSection === "adjust") {
+    return (
+      <LightroomAdjustPanel
+        initialSubTab={initialLrSubTab}
+        onClose={onClose}
+      />
+    );
+  }
+
   const isPageLevelSection =
     activeSection === "elements" ||
     activeSection === "canvas" ||
@@ -270,22 +264,6 @@ export function HtmlStyleDrawer({
     "transparent";
   const activeBlend =
     selected?.inlineStyle.mixBlendMode || selected?.computedStyle.mixBlendMode || "normal";
-  const filterNums = parseFilterNums(selected?.inlineStyle.filter);
-  const backdropBlurPx = parsePx(selected?.inlineStyle.backdropFilter?.replace(/[^\d.]/g, ""), 0);
-
-  const applyFilterValues = (patch: Partial<typeof filterNums>) => {
-    const next = { ...filterNums, ...patch };
-    const filterCss = `brightness(${(next.brightness / 100).toFixed(2)}) contrast(${(
-      next.contrast / 100
-    ).toFixed(2)}) saturate(${(next.saturate / 100).toFixed(2)}) sepia(${(
-      next.sepia / 100
-    ).toFixed(2)}) blur(${next.blur}px)`;
-    mutateSelectedHtmlElement(
-      "Adjust filters",
-      { type: "set-style", style: { filter: filterCss } },
-      `html-filter-${selected?.eid}`
-    );
-  };
 
   return (
     <View
@@ -306,8 +284,6 @@ export function HtmlStyleDrawer({
               ? "Page & Canvas"
               : activeSection === "brand"
               ? "Brand Kit"
-              : activeSection === "adjust"
-              ? "Adjust & Filters"
               : activeSection === "blend"
               ? "Blend & Transform"
               : "Edit Element"}
@@ -1065,95 +1041,7 @@ export function HtmlStyleDrawer({
               </View>
             )}
 
-            {/* Lightroom Adjustments */}
-            {activeSection === "adjust" && (
-              <View className="gap-2.5">
-                <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#A1A1AA]">
-                  Lightroom Adjustments &amp; Blur
-                </Text>
-                <StepperRow
-                  label="Brightness"
-                  valueText={`${filterNums.brightness}%`}
-                  onDec={() =>
-                    applyFilterValues({ brightness: Math.max(40, filterNums.brightness - 10) })
-                  }
-                  onInc={() =>
-                    applyFilterValues({ brightness: Math.min(200, filterNums.brightness + 10) })
-                  }
-                />
-                <StepperRow
-                  label="Contrast"
-                  valueText={`${filterNums.contrast}%`}
-                  onDec={() =>
-                    applyFilterValues({ contrast: Math.max(40, filterNums.contrast - 10) })
-                  }
-                  onInc={() =>
-                    applyFilterValues({ contrast: Math.min(200, filterNums.contrast + 10) })
-                  }
-                />
-                <StepperRow
-                  label="Saturation"
-                  valueText={`${filterNums.saturate}%`}
-                  onDec={() =>
-                    applyFilterValues({ saturate: Math.max(0, filterNums.saturate - 15) })
-                  }
-                  onInc={() =>
-                    applyFilterValues({ saturate: Math.min(240, filterNums.saturate + 15) })
-                  }
-                />
-                <StepperRow
-                  label="Warmth"
-                  valueText={`${filterNums.sepia}%`}
-                  onDec={() =>
-                    applyFilterValues({ sepia: Math.max(0, filterNums.sepia - 10) })
-                  }
-                  onInc={() =>
-                    applyFilterValues({ sepia: Math.min(100, filterNums.sepia + 10) })
-                  }
-                />
-                <StepperRow
-                  label="Blur"
-                  valueText={`${filterNums.blur}px`}
-                  onDec={() =>
-                    applyFilterValues({ blur: Math.max(0, filterNums.blur - 1) })
-                  }
-                  onInc={() =>
-                    applyFilterValues({ blur: Math.min(24, filterNums.blur + 1) })
-                  }
-                />
-                <StepperRow
-                  label="Glass Backdrop Blur"
-                  valueText={`${backdropBlurPx}px`}
-                  onDec={() => {
-                    const next = Math.max(0, backdropBlurPx - 2);
-                    mutateSelectedHtmlElement("Backdrop blur", {
-                      type: "set-style",
-                      style: { backdropFilter: next > 0 ? `blur(${next}px)` : "" },
-                    });
-                  }}
-                  onInc={() => {
-                    const next = Math.min(32, backdropBlurPx + 2);
-                    mutateSelectedHtmlElement("Backdrop blur", {
-                      type: "set-style",
-                      style: { backdropFilter: `blur(${next}px)` },
-                    });
-                  }}
-                />
-                <Pressable
-                  onPress={() =>
-                    mutateSelectedHtmlElement("Reset filters", {
-                      type: "set-style",
-                      style: { filter: "", backdropFilter: "", opacity: "" },
-                    })
-                  }
-                  className="py-2 rounded-xl bg-[#18181B] border border-[#333333] items-center"
-                >
-                  <Text className="text-[11px] font-bold text-[#A1A1AA]">
-                    Reset Adjustments
-                  </Text>
-                </Pressable>
-              </View>
-            )}
+            {/* Lightroom adjustments are rendered directly by <LightroomAdjustPanel /> when activeSection === "adjust" */}
 
             {/* Blend Mode, Border, Shadow, Transform */}
             {activeSection === "blend" && (

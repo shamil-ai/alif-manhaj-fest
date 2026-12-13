@@ -24,6 +24,7 @@ export type EditorTab =
   | "elements"
   | "canvas"
   | "adjust"
+  | "animations"
   | "blend"
   | "siteBuilder";
 
