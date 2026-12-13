@@ -7,6 +7,9 @@ import {
 } from "@/lib/siteEditor/assetRegistry";
 import {
   blobToCleanBase64,
+  fetchGitHubPublicPages,
+  pullGitHubPageForEditor,
+  syncEditorStateToDevCode,
   uploadBinaryAssetToLocalAndGitHub,
 } from "@/lib/siteEditor/siteContentSync";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
@@ -521,4 +524,28 @@ export async function adminUnpublish(pageId: string): Promise<void> {
     }
     throw error;
   }
+}
+
+export async function listPublicHtmlPages() {
+  return fetchGitHubPublicPages();
+}
+
+export async function pullPublicHtmlPage(slug = "home") {
+  return pullGitHubPageForEditor(slug);
+}
+
+export async function commitPublicHtmlPage(params: {
+  slug: string;
+  htmlContent: string;
+  baseHtml?: string;
+}) {
+  return syncEditorStateToDevCode(
+    params.slug,
+    { schema: 1, sections: [] },
+    undefined,
+    {
+      htmlContent: params.htmlContent,
+      baseHtml: params.baseHtml,
+    }
+  );
 }

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -72,7 +73,10 @@ const cssTags = cssLinks
   )
   .join("\n");
 const scriptTags = jsEntries
-  .map((src) => `    <script src="${src}" defer></script>`)
+  .map(
+    (src) =>
+      `    <script src="${src}" defer onerror="window.__showEditorFatalError && window.__showEditorFatalError('Failed to load bundle: ${src}')"></script>`
+  )
   .join("\n");
 
 const cleanExpoShellHtml = `<!DOCTYPE html>
@@ -99,13 +103,19 @@ ${cssTags}
       body,
       #root {
         height: 100%;
+        min-height: 100dvh;
         width: 100%;
         margin: 0;
         padding: 0;
         display: flex;
+        flex-direction: column;
         flex: 1;
-        background-color: #000000;
+        background-color: #090d16;
         color: #ffffff;
+      }
+      #root > div {
+        flex: 1;
+        min-height: 100dvh;
       }
       @keyframes ed-spin {
         to {
@@ -120,6 +130,78 @@ ${cssTags}
   </head>
   <body>
     <div id="root"></div>
+    <div
+      id="editor-fallback-error"
+      style="display:none;position:fixed;inset:0;z-index:99999;background:#090d16;color:#ffffff;font-family:Outfit,Inter,system-ui,sans-serif;align-items:center;justify-content:center;padding:24px;"
+    >
+      <div style="max-width:560px;width:100%;background:#111827;border:1px solid #334155;border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+        <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:8px;">
+          Visual Editor Runtime Error
+        </div>
+        <h2 style="margin:0 0 10px 0;font-size:20px;font-weight:800;color:#ffffff;">
+          Unable to start the Visual Site Editor
+        </h2>
+        <pre
+          id="editor-fallback-error-msg"
+          style="margin:0 0 16px 0;padding:12px;border-radius:10px;background:#090d16;border:1px solid #1e293b;color:#e2e8f0;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;"
+        ></pre>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button
+            type="button"
+            onclick="window.location.reload()"
+            style="padding:10px 16px;border-radius:10px;border:0;background:#ffffff;color:#090d16;font-size:13px;font-weight:800;cursor:pointer;"
+          >
+            Reload Editor
+          </button>
+          <a
+            href="/index.html"
+            style="padding:10px 16px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#ffffff;font-size:13px;font-weight:600;text-decoration:none;"
+          >
+            Back to Home
+          </a>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showFatalEditorError(err) {
+          var box = document.getElementById("editor-fallback-error");
+          var msgEl = document.getElementById("editor-fallback-error-msg");
+          if (!box || !msgEl) return;
+          var text = "";
+          if (err && typeof err === "object") {
+            text = (err.message || String(err)) + (err.stack ? "\\n\\n" + err.stack : "");
+          } else {
+            text = String(err || "Unknown runtime error");
+          }
+          msgEl.textContent = text;
+          box.style.display = "flex";
+        }
+        window.__showEditorFatalError = showFatalEditorError;
+        window.addEventListener("error", function (event) {
+          var root = document.getElementById("root");
+          if (!root || !root.hasChildNodes()) {
+            showFatalEditorError(event.error || event.message || "Script execution error");
+          }
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          var root = document.getElementById("root");
+          if (!root || !root.hasChildNodes()) {
+            showFatalEditorError(event.reason || "Unhandled promise rejection");
+          }
+        });
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            var root = document.getElementById("root");
+            if (root && !root.hasChildNodes()) {
+              showFatalEditorError(
+                "App bundle did not mount into #root. Check browser console for module or network errors."
+              );
+            }
+          }, 4000);
+        });
+      })();
+    </script>
 ${scriptTags}
   </body>
 </html>
@@ -152,6 +234,38 @@ if (finalEditorHtml.includes("Alif 2k26 — Manhaj Art Fiesta") || finalEditorHt
 }
 if (finalIndexHtml === finalEditorHtml) {
   throw new Error("[build-web] dist/index.html and dist/editor-app.html must be different!");
+}
+
+// Verify every local <script src> and <link href> in dist/editor-app.html uses a root-relative path and exists in dist/
+const assetRefMatches = [
+  ...finalEditorHtml.matchAll(/<(?:script|link)\b[^>]+(?:src|href)="([^"]+)"/g),
+];
+for (const m of assetRefMatches) {
+  const ref = m[1];
+  if (/^https?:\/\//i.test(ref)) continue;
+  if (!ref.startsWith("/")) {
+    throw new Error(`[build-web] dist/editor-app.html asset reference must be root-relative: ${ref}`);
+  }
+  // Ignore optional favicon.ico if brand png exists, otherwise enforce file existence
+  const resolved = path.join(distDir, ref.slice(1));
+  if (!fs.existsSync(resolved) && ref !== "/favicon.ico") {
+    throw new Error(`[build-web] Referenced asset in dist/editor-app.html does not exist: dist${ref}`);
+  }
+}
+
+// Verify every entry JS bundle parses cleanly as a classic deferred script (catches bare import.meta)
+for (const src of jsEntries) {
+  const bundlePath = path.join(distDir, src.replace(/^\//, ""));
+  const code = fs.readFileSync(bundlePath, "utf8");
+  try {
+    new vm.Script(code, { filename: src });
+  } catch (err) {
+    throw new Error(
+      `[build-web] Bundle syntax check failed for ${src} (cannot run as classic <script defer>): ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
 }
 
 const requiredFiles = [

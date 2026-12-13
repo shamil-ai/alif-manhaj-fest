@@ -116,10 +116,20 @@ const server = http.createServer((req, res) => {
         const slug = sanitizeSlug(parsed.slug);
         const doc = parsed.doc;
         const snapshot = parsed.snapshot;
+        const htmlContent = typeof parsed.htmlContent === "string" ? parsed.htmlContent : "";
+        const rawHtmlFile = typeof parsed.htmlFile === "string" ? parsed.htmlFile : "";
         const assets = Array.isArray(parsed.assets) ? parsed.assets : [];
         const autoGitPush = Boolean(parsed.autoGitPush) || ENV_AUTO_GIT_PUSH;
 
         const written = [];
+        if (htmlContent && rawHtmlFile) {
+          const cleanName = path.basename(rawHtmlFile.replace(/\\/g, "/"));
+          if (/^[a-zA-Z0-9._-]+\.html$/.test(cleanName) && cleanName !== "index.old.html") {
+            const absHtmlPath = path.join(PROJECT_ROOT, "public", cleanName);
+            fs.writeFileSync(absHtmlPath, htmlContent, "utf8");
+            written.push(`public/${cleanName}`);
+          }
+        }
         for (const asset of assets) {
           if (!asset || typeof asset !== "object") continue;
           const safeRepoPath = sanitizeUploadRepoPath(asset.repoPath);

@@ -209,7 +209,7 @@ export function registerAllTools(): void {
   registerTool({ id: "pages.switch", tab: "pages", label: "Pages", icon: LayersIcon, order: 10, appliesTo: "page", kind: "drawer", Drawer: PagesManagerDrawer });
   registerTool({ id: "pages.add", tab: "pages", label: "Add", icon: Plus, order: 20, appliesTo: "page", kind: "drawer", Drawer: PageAddHubDrawer });
   registerTool({ id: "pages.setup", tab: "pages", label: "Setup", icon: SlidersHorizontal, order: 30, appliesTo: "page", kind: "drawer", Drawer: PageSetupHubDrawer });
-  registerTool({ id: "pages.chrome", tab: "pages", label: "Nav/Foot", icon: SlidersHorizontal, order: 40, appliesTo: "page", kind: "drawer", Drawer: SiteChromeHubDrawer });
+  registerTool({ id: "pages.chrome", tab: "pages", label: "Nav/Footer", icon: SlidersHorizontal, order: 40, appliesTo: "page", kind: "drawer", Drawer: SiteChromeHubDrawer });
   registerTool({ id: "pages.brandKit", tab: "pages", label: "Brand", icon: Palette, order: 50, appliesTo: "page", kind: "drawer", Drawer: BrandKitDrawer });
   registerTool({ id: "pages.layers", tab: "pages", label: "Layers", icon: LayersIcon, order: 60, appliesTo: "page", kind: "action", run: (ctx) => ctx.onOpenLayers() });
   registerTool({ id: "pages.responsive", tab: "pages", label: "Check", icon: MonitorSmartphone, order: 70, appliesTo: "page", kind: "action", run: (ctx) => ctx.onToggleResponsivePanel?.() });
@@ -218,7 +218,10 @@ export function registerAllTools(): void {
   // 2. TEXT TAB — ADD MODE (6 clean buttons)
   // ==========================================
   const noTextSelected = (ctx: ToolContext) =>
-    !ctx.selectedElement || (ctx.selectedElement.kind !== "text" && ctx.selectedElement.kind !== "path");
+    ctx.htmlMode
+      ? !ctx.selectedHtmlElement?.isTextEditable
+      : !ctx.selectedElement ||
+        (ctx.selectedElement.kind !== "text" && ctx.selectedElement.kind !== "path");
 
   registerTool({ id: "text.addText", tab: "text", label: "Add Text", icon: TextTabIcon, order: 10, appliesTo: noTextSelected, kind: "action", run: (ctx) => addTextPreset(ctx, "text", "Text") });
   registerTool({ id: "text.addHeading", tab: "text", label: "Heading", icon: TextTabIcon, order: 20, appliesTo: noTextSelected, kind: "action", run: (ctx) => addTextPreset(ctx, "heading", "Heading") });

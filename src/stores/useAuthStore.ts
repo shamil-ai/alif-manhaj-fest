@@ -139,27 +139,40 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const { data } = await supabase.auth.getSession();
-      const session = data.session ?? null;
+      const authLookup = (async () => {
+        const { data } = await supabase.auth.getSession();
+        const session = data.session ?? null;
 
-      if (session?.user) {
-        const metaName =
-          (session.user.user_metadata?.full_name as string | undefined) ||
-          session.user.email;
-        const { profile, teamId } = await fetchProfileAndTeam(
-          session.user.id,
-          metaName
-        );
-        set({ session, profile, teamId, initialized: true, loading: false });
-      } else {
-        set({
-          session: null,
-          profile: null,
-          teamId: null,
-          initialized: true,
-          loading: false,
-        });
-      }
+        if (session?.user) {
+          const metaName =
+            (session.user.user_metadata?.full_name as string | undefined) ||
+            session.user.email;
+          const { profile, teamId } = await fetchProfileAndTeam(
+            session.user.id,
+            metaName
+          );
+          return { session, profile, teamId };
+        }
+        return { session: null, profile: null, teamId: null };
+      })();
+
+      const timeoutPromise = new Promise<{
+        session: Session | null;
+        profile: Profile | null;
+        teamId: string | null;
+      }>((resolve) =>
+        setTimeout(
+          () => resolve({ session: null, profile: null, teamId: null }),
+          5000
+        )
+      );
+
+      const { session, profile, teamId } = await Promise.race([
+        authLookup,
+        timeoutPromise,
+      ]);
+
+      set({ session, profile, teamId, initialized: true, loading: false });
 
       if (!authSubscriptionAttached) {
         authSubscriptionAttached = true;

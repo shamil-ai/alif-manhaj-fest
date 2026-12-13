@@ -112,6 +112,7 @@
   function renderFooter() {
     const host = document.getElementById("site-footer");
     if (!host) return;
+    if (host.querySelector("footer")) return;
     const cfg = global.AlifConfig || {
       institution: { name: "Al Manhajul Hidaya Da'wa Campus" },
       festival: {

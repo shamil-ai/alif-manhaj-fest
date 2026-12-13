@@ -5,7 +5,11 @@ import {
   resolveOrganizedUploadPaths,
   type UnifiedAssetEntry,
 } from "@/lib/siteEditor/assetRegistry";
-import { slugToPublicHtmlPath } from "@/lib/siteEditor/pages";
+import {
+  BUILTIN_SITE_PAGES,
+  getPublicHtmlFilename,
+  slugToPublicHtmlPath,
+} from "@/lib/siteEditor/pages";
 import type { SiteDocument } from "@/lib/siteEditor/types";
 import { validateSiteDocument } from "@/lib/siteEditor/validate";
 import { supabase } from "@/lib/supabase";
@@ -70,6 +74,7 @@ export interface GitHubPublicPageInfo {
 
 export interface GitHubPullResult {
   ok: boolean;
+  source?: "github" | "local-origin" | "local-draft";
   htmlPath: string;
   sha: string | null;
   html?: string;
@@ -81,10 +86,82 @@ export interface GitHubPullResult {
 
 const DEFAULT_GITHUB_REPO = "shamil-ai/alif-manhaj-fest";
 const LOCAL_CONTENT_KEY = "fest_site_content_sync_v1";
+const LOCAL_HTML_DRAFT_PREFIX = "fest_html_page_draft_v2:";
 const GITHUB_SYNC_CONFIG_KEY = "fest_github_sync_cfg_v1";
 const LOCAL_SYNC_URL = "http://127.0.0.1:4199/sync";
 const GITHUB_TOKEN_PLACEHOLDER = "PASTE_YOUR_GITHUB_TOKEN_HERE";
 const EDITOR_DOC_SCRIPT_ID = "alif-editor-doc";
+
+function readLocalHtmlDraft(slug: string, baseHtml: string): string | null {
+  if (Platform.OS !== "web" || typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(`${LOCAL_HTML_DRAFT_PREFIX}${slug}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { baseHash?: string; html?: string };
+    if (
+      parsed &&
+      typeof parsed.html === "string" &&
+      parsed.html.trim() &&
+      parsed.baseHash === hashShort(baseHtml)
+    ) {
+      return parsed.html;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalHtmlDraft(
+  slug: string,
+  baseHtml: string,
+  editedHtml: string
+): void {
+  if (Platform.OS !== "web" || typeof localStorage === "undefined") return;
+  try {
+    if (editedHtml === baseHtml) {
+      localStorage.removeItem(`${LOCAL_HTML_DRAFT_PREFIX}${slug}`);
+      return;
+    }
+    localStorage.setItem(
+      `${LOCAL_HTML_DRAFT_PREFIX}${slug}`,
+      JSON.stringify({
+        baseHash: hashShort(baseHtml),
+        html: editedHtml,
+        updatedAt: new Date().toISOString(),
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function clearLocalHtmlDraft(slug: string): void {
+  if (Platform.OS !== "web" || typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(`${LOCAL_HTML_DRAFT_PREFIX}${slug}`);
+  } catch {
+    // ignore
+  }
+}
+
+async function fetchSameOriginHtml(htmlFile: string): Promise<string | null> {
+  if (Platform.OS !== "web" || typeof fetch === "undefined") return null;
+  try {
+    const resp = await fetch(`/${htmlFile}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!resp.ok) return null;
+    const text = await resp.text();
+    if (!text || text.includes('id="editor-fallback-error"') || text.includes('<div id="root"></div>')) {
+      return null;
+    }
+    return text;
+  } catch {
+    return null;
+  }
+}
 
 // Cached HTML files pulled from GitHub (`slug` -> { path, sha, html })
 const githubHtmlCache = new Map<string, { path: string; sha: string | null; html: string }>();
@@ -145,9 +222,14 @@ function readEnvGitHubRaw(): {
   branch: string;
   token: string;
 } {
-  const metaEnv =
-    typeof import.meta !== "undefined" && import.meta.env
-      ? (import.meta.env as Record<string, unknown>)
+  // Avoid bare `import.meta` syntax because Metro/Expo web builds emit a
+  // classic non-module <script defer> bundle where `import.meta` throws a
+  // SyntaxError and stops React from booting.
+  const globalEnv =
+    typeof globalThis !== "undefined"
+      ? ((globalThis as Record<string, unknown>).__VITE_ENV__ as
+          | Record<string, unknown>
+          | undefined)
       : undefined;
   const procEnv =
     typeof process !== "undefined" && process.env
@@ -155,19 +237,19 @@ function readEnvGitHubRaw(): {
       : undefined;
 
   const viteRepo = String(
-    metaEnv?.VITE_GITHUB_REPO ??
+    globalEnv?.VITE_GITHUB_REPO ??
       procEnv?.VITE_GITHUB_REPO ??
       procEnv?.EXPO_PUBLIC_GITHUB_REPO ??
       ""
   );
   const viteBranch = String(
-    metaEnv?.VITE_GITHUB_BRANCH ??
+    globalEnv?.VITE_GITHUB_BRANCH ??
       procEnv?.VITE_GITHUB_BRANCH ??
       procEnv?.EXPO_PUBLIC_GITHUB_BRANCH ??
       ""
   );
   const viteToken = String(
-    metaEnv?.VITE_GITHUB_TOKEN ??
+    globalEnv?.VITE_GITHUB_TOKEN ??
       procEnv?.VITE_GITHUB_TOKEN ??
       procEnv?.EXPO_PUBLIC_GITHUB_TOKEN ??
       ""
@@ -378,15 +460,32 @@ export function injectDocIntoHtml(html: string, doc: SiteDocument): string {
   return `${html.trimEnd()}\n${scriptBlock}\n`;
 }
 
+function buildBuiltinFallbackPages(): GitHubPublicPageInfo[] {
+  return BUILTIN_SITE_PAGES.map((p) => ({
+    name: p.htmlFile,
+    slug: p.slug,
+    path: `public/${p.htmlFile}`,
+    sha: null,
+    size: 0,
+    htmlUrl: null,
+  }));
+}
+
 export async function fetchGitHubPublicPages(): Promise<{
   ok: boolean;
   pages: GitHubPublicPageInfo[];
   tokenConfigured: boolean;
+  source?: "github" | "local-origin";
   errorCode?: string;
   error?: string;
 }> {
   if (Platform.OS !== "web" || typeof fetch === "undefined") {
-    return { ok: false, pages: [], tokenConfigured: false, error: "Web runtime required" };
+    return {
+      ok: true,
+      pages: buildBuiltinFallbackPages(),
+      tokenConfigured: false,
+      source: "local-origin",
+    };
   }
   try {
     const headers = await getApiAuthHeaders();
@@ -395,6 +494,15 @@ export async function fetchGitHubPublicPages(): Promise<{
       headers,
       cache: "no-store",
     });
+    const contentType = resp.headers.get("content-type") || "";
+    if (!resp.ok || !contentType.includes("application/json")) {
+      return {
+        ok: true,
+        pages: buildBuiltinFallbackPages(),
+        tokenConfigured: false,
+        source: "local-origin",
+      };
+    }
     const json = (await resp.json().catch(() => ({}))) as {
       ok?: boolean;
       pages?: GitHubPublicPageInfo[];
@@ -402,31 +510,32 @@ export async function fetchGitHubPublicPages(): Promise<{
       error?: string;
       message?: string;
     };
-    if (!resp.ok || !json.ok) {
+    if (!json.ok || !Array.isArray(json.pages) || json.pages.length === 0) {
       return {
-        ok: false,
-        pages: [],
+        ok: true,
+        pages: buildBuiltinFallbackPages(),
         tokenConfigured: Boolean(json.tokenConfigured),
-        errorCode: json.error,
-        error: json.message || `GitHub list failed (${resp.status})`,
+        source: "local-origin",
       };
     }
     return {
       ok: true,
-      pages: Array.isArray(json.pages) ? json.pages : [],
+      pages: json.pages,
       tokenConfigured: Boolean(json.tokenConfigured),
+      source: "github",
     };
-  } catch (err) {
+  } catch {
     return {
-      ok: false,
-      pages: [],
+      ok: true,
+      pages: buildBuiltinFallbackPages(),
       tokenConfigured: false,
-      error: err instanceof Error ? err.message : "Network error listing GitHub pages",
+      source: "local-origin",
     };
   }
 }
 
 export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullResult> {
+  const htmlFile = getPublicHtmlFilename(slug);
   const htmlPath = slugToPublicHtmlPath(slug);
   const safeSlug =
     slug
@@ -446,6 +555,10 @@ export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullR
     };
   }
 
+  let ghTokenConfigured = false;
+  let ghErrorMsg = "";
+  let ghErrorCode: string | undefined;
+
   try {
     const headers = await getApiAuthHeaders();
     const resp = await fetch(`/api/github-sync?path=${encodeURIComponent(htmlPath)}`, {
@@ -453,101 +566,138 @@ export async function pullGitHubPageForEditor(slug: string): Promise<GitHubPullR
       headers,
       cache: "no-store",
     });
-    const json = (await resp.json().catch(() => ({}))) as {
-      ok?: boolean;
-      path?: string;
-      sha?: string | null;
-      content?: string;
-      tokenConfigured?: boolean;
-      error?: string;
-      message?: string;
-    };
+    const contentType = resp.headers.get("content-type") || "";
+    const json = contentType.includes("application/json")
+      ? ((await resp.json().catch(() => ({}))) as {
+          ok?: boolean;
+          path?: string;
+          sha?: string | null;
+          content?: string;
+          tokenConfigured?: boolean;
+          error?: string;
+          message?: string;
+        })
+      : {};
 
-    if (!resp.ok || !json.ok) {
+    ghTokenConfigured = Boolean(json.tokenConfigured);
+
+    if (resp.ok && json.ok && typeof json.content === "string" && json.content.trim()) {
+      const html = json.content;
+      const sha = json.sha ?? null;
+      githubHtmlCache.set(safeSlug, { path: htmlPath, sha, html });
+
+      let doc = extractDocFromHtml(html);
+      if (!doc) {
+        try {
+          const jResp = await fetch(`/api/github-sync?path=${encodeURIComponent(jsonPath)}`, {
+            method: "GET",
+            headers,
+            cache: "no-store",
+          });
+          if (jResp.ok) {
+            const jJson = (await jResp.json().catch(() => ({}))) as {
+              ok?: boolean;
+              content?: string;
+            };
+            if (jJson.ok && typeof jJson.content === "string") {
+              const parsed = JSON.parse(jJson.content) as unknown;
+              const check = validateSiteDocument(parsed);
+              if (check.ok) doc = check.doc;
+            }
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
       return {
-        ok: false,
+        ok: true,
+        source: "github",
         htmlPath,
-        sha: null,
-        tokenConfigured: Boolean(json.tokenConfigured),
-        errorCode: json.error,
-        error: json.message || `GitHub pull failed (${resp.status})`,
+        sha,
+        html,
+        doc,
+        tokenConfigured: ghTokenConfigured,
       };
     }
 
-    const html = typeof json.content === "string" ? json.content : "";
-    const sha = json.sha ?? null;
-    githubHtmlCache.set(safeSlug, { path: htmlPath, sha, html });
+    ghErrorCode = json.error;
+    ghErrorMsg = json.message || `GitHub pull failed (${resp.status})`;
+  } catch (err) {
+    ghErrorMsg = err instanceof Error ? err.message : "Network error pulling from GitHub";
+  }
 
-    let doc = extractDocFromHtml(html);
-    if (!doc) {
-      // Fallback: check synced page JSON in GitHub repo
-      try {
-        const jResp = await fetch(`/api/github-sync?path=${encodeURIComponent(jsonPath)}`, {
-          method: "GET",
-          headers,
-          cache: "no-store",
-        });
-        if (jResp.ok) {
-          const jJson = (await jResp.json().catch(() => ({}))) as {
-            ok?: boolean;
-            content?: string;
-          };
-          if (jJson.ok && typeof jJson.content === "string") {
-            const parsed = JSON.parse(jJson.content) as unknown;
-            const check = validateSiteDocument(parsed);
-            if (check.ok) doc = check.doc;
-          }
-        }
-      } catch {
-        // Non-fatal if synced JSON doesn't exist yet
-      }
-    }
-
+  // Smart Fallback (Zero 404 Error on Localhost / Static Preview / Missing Token):
+  // Fetch /<active-page>.html directly from the same origin.
+  const originHtml = await fetchSameOriginHtml(htmlFile);
+  if (originHtml) {
+    const localDraft = readLocalHtmlDraft(safeSlug, originHtml);
+    const effectiveHtml = localDraft || originHtml;
+    githubHtmlCache.set(safeSlug, { path: htmlPath, sha: null, html: effectiveHtml });
     return {
       ok: true,
-      htmlPath,
-      sha,
-      html,
-      doc,
-      tokenConfigured: Boolean(json.tokenConfigured),
-    };
-  } catch (err) {
-    return {
-      ok: false,
+      source: localDraft ? "local-draft" : "local-origin",
       htmlPath,
       sha: null,
-      tokenConfigured: false,
-      error: err instanceof Error ? err.message : "Network error pulling from GitHub",
+      html: effectiveHtml,
+      doc: extractDocFromHtml(effectiveHtml),
+      tokenConfigured: ghTokenConfigured,
     };
   }
+
+  return {
+    ok: false,
+    htmlPath,
+    sha: null,
+    tokenConfigured: ghTokenConfigured,
+    errorCode: ghErrorCode,
+    error: ghErrorMsg || `Unable to load /${htmlFile}`,
+  };
 }
 
 async function commitGitHubFilesViaApi(
   files: Array<{ path: string; content?: string; contentBase64?: string; message?: string }>,
   message: string
-): Promise<{ ok: boolean; errorCode?: string; message?: string; sha?: string | null }> {
-  const headers = await getApiAuthHeaders();
-  const resp = await fetch("/api/github-sync", {
-    method: "POST",
-    headers,
-    cache: "no-store",
-    body: JSON.stringify({ files, message }),
-  });
-  const json = (await resp.json().catch(() => ({}))) as {
-    ok?: boolean;
-    error?: string;
-    message?: string;
-    committed?: Array<{ path?: string; sha?: string | null }>;
-  };
-  if (!resp.ok || !json.ok) {
+): Promise<{
+  ok: boolean;
+  status?: number;
+  errorCode?: string;
+  message?: string;
+  sha?: string | null;
+}> {
+  try {
+    const headers = await getApiAuthHeaders();
+    const resp = await fetch("/api/github-sync", {
+      method: "POST",
+      headers,
+      cache: "no-store",
+      body: JSON.stringify({ files, message }),
+    });
+    const contentType = resp.headers.get("content-type") || "";
+    const json = contentType.includes("application/json")
+      ? ((await resp.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          message?: string;
+          committed?: Array<{ path?: string; sha?: string | null }>;
+        })
+      : {};
+    if (!resp.ok || !json.ok) {
+      return {
+        ok: false,
+        status: resp.status,
+        errorCode: json.error,
+        message: json.message || `GitHub sync failed (${resp.status})`,
+      };
+    }
+    const firstSha = Array.isArray(json.committed) ? json.committed[0]?.sha ?? null : null;
+    return { ok: true, status: resp.status, sha: firstSha };
+  } catch (err) {
     return {
       ok: false,
-      errorCode: json.error,
-      message: json.message || `GitHub sync failed (${resp.status})`,
+      message: err instanceof Error ? err.message : "Network error reaching /api/github-sync",
     };
   }
-  const firstSha = Array.isArray(json.committed) ? json.committed[0]?.sha ?? null : null;
-  return { ok: true, sha: firstSha };
 }
 
 export function getInitialTripleSyncStatus(): TripleSyncStatus {
@@ -962,7 +1112,8 @@ export async function uploadBinaryAssetToLocalAndGitHub(params: {
 export async function syncEditorStateToDevCode(
   slug: string,
   doc: SiteDocument,
-  extraAssets?: Record<string, UnifiedAssetEntry>
+  extraAssets?: Record<string, UnifiedAssetEntry>,
+  options?: { htmlContent?: string; baseHtml?: string }
 ): Promise<{ localFile: SyncTargetStatus; github: SyncTargetStatus }> {
   const safeSlug =
     slug
@@ -970,6 +1121,12 @@ export async function syncEditorStateToDevCode(
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "") || "home";
+  const htmlFile = getPublicHtmlFilename(slug);
+  const htmlPath = slugToPublicHtmlPath(slug);
+  const explicitHtml =
+    typeof options?.htmlContent === "string" && options.htmlContent.trim()
+      ? options.htmlContent
+      : undefined;
 
   const { cleanDoc } = extractEmbeddedDataUrlsFromDoc(doc);
   const assetsToSync = Array.from(pendingUploadAssets.values());
@@ -991,7 +1148,11 @@ export async function syncEditorStateToDevCode(
 
   if (Platform.OS === "web" && typeof localStorage !== "undefined") {
     try {
-      localStorage.setItem(LOCAL_CONTENT_KEY, JSON.stringify(nextSnapshot));
+      if (explicitHtml) {
+        writeLocalHtmlDraft(safeSlug, options?.baseHtml ?? explicitHtml, explicitHtml);
+      } else {
+        localStorage.setItem(LOCAL_CONTENT_KEY, JSON.stringify(nextSnapshot));
+      }
     } catch {
       // ignore storage quota errors
     }
@@ -1003,17 +1164,22 @@ export async function syncEditorStateToDevCode(
     minute: "2-digit",
   });
 
-  let localFileStatus: SyncTargetStatus = {
-    state: "skipped",
-    message: "Available on localhost",
-  };
+  let localFileStatus: SyncTargetStatus = explicitHtml
+    ? {
+        state: "ok",
+        message: `Saved draft locally for ${htmlFile}`,
+        updatedAt: nowStr,
+      }
+    : {
+        state: "skipped",
+        message: "Available on localhost",
+      };
   let localGitPushed = false;
   let localGitMessage = "";
 
   // 1. Local Project File Sync (localhost only)
   if (Platform.OS === "web" && isLocalhostRuntime() && typeof fetch !== "undefined") {
     let localSynced = false;
-    let lastLocalErr = "";
 
     try {
       const resp = await fetch(LOCAL_SYNC_URL, {
@@ -1021,8 +1187,10 @@ export async function syncEditorStateToDevCode(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           slug: safeSlug,
-          doc: cleanDoc,
-          snapshot: nextSnapshot,
+          htmlFile: explicitHtml ? htmlFile : undefined,
+          htmlContent: explicitHtml,
+          doc: explicitHtml ? undefined : cleanDoc,
+          snapshot: explicitHtml ? undefined : nextSnapshot,
           assets: assetsToSync,
           autoGitPush: ghCfg.autoGitPushLocal,
         }),
@@ -1038,14 +1206,12 @@ export async function syncEditorStateToDevCode(
           localGitPushed = Boolean(resJson.gitPushed);
           localGitMessage = resJson.gitMessage ?? "";
         }
-      } else {
-        lastLocalErr = `Local sync server HTTP ${resp.status}`;
       }
     } catch {
-      // Local sync server not running; try Metro dev middleware fallback below
+      // Local sync server not running; localStorage draft is already saved
     }
 
-    if (typeof __DEV__ !== "undefined" && __DEV__) {
+    if (!explicitHtml && typeof __DEV__ !== "undefined" && __DEV__) {
       try {
         const metroResp = await fetch("/__editor/sync-content", {
           method: "POST",
@@ -1068,17 +1234,22 @@ export async function syncEditorStateToDevCode(
     localFileStatus = localSynced
       ? {
           state: "ok",
-          message:
-            assetsToSync.length > 0
-              ? `Synced src/data/synced-pages/${safeSlug}.json + ${assetsToSync.length} upload(s)`
-              : `Synced src/data/synced-pages/${safeSlug}.json & public/data/site-snapshot.json`,
+          message: explicitHtml
+            ? `Saved ${htmlPath} locally`
+            : assetsToSync.length > 0
+            ? `Synced src/data/synced-pages/${safeSlug}.json + ${assetsToSync.length} upload(s)`
+            : `Synced src/data/synced-pages/${safeSlug}.json & public/data/site-snapshot.json`,
+          updatedAt: nowStr,
+        }
+      : explicitHtml
+      ? {
+          state: "ok",
+          message: `Saved ${htmlFile} in browser storage`,
           updatedAt: nowStr,
         }
       : {
           state: "skipped",
-          message:
-            lastLocalErr ||
-            "Local sync server offline (run `npm run dev:sync`)",
+          message: "Local sync server offline (run `npm run dev:sync`)",
         };
   }
 
@@ -1089,15 +1260,6 @@ export async function syncEditorStateToDevCode(
   };
 
   if (Platform.OS === "web" && typeof fetch !== "undefined") {
-    const htmlPath = slugToPublicHtmlPath(slug);
-    let cachedEntry = githubHtmlCache.get(safeSlug);
-    if (!cachedEntry) {
-      const pulled = await pullGitHubPageForEditor(slug);
-      if (pulled.ok && typeof pulled.html === "string") {
-        cachedEntry = { path: htmlPath, sha: pulled.sha, html: pulled.html };
-      }
-    }
-
     const filesToCommit: Array<{
       path: string;
       content?: string;
@@ -1113,26 +1275,45 @@ export async function syncEditorStateToDevCode(
       });
     }
 
-    if (cachedEntry && cachedEntry.html) {
-      const updatedHtml = injectDocIntoHtml(cachedEntry.html, cleanDoc);
-      githubHtmlCache.set(safeSlug, { ...cachedEntry, html: updatedHtml });
+    if (explicitHtml) {
+      githubHtmlCache.set(safeSlug, {
+        path: htmlPath,
+        sha: githubHtmlCache.get(safeSlug)?.sha ?? null,
+        html: explicitHtml,
+      });
       filesToCommit.push({
         path: htmlPath,
-        content: updatedHtml,
-        message: `chore(editor): sync ${htmlPath}`,
+        content: explicitHtml,
+        message: `chore(editor): update ${htmlPath} via visual editor`,
+      });
+    } else {
+      let cachedEntry = githubHtmlCache.get(safeSlug);
+      if (!cachedEntry) {
+        const pulled = await pullGitHubPageForEditor(slug);
+        if (pulled.ok && typeof pulled.html === "string") {
+          cachedEntry = { path: htmlPath, sha: pulled.sha, html: pulled.html };
+        }
+      }
+      if (cachedEntry && cachedEntry.html) {
+        const updatedHtml = injectDocIntoHtml(cachedEntry.html, cleanDoc);
+        githubHtmlCache.set(safeSlug, { ...cachedEntry, html: updatedHtml });
+        filesToCommit.push({
+          path: htmlPath,
+          content: updatedHtml,
+          message: `chore(editor): sync ${htmlPath}`,
+        });
+      }
+      filesToCommit.push({
+        path: `src/data/synced-pages/${safeSlug}.json`,
+        content: JSON.stringify(cleanDoc, null, 2) + "\n",
+        message: `chore(editor): sync page ${safeSlug}`,
+      });
+      filesToCommit.push({
+        path: "public/data/site-snapshot.json",
+        content: JSON.stringify(nextSnapshot, null, 2) + "\n",
+        message: `chore(editor): update site snapshot (${safeSlug})`,
       });
     }
-
-    filesToCommit.push({
-      path: `src/data/synced-pages/${safeSlug}.json`,
-      content: JSON.stringify(cleanDoc, null, 2) + "\n",
-      message: `chore(editor): sync page ${safeSlug}`,
-    });
-    filesToCommit.push({
-      path: "public/data/site-snapshot.json",
-      content: JSON.stringify(nextSnapshot, null, 2) + "\n",
-      message: `chore(editor): update site snapshot (${safeSlug})`,
-    });
 
     const apiRes = await commitGitHubFilesViaApi(
       filesToCommit,
@@ -1142,6 +1323,13 @@ export async function syncEditorStateToDevCode(
     if (apiRes.ok) {
       for (const asset of assetsToSync) {
         pendingUploadAssets.delete(asset.repoPath);
+      }
+      if (explicitHtml) {
+        githubHtmlCache.set(safeSlug, {
+          path: htmlPath,
+          sha: apiRes.sha ?? githubHtmlCache.get(safeSlug)?.sha ?? null,
+          html: explicitHtml,
+        });
       }
       githubStatus = {
         state: "ok",
@@ -1173,37 +1361,50 @@ export async function syncEditorStateToDevCode(
             uploadedAssetsCount += 1;
           }
 
-          if (cachedEntry && cachedEntry.html) {
-            const updatedHtml = injectDocIntoHtml(cachedEntry.html, cleanDoc);
+          if (explicitHtml) {
             await putGitHubFile({
               owner,
               repo,
               branch: ghCfg.branch,
               token: trimmedToken,
               filePath: htmlPath,
-              contentText: updatedHtml,
-              message: `chore(editor): sync ${htmlPath}`,
+              contentText: explicitHtml,
+              message: `chore(editor): update ${htmlPath} via visual editor`,
+            });
+          } else {
+            const cachedEntry = githubHtmlCache.get(safeSlug);
+            if (cachedEntry && cachedEntry.html) {
+              const updatedHtml = injectDocIntoHtml(cachedEntry.html, cleanDoc);
+              await putGitHubFile({
+                owner,
+                repo,
+                branch: ghCfg.branch,
+                token: trimmedToken,
+                filePath: htmlPath,
+                contentText: updatedHtml,
+                message: `chore(editor): sync ${htmlPath}`,
+              });
+            }
+
+            await putGitHubFile({
+              owner,
+              repo,
+              branch: ghCfg.branch,
+              token: trimmedToken,
+              filePath: `src/data/synced-pages/${safeSlug}.json`,
+              contentText: JSON.stringify(cleanDoc, null, 2) + "\n",
+              message: `chore(editor): sync page ${safeSlug}`,
+            });
+            await putGitHubFile({
+              owner,
+              repo,
+              branch: ghCfg.branch,
+              token: trimmedToken,
+              filePath: "public/data/site-snapshot.json",
+              contentText: JSON.stringify(nextSnapshot, null, 2) + "\n",
+              message: `chore(editor): update site snapshot (${safeSlug})`,
             });
           }
-
-          await putGitHubFile({
-            owner,
-            repo,
-            branch: ghCfg.branch,
-            token: trimmedToken,
-            filePath: `src/data/synced-pages/${safeSlug}.json`,
-            contentText: JSON.stringify(cleanDoc, null, 2) + "\n",
-            message: `chore(editor): sync page ${safeSlug}`,
-          });
-          await putGitHubFile({
-            owner,
-            repo,
-            branch: ghCfg.branch,
-            token: trimmedToken,
-            filePath: "public/data/site-snapshot.json",
-            contentText: JSON.stringify(nextSnapshot, null, 2) + "\n",
-            message: `chore(editor): update site snapshot (${safeSlug})`,
-          });
           githubStatus = {
             state: "ok",
             message:
@@ -1219,6 +1420,12 @@ export async function syncEditorStateToDevCode(
           };
         }
       }
+    } else if (isLocalhostRuntime() && (apiRes.status === 404 || apiRes.status === 401 || !apiRes.status)) {
+      githubStatus = {
+        state: "skipped",
+        message: "Local HTML Mode ✓ (GitHub sync runs on Vercel)",
+        updatedAt: nowStr,
+      };
     } else {
       githubStatus = {
         state: "error",

@@ -18,10 +18,8 @@ import {
   withSyncedPct,
 } from "@/components/editor/editorHelpers";
 import { SelectionToolbar } from "@/components/editor/SelectionToolbar";
-import {
-  InlineTextEditor,
-  measureTextAutoHeight,
-} from "@/components/editor/InlineTextEditor";
+import { InlineTextEditor, measureTextAutoHeight } from "@/components/editor/InlineTextEditor";
+import { HtmlPageStage } from "@/components/editor/HtmlPageStage";
 import { canSplitTextElement, splitTextElement } from "@/components/editor/textSplitHelper";
 import { useEditorStore } from "@/components/editor/useEditorStore";
 import { useHomeData } from "@/components/home/HomeDataContext";
@@ -32,7 +30,42 @@ import { computeGroupBounds } from "@/lib/siteEditor/chromeGroups";
 import { convertBuiltinSection } from "@/lib/siteEditor/convert";
 import type { SiteElement } from "@/lib/siteEditor/types";
 
-export const EditorStage = React.memo(function EditorStage({
+export interface EditorStageProps {
+  keepRatio: boolean;
+  shiftHeld: boolean;
+  editingElementId: string | null;
+  cropElementId: string | null;
+  onStartEditElement: (el: SiteElement) => void;
+  onEndEditElement: () => void;
+  onStartCropElement: (elementId: string) => void;
+  onEndCropElement: () => void;
+  onOpenReplaceImage: () => void;
+  onOpenToolDrawer?: (toolId: string) => void;
+  onOpenHtmlStyleInspector?: () => void;
+  onGestureStateChange?: (active: boolean) => void;
+  sectionRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
+  showGrid?: boolean;
+  previewMode?: boolean;
+}
+
+export const EditorStage = React.memo(function EditorStage(props: EditorStageProps) {
+  const htmlMode = useEditorStore((s) => s.htmlMode);
+  if (htmlMode) {
+    return (
+      <HtmlPageStage
+        previewMode={props.previewMode}
+        showGrid={props.showGrid}
+        onOpenStyleInspector={() =>
+          props.onOpenHtmlStyleInspector?.() ?? props.onOpenToolDrawer?.("html.style")
+        }
+        onOpenReplaceImage={props.onOpenReplaceImage}
+      />
+    );
+  }
+  return <LegacyArtboardEditorStage {...props} />;
+});
+
+const LegacyArtboardEditorStage = React.memo(function LegacyArtboardEditorStage({
   keepRatio,
   shiftHeld,
   editingElementId,
@@ -46,21 +79,7 @@ export const EditorStage = React.memo(function EditorStage({
   onGestureStateChange,
   sectionRefs,
   showGrid = false,
-}: {
-  keepRatio: boolean;
-  shiftHeld: boolean;
-  editingElementId: string | null;
-  cropElementId: string | null;
-  onStartEditElement: (el: SiteElement) => void;
-  onEndEditElement: () => void;
-  onStartCropElement: (elementId: string) => void;
-  onEndCropElement: () => void;
-  onOpenReplaceImage: () => void;
-  onOpenToolDrawer?: (toolId: string) => void;
-  onGestureStateChange?: (active: boolean) => void;
-  sectionRefs: React.MutableRefObject<Record<string, HTMLElement | null>>;
-  showGrid?: boolean;
-}) {
+}: EditorStageProps) {
   const doc = useEditorStore((s) => s.doc);
   const currentSlug = useEditorStore((s) => s.currentSlug);
   const selectedSectionId = useEditorStore((s) => s.selectedSectionId);

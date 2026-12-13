@@ -9,17 +9,20 @@ import {
   adminRenameSitePage,
   adminSaveDraft,
 } from "@/lib/api/siteEditorApi";
-import { buildDefaultHomeDocument } from "@/lib/siteEditor/defaultDocument";
 import {
   BUILTIN_SITE_PAGES,
-  buildDefaultDocumentForSlug,
   getPageDisplayTitle,
   isBuiltinPageSlug,
 } from "@/lib/siteEditor/pages";
+import {
+  applyHtmlMutation,
+  buildCleanNewHtmlPage,
+  type HtmlElementMutation,
+  type SelectedHtmlElementInfo,
+} from "@/lib/siteEditor/htmlBridge";
 import { ensureDocumentChromeGroups } from "@/lib/siteEditor/chromeGroups";
 import {
   fetchGitHubPublicPages,
-  getBundledSiteDocFallback,
   getInitialTripleSyncStatus,
   pullGitHubPageForEditor,
   syncEditorStateToDevCode,
@@ -145,6 +148,14 @@ export interface GitHubUiSyncState {
   updatedAt?: string;
 }
 
+export interface HtmlHistoryEntry {
+  label: string;
+  html: string;
+  selectedEid: string | null;
+  coalesceKey?: string;
+  timestamp: number;
+}
+
 export interface EditorState {
   loading: boolean;
   loadError: string | null;
@@ -153,6 +164,22 @@ export interface EditorState {
   pageId: string | null;
   draftVersionId: string | null;
   publishedVersionId: string | null;
+  htmlMode: boolean;
+  htmlContent: string;
+  baseHtmlContent: string;
+  savedHtmlContent: string;
+  htmlSourceOrigin: "github" | "local-origin" | "local-draft" | null;
+  selectedHtmlElement: SelectedHtmlElementInfo | null;
+  htmlUndoStack: HtmlHistoryEntry[];
+  htmlRedoStack: HtmlHistoryEntry[];
+  htmlEditTextNonce: number;
+  htmlScrollToEidRequest: { eid: string; ts: number } | null;
+  lastHtmlMutation: {
+    eid: string;
+    mutation: HtmlElementMutation;
+    html: string;
+    ts: number;
+  } | null;
   doc: SiteDocument;
   savedDocJson: string;
   selectedSectionId: string | null;
@@ -228,6 +255,20 @@ export interface EditorState {
   clearHistory: () => void;
   selectSection: (sectionId: string | null) => void;
   selectElement: (sectionId: string | null, elementId: string | null) => void;
+  selectHtmlElement: (info: SelectedHtmlElementInfo | null) => void;
+  requestHtmlTextEdit: () => void;
+  requestScrollToHtmlEid: (eid: string) => void;
+  commitHtml: (
+    label: string,
+    nextHtml: string,
+    nextSelection?: SelectedHtmlElementInfo | null,
+    coalesceKey?: string
+  ) => void;
+  mutateSelectedHtmlElement: (
+    label: string,
+    mutation: HtmlElementMutation,
+    coalesceKey?: string
+  ) => { structural: boolean; nextEid?: string };
   enterGroup: (groupId: string | null) => void;
   setBreakpoint: (bp: EditorBreakpoint) => void;
   previewViewport: EditorViewport;
@@ -306,7 +347,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   pageId: null,
   draftVersionId: null,
   publishedVersionId: null,
-  doc: buildDefaultHomeDocument(),
+  htmlMode: true,
+  htmlContent: "",
+  baseHtmlContent: "",
+  savedHtmlContent: "",
+  htmlSourceOrigin: null,
+  selectedHtmlElement: null,
+  htmlUndoStack: [],
+  htmlRedoStack: [],
+  htmlEditTextNonce: 0,
+  htmlScrollToEidRequest: null,
+  lastHtmlMutation: null,
+  doc: { schema: 1, sections: [] },
   savedDocJson: "",
   selectedSectionId: null,
   selectedElementId: null,
@@ -492,85 +544,185 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       githubSyncState: {
         ...get().githubSyncState,
         phase: "loading",
-        message: "Loading from GitHub...",
+        message: "Loading page HTML...",
       },
     });
     try {
-      const [ghPullRes, supaPair] = await Promise.all([
-        pullGitHubPageForEditor(slug),
-        (async () => {
-          try {
-            const page = await adminGetSitePage(slug);
-            if (!page?.id) return null;
-            const draft = await adminGetDraft(page.id);
-            return { page, draft };
-          } catch {
-            return null;
-          }
-        })(),
-      ]);
-
+      const ghPullRes = await pullGitHubPageForEditor(slug);
       if (seq !== activeLoadSeq) return;
 
-      const page = supaPair?.page ?? null;
-      const draft = supaPair?.draft ?? null;
-      const rawDoc = draft?.document;
-      const hasSupaSections =
-        Boolean(rawDoc) &&
-        typeof rawDoc === "object" &&
-        Array.isArray(rawDoc.sections) &&
-        rawDoc.sections.length > 0;
-
-      const initialDoc =
-        ghPullRes.doc ??
-        (hasSupaSections
-          ? rawDoc
-          : getBundledSiteDocFallback(slug) ??
-            buildDefaultDocumentForSlug(slug, page?.title || slug));
-
-      const valid = validateSiteDocument(initialDoc);
-      const baseDoc = valid.ok
-        ? valid.doc
-        : buildDefaultDocumentForSlug(slug, page?.title || slug);
-      const doc = ensureDocumentChromeGroups(baseDoc, slug);
-      const firstSectionId = doc.sections[0]?.id ?? null;
-
-      const storedSnapshots = readStoredSnapshots(slug);
       const ghNowStr = new Date().toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
       });
 
-      const nextGhState: GitHubUiSyncState = ghPullRes.ok
-        ? ghPullRes.tokenConfigured
-          ? {
-              phase: "synced",
-              message: "Synced with GitHub ✓",
-              tokenConfigured: true,
-              sha: ghPullRes.sha,
-              updatedAt: ghNowStr,
-            }
-          : {
-              phase: "error",
-              message: "GITHUB_TOKEN missing in Vercel",
-              tokenConfigured: false,
-              sha: ghPullRes.sha,
-            }
-        : {
-            phase: "error",
-            message: ghPullRes.error || "GitHub load failed",
-            tokenConfigured: ghPullRes.tokenConfigured,
-          };
+      let page: SitePageRow | null = null;
+      let draft: { id?: string; document?: SiteDocument } | null = null;
 
+      // Only query Supabase site_pages if we need metadata or non-HTML custom page fallback
+      try {
+        const fetchedPage = await adminGetSitePage(slug);
+        if (fetchedPage?.id) {
+          page = fetchedPage;
+          if (!ghPullRes.ok) {
+            draft = await adminGetDraft(fetchedPage.id);
+          }
+        }
+      } catch {
+        // Non-fatal on localhost or static mode
+      }
+      if (seq !== activeLoadSeq) return;
+
+      if (ghPullRes.ok && typeof ghPullRes.html === "string" && ghPullRes.html.trim()) {
+        const loadedHtml = ghPullRes.html;
+        const storedSnapshots = readStoredSnapshots(slug);
+        const isGithub = ghPullRes.source === "github";
+        const isLocalDraft = ghPullRes.source === "local-draft";
+
+        const nextGhState: GitHubUiSyncState = isGithub
+          ? ghPullRes.tokenConfigured
+            ? {
+                phase: "synced",
+                message: "Synced with GitHub ✓",
+                tokenConfigured: true,
+                sha: ghPullRes.sha,
+                updatedAt: ghNowStr,
+              }
+            : {
+                phase: "synced",
+                message: "GitHub Read-Only (no token)",
+                tokenConfigured: false,
+                sha: ghPullRes.sha,
+                updatedAt: ghNowStr,
+              }
+          : {
+              phase: "synced",
+              message: isLocalDraft ? "Local HTML Draft ✓" : "Local HTML Mode ✓",
+              tokenConfigured: ghPullRes.tokenConfigured,
+              sha: null,
+              updatedAt: ghNowStr,
+            };
+
+        const emptyDoc: SiteDocument = { schema: 1, sections: [] };
+
+        set({
+          loading: false,
+          currentSlug: slug,
+          pageId: page?.id ?? `virtual_${slug}`,
+          draftVersionId: draft?.id ?? null,
+          publishedVersionId: page?.published_version_id ?? null,
+          htmlMode: true,
+          htmlContent: loadedHtml,
+          baseHtmlContent: loadedHtml,
+          savedHtmlContent: loadedHtml,
+          htmlSourceOrigin: ghPullRes.source ?? "local-origin",
+          selectedHtmlElement: null,
+          lastHtmlMutation: null,
+          htmlUndoStack: [],
+          htmlRedoStack: [],
+          htmlEditTextNonce: 0,
+          htmlScrollToEidRequest: null,
+          doc: emptyDoc,
+          savedDocJson: JSON.stringify(emptyDoc),
+          selectedSectionId: null,
+          selectedElementId: null,
+          enteredGroupId: null,
+          dirty: false,
+          saveStatus: "saved",
+          saveError: null,
+          conflict: false,
+          transaction: null,
+          undoStack: [],
+          redoStack: [],
+          canUndo: false,
+          canRedo: false,
+          undoLabel: null,
+          redoLabel: null,
+          autoSnapshots: storedSnapshots,
+          githubSyncState: nextGhState,
+          tripleSync: {
+            ...get().tripleSync,
+            github: {
+              state: isGithub ? "ok" : "idle",
+              message: nextGhState.message,
+              updatedAt: ghNowStr,
+            },
+          },
+        });
+        void get().refreshPagesList();
+        return;
+      }
+
+      // If no HTML file exists yet (e.g., brand-new custom page), check Supabase draft or build a clean Alif 2k26 HTML page
+      const rawDoc = draft?.document;
+      const hasSupaSections =
+        Boolean(rawDoc) &&
+        typeof rawDoc === "object" &&
+        Array.isArray(rawDoc.sections) &&
+        rawDoc.sections.length > 0 &&
+        !isBuiltinPageSlug(slug);
+
+      if (hasSupaSections && rawDoc) {
+        const valid = validateSiteDocument(rawDoc);
+        if (valid.ok) {
+          const doc = ensureDocumentChromeGroups(valid.doc, slug);
+          set({
+            loading: false,
+            currentSlug: slug,
+            pageId: page?.id ?? `virtual_${slug}`,
+            draftVersionId: draft?.id ?? null,
+            publishedVersionId: page?.published_version_id ?? null,
+            htmlMode: false,
+            htmlContent: "",
+            baseHtmlContent: "",
+            savedHtmlContent: "",
+            htmlSourceOrigin: null,
+            selectedHtmlElement: null,
+            htmlUndoStack: [],
+            htmlRedoStack: [],
+            doc,
+            savedDocJson: JSON.stringify(doc),
+            selectedSectionId: doc.sections[0]?.id ?? null,
+            selectedElementId: null,
+            enteredGroupId: null,
+            dirty: false,
+            saveStatus: "saved",
+            saveError: null,
+            conflict: false,
+            transaction: null,
+            undoStack: [],
+            redoStack: [],
+            canUndo: false,
+            canRedo: false,
+            undoLabel: null,
+            redoLabel: null,
+          });
+          void get().refreshPagesList();
+          return;
+        }
+      }
+
+      const freshHtml = buildCleanNewHtmlPage(getPageDisplayTitle(slug, page?.title));
+      const emptyDoc: SiteDocument = { schema: 1, sections: [] };
       set({
         loading: false,
+        loadError: ghPullRes.error || null,
         currentSlug: slug,
         pageId: page?.id ?? `virtual_${slug}`,
         draftVersionId: draft?.id ?? null,
         publishedVersionId: page?.published_version_id ?? null,
-        doc,
-        savedDocJson: JSON.stringify(doc),
-        selectedSectionId: firstSectionId,
+        htmlMode: true,
+        htmlContent: freshHtml,
+        baseHtmlContent: freshHtml,
+        savedHtmlContent: freshHtml,
+        htmlSourceOrigin: "local-origin",
+        selectedHtmlElement: null,
+        lastHtmlMutation: null,
+        htmlUndoStack: [],
+        htmlRedoStack: [],
+        doc: emptyDoc,
+        savedDocJson: JSON.stringify(emptyDoc),
+        selectedSectionId: null,
         selectedElementId: null,
         enteredGroupId: null,
         dirty: false,
@@ -584,20 +736,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         canRedo: false,
         undoLabel: null,
         redoLabel: null,
-        autoSnapshots: storedSnapshots,
-        githubSyncState: nextGhState,
-        tripleSync: {
-          ...get().tripleSync,
-          github:
-            nextGhState.phase === "synced"
-              ? { state: "ok", message: nextGhState.message, updatedAt: ghNowStr }
-              : { state: "error", message: nextGhState.message },
+        githubSyncState: {
+          phase: ghPullRes.error ? "error" : "synced",
+          message: ghPullRes.error || "New HTML Page Ready",
+          tokenConfigured: ghPullRes.tokenConfigured,
         },
       });
       void get().refreshPagesList();
     } catch (err) {
       if (seq !== activeLoadSeq) return;
-      const errMsg = extractStoreErrorMessage(err, "Failed to load site draft");
+      const errMsg = extractStoreErrorMessage(err, "Failed to load page");
       set({
         loading: false,
         loadError: errMsg,
@@ -617,6 +765,45 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   syncToGitHubNow: async () => {
     const state = get();
+    if (state.htmlMode) {
+      set({
+        githubSyncState: {
+          ...state.githubSyncState,
+          phase: "syncing",
+          message: "Syncing to GitHub...",
+        },
+        tripleSync: {
+          ...state.tripleSync,
+          github: { state: "syncing", message: "Syncing to GitHub..." },
+        },
+      });
+      const res = await syncEditorStateToDevCode(state.currentSlug, state.doc, undefined, {
+        htmlContent: state.htmlContent,
+        baseHtml: state.baseHtmlContent,
+      });
+      const ok = res.github.state === "ok" || (res.github.state === "skipped" && res.localFile.state === "ok");
+      set((cur) => ({
+        savedHtmlContent: ok ? state.htmlContent : cur.savedHtmlContent,
+        dirty: ok ? false : cur.dirty,
+        saveStatus: ok ? "saved" : cur.saveStatus,
+        githubSyncState: {
+          ...cur.githubSyncState,
+          phase: res.github.state === "error" ? "error" : "synced",
+          message:
+            res.github.state === "ok"
+              ? "Synced with GitHub ✓"
+              : res.github.message,
+          updatedAt: res.github.updatedAt,
+        },
+        tripleSync: {
+          ...cur.tripleSync,
+          localFile: res.localFile,
+          github: res.github,
+        },
+      }));
+      return ok;
+    }
+
     const check = validateSiteDocument(state.doc);
     if (!check.ok) {
       set({
@@ -682,9 +869,45 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (state.dirty && !state.conflict) {
         await state.saveDraft();
       }
-      const created = await adminCreateSitePage(slug, cleanTitle);
-      await get().refreshPagesList();
-      await get().loadDraft(created.slug);
+      let created: SitePageRow | null = null;
+      try {
+        created = await adminCreateSitePage(slug, cleanTitle);
+      } catch {
+        created = {
+          id: `virtual_${slug}`,
+          tenant_id: "",
+          slug,
+          title: cleanTitle,
+          published_version_id: null,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+      }
+      const freshHtml = buildCleanNewHtmlPage(cleanTitle);
+      const emptyDoc: SiteDocument = { schema: 1, sections: [] };
+      set((cur) => ({
+        currentSlug: slug,
+        pageId: created!.id,
+        pagesList: cur.pagesList.some((p) => p.slug === slug)
+          ? cur.pagesList
+          : [...cur.pagesList, created!],
+        htmlMode: true,
+        htmlContent: freshHtml,
+        baseHtmlContent: freshHtml,
+        savedHtmlContent: "",
+        htmlSourceOrigin: "local-origin",
+        selectedHtmlElement: null,
+        lastHtmlMutation: null,
+        htmlUndoStack: [],
+        htmlRedoStack: [],
+        doc: emptyDoc,
+        dirty: true,
+        saveStatus: "dirty",
+        canUndo: false,
+        canRedo: false,
+        undoLabel: null,
+        redoLabel: null,
+      }));
       return created;
     } catch (err) {
       set({
@@ -873,6 +1096,34 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   undo: () => {
     const state = get();
+    if (state.htmlMode) {
+      if (state.htmlUndoStack.length === 0) return null;
+      const entry = state.htmlUndoStack[state.htmlUndoStack.length - 1];
+      if (!entry) return null;
+      const nextUndo = state.htmlUndoStack.slice(0, -1);
+      const redoEntry: HtmlHistoryEntry = {
+        label: entry.label || "Edit",
+        html: state.htmlContent,
+        selectedEid: state.selectedHtmlElement?.eid ?? null,
+        timestamp: Date.now(),
+      };
+      const nextRedo = [...state.htmlRedoStack, redoEntry].slice(-MAX_HISTORY);
+      const isDirty = entry.html !== state.savedHtmlContent;
+      set({
+        htmlContent: entry.html,
+        selectedHtmlElement: null,
+        lastHtmlMutation: null,
+        dirty: isDirty,
+        saveStatus: state.conflict ? "conflict" : isDirty ? "dirty" : "saved",
+        htmlUndoStack: nextUndo,
+        htmlRedoStack: nextRedo,
+        canUndo: nextUndo.length > 0,
+        canRedo: nextRedo.length > 0,
+        undoLabel: nextUndo[nextUndo.length - 1]?.label ?? null,
+        redoLabel: nextRedo[nextRedo.length - 1]?.label ?? null,
+      });
+      return entry.label || "Edit";
+    }
     if (state.transaction?.hasChanges) {
       const tx = state.transaction;
       const redoEntry: EditorHistoryEntry = {
@@ -952,6 +1203,34 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   redo: () => {
     const state = get();
+    if (state.htmlMode) {
+      if (state.htmlRedoStack.length === 0) return null;
+      const entry = state.htmlRedoStack[state.htmlRedoStack.length - 1];
+      if (!entry) return null;
+      const nextRedo = state.htmlRedoStack.slice(0, -1);
+      const undoEntry: HtmlHistoryEntry = {
+        label: entry.label || "Edit",
+        html: state.htmlContent,
+        selectedEid: state.selectedHtmlElement?.eid ?? null,
+        timestamp: Date.now(),
+      };
+      const nextUndo = [...state.htmlUndoStack, undoEntry].slice(-MAX_HISTORY);
+      const isDirty = entry.html !== state.savedHtmlContent;
+      set({
+        htmlContent: entry.html,
+        selectedHtmlElement: null,
+        lastHtmlMutation: null,
+        dirty: isDirty,
+        saveStatus: state.conflict ? "conflict" : isDirty ? "dirty" : "saved",
+        htmlUndoStack: nextUndo,
+        htmlRedoStack: nextRedo,
+        canUndo: nextUndo.length > 0,
+        canRedo: nextRedo.length > 0,
+        undoLabel: nextUndo[nextUndo.length - 1]?.label ?? null,
+        redoLabel: nextRedo[nextRedo.length - 1]?.label ?? null,
+      });
+      return entry.label || "Edit";
+    }
     if (state.redoStack.length === 0) return null;
     const entry = state.redoStack[state.redoStack.length - 1];
     if (!entry) return null;
@@ -998,11 +1277,90 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({
       undoStack: [],
       redoStack: [],
+      htmlUndoStack: [],
+      htmlRedoStack: [],
       canUndo: false,
       canRedo: false,
       undoLabel: null,
       redoLabel: null,
     }),
+
+  selectHtmlElement: (info) => set({ selectedHtmlElement: info }),
+
+  requestHtmlTextEdit: () =>
+    set((cur) => ({ htmlEditTextNonce: cur.htmlEditTextNonce + 1 })),
+
+  requestScrollToHtmlEid: (eid) =>
+    set({ htmlScrollToEidRequest: { eid, ts: Date.now() } }),
+
+  commitHtml: (label, nextHtml, nextSelection, coalesceKey) => {
+    const state = get();
+    if (!nextHtml || nextHtml === state.htmlContent) {
+      if (nextSelection !== undefined) {
+        set({ selectedHtmlElement: nextSelection });
+      }
+      return;
+    }
+    const now = Date.now();
+    const prevUndo = state.htmlUndoStack;
+    const top = prevUndo[prevUndo.length - 1];
+    let nextUndo: HtmlHistoryEntry[];
+
+    if (
+      coalesceKey &&
+      top &&
+      top.coalesceKey === coalesceKey &&
+      now - top.timestamp <= COALESCE_WINDOW_MS
+    ) {
+      nextUndo = [...prevUndo.slice(0, -1), { ...top, timestamp: now }];
+    } else {
+      const entry: HtmlHistoryEntry = {
+        label,
+        html: state.htmlContent,
+        selectedEid: state.selectedHtmlElement?.eid ?? null,
+        coalesceKey,
+        timestamp: now,
+      };
+      nextUndo = [...prevUndo, entry].slice(-MAX_HISTORY);
+    }
+
+    const isDirty = nextHtml !== state.savedHtmlContent;
+    set({
+      htmlContent: nextHtml,
+      ...(nextSelection !== undefined ? { selectedHtmlElement: nextSelection } : {}),
+      dirty: isDirty,
+      saveStatus: state.conflict ? "conflict" : isDirty ? "dirty" : "saved",
+      saveError: null,
+      htmlUndoStack: nextUndo,
+      htmlRedoStack: [],
+      canUndo: nextUndo.length > 0,
+      canRedo: false,
+      undoLabel: nextUndo[nextUndo.length - 1]?.label ?? null,
+      redoLabel: null,
+    });
+  },
+
+  mutateSelectedHtmlElement: (label, mutation, coalesceKey) => {
+    const state = get();
+    const targetEid = state.selectedHtmlElement?.eid ?? "";
+    const result = applyHtmlMutation(state.htmlContent, targetEid, mutation);
+    if (result.html !== state.htmlContent) {
+      state.commitHtml(
+        label,
+        result.html,
+        mutation.type === "delete" ? null : undefined,
+        coalesceKey
+      );
+      set({
+        lastHtmlMutation: result.structural
+          ? null
+          : { eid: targetEid, mutation, html: result.html, ts: Date.now() },
+      });
+    } else if (mutation.type === "delete") {
+      set({ selectedHtmlElement: null });
+    }
+    return { structural: result.structural, nextEid: result.nextEid };
+  },
 
   selectSection: (sectionId) =>
     set({ selectedSectionId: sectionId, selectedElementId: null, enteredGroupId: null }),
@@ -1145,6 +1503,91 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const state = get();
     if (state.conflict) {
       return false;
+    }
+
+    if (state.htmlMode) {
+      const currentHtml = state.htmlContent;
+      if (!currentHtml || !currentHtml.trim()) {
+        set({
+          saveStatus: "invalid",
+          saveError: "Not saved: HTML page is empty",
+        });
+        return false;
+      }
+
+      set({
+        saving: true,
+        saveStatus: "saving",
+        saveError: null,
+        githubSyncState: skipDevSync
+          ? state.githubSyncState
+          : { ...state.githubSyncState, phase: "syncing", message: "Saving HTML..." },
+        tripleSync: {
+          supabase: { state: "skipped", message: "Standalone HTML page" },
+          localFile: { state: "syncing", message: "Saving local HTML..." },
+          github: skipDevSync
+            ? state.tripleSync.github
+            : { state: "syncing", message: "Syncing to GitHub..." },
+        },
+      });
+
+      try {
+        const res = skipDevSync
+          ? {
+              localFile: { state: "ok" as const, message: "Saved locally" },
+              github: state.tripleSync.github,
+            }
+          : await syncEditorStateToDevCode(state.currentSlug, state.doc, undefined, {
+              htmlContent: currentHtml,
+              baseHtml: state.baseHtmlContent,
+            });
+
+        const latestHtml = get().htmlContent;
+        const stillDirty = latestHtml !== currentHtml;
+        const savedAtStr = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const ghStatePhase =
+          res.github.state === "error" ? "error" : "synced";
+
+        set({
+          saving: false,
+          savedHtmlContent: currentHtml,
+          dirty: stillDirty,
+          saveStatus: stillDirty ? "dirty" : "saved",
+          lastSavedAt: savedAtStr,
+          saveError: res.github.state === "error" ? res.github.message : null,
+          githubSyncState: {
+            ...get().githubSyncState,
+            phase: ghStatePhase,
+            message:
+              res.github.state === "ok"
+                ? "Synced with GitHub ✓"
+                : res.github.message,
+            updatedAt: res.github.updatedAt ?? savedAtStr,
+          },
+          tripleSync: {
+            supabase: { state: "skipped", message: "Standalone HTML page" },
+            localFile: res.localFile,
+            github: res.github,
+          },
+        });
+        return res.github.state !== "error";
+      } catch (err) {
+        const errMsg = extractStoreErrorMessage(err, "Failed to save HTML page");
+        set({
+          saving: false,
+          saveStatus: "offline",
+          saveError: errMsg,
+          githubSyncState: {
+            ...get().githubSyncState,
+            phase: "error",
+            message: errMsg,
+          },
+        });
+        return false;
+      }
     }
 
     const check = validateSiteDocument(state.doc);

@@ -3,6 +3,8 @@ import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-na
 import {
   ChevronDown,
   ChevronRight,
+  ChevronUp,
+  Copy,
   EditIcon,
   Eye,
   EyeOff,
@@ -19,6 +21,11 @@ import {
 } from "@/components/editor/editorHelpers";
 import { makeEditorId, useEditorStore } from "@/components/editor/useEditorStore";
 import { useHomeData } from "@/components/home/HomeDataContext";
+import {
+  applyHtmlMutation,
+  readHtmlElementsTree,
+  type HtmlLayerNode,
+} from "@/lib/siteEditor/htmlBridge";
 import { convertBuiltinSection } from "@/lib/siteEditor/convert";
 import type { SiteElement } from "@/lib/siteEditor/types";
 import { sanitizeElementProps } from "@/lib/siteEditor/validate";
@@ -314,7 +321,280 @@ type LayerDisplayItem =
       members: SiteElement[];
     };
 
+function HtmlLayersList() {
+  const htmlContent = useEditorStore((s) => s.htmlContent);
+  const selectedHtmlElement = useEditorStore((s) => s.selectedHtmlElement);
+  const selectHtmlElement = useEditorStore((s) => s.selectHtmlElement);
+  const requestScrollToHtmlEid = useEditorStore((s) => s.requestScrollToHtmlEid);
+  const commitHtml = useEditorStore((s) => s.commitHtml);
+
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const nodes = useMemo(() => readHtmlElementsTree(htmlContent), [htmlContent]);
+
+  const grouped = useMemo(() => {
+    const order: string[] = [];
+    const map = new Map<string, HtmlLayerNode[]>();
+    for (const node of nodes) {
+      const grp = node.semanticGroup || "Page Content";
+      if (!map.has(grp)) {
+        map.set(grp, []);
+        order.push(grp);
+      }
+      map.get(grp)!.push(node);
+    }
+    return order.map((name) => ({ name, items: map.get(name)! }));
+  }, [nodes]);
+
+  const handleSelectNode = (node: HtmlLayerNode) => {
+    requestScrollToHtmlEid(node.eid);
+  };
+
+  const handleToggleHide = (node: HtmlLayerNode) => {
+    const res = applyHtmlMutation(htmlContent, node.eid, {
+      type: "set-attr",
+      hidden: !node.hidden,
+    });
+    if (res.html !== htmlContent) {
+      commitHtml(node.hidden ? "Show element" : "Hide element", res.html);
+    }
+  };
+
+  const handleToggleLock = (node: HtmlLayerNode) => {
+    const res = applyHtmlMutation(htmlContent, node.eid, {
+      type: "set-attr",
+      locked: !node.locked,
+    });
+    if (res.html !== htmlContent) {
+      commitHtml(node.locked ? "Unlock element" : "Lock element", res.html);
+    }
+  };
+
+  const handleMoveSibling = (node: HtmlLayerNode, direction: "up" | "down") => {
+    if (node.isProtected || node.locked) return;
+    const res = applyHtmlMutation(htmlContent, node.eid, {
+      type: "move-sibling",
+      direction,
+    });
+    if (res.html !== htmlContent) {
+      commitHtml(`Move element ${direction}`, res.html);
+    }
+  };
+
+  const handleDuplicateNode = (node: HtmlLayerNode) => {
+    if (node.isProtected) return;
+    const res = applyHtmlMutation(htmlContent, node.eid, { type: "duplicate" });
+    if (res.html !== htmlContent) {
+      commitHtml("Duplicate element", res.html);
+    }
+  };
+
+  const handleDeleteNode = (node: HtmlLayerNode) => {
+    if (node.isProtected || node.locked) return;
+    const res = applyHtmlMutation(htmlContent, node.eid, { type: "delete" });
+    if (res.html !== htmlContent) {
+      commitHtml(
+        "Delete element",
+        res.html,
+        selectedHtmlElement?.eid === node.eid ? null : undefined
+      );
+      if (selectedHtmlElement?.eid === node.eid) {
+        selectHtmlElement(null);
+      }
+    }
+  };
+
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{ padding: 10, gap: 8 }}
+    >
+      <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#A1A1AA] px-1">
+        HTML Page Layers ({nodes.length})
+      </Text>
+      {grouped.length === 0 ? (
+        <View className="p-4 rounded-xl border border-[#262626] bg-[#121212]">
+          <Text className="text-xs text-[#A1A1AA]">
+            No editable HTML elements found on this page.
+          </Text>
+        </View>
+      ) : (
+        grouped.map((group) => {
+          const collapsed = Boolean(collapsedGroups[group.name]);
+          return (
+            <View
+              key={group.name}
+              className="rounded-xl border border-[#262626] bg-[#0F0F12] overflow-hidden"
+            >
+              <Pressable
+                onPress={() =>
+                  setCollapsedGroups((cur) => ({
+                    ...cur,
+                    [group.name]: !cur[group.name],
+                  }))
+                }
+                className="flex-row items-center justify-between px-2.5 py-2 bg-[#16161B] border-b border-[#262626]"
+              >
+                <View className="flex-row items-center gap-1.5">
+                  {collapsed ? (
+                    <ChevronRight size={13} color="#A1A1AA" />
+                  ) : (
+                    <ChevronDown size={13} color="#A1A1AA" />
+                  )}
+                  <Text className="text-[11px] font-extrabold text-white">
+                    {group.name}
+                  </Text>
+                </View>
+                <Text className="text-[10px] font-bold text-[#71717A]">
+                  {group.items.length}
+                </Text>
+              </Pressable>
+
+              {!collapsed && (
+                <View className="p-1.5 gap-1">
+                  {group.items.map((node) => {
+                    const isSelected = selectedHtmlElement?.eid === node.eid;
+                    return (
+                      <Pressable
+                        key={node.eid}
+                        onPress={() => handleSelectNode(node)}
+                        style={{
+                          marginLeft: Math.max(0, (node.depth - 1) * 8),
+                          borderWidth: 1,
+                          borderColor: isSelected ? "#38BDF8" : "#262626",
+                          backgroundColor: isSelected
+                            ? "rgba(56,189,248,0.12)"
+                            : "#121212",
+                          borderRadius: 9,
+                          paddingHorizontal: 8,
+                          paddingVertical: 6,
+                        }}
+                        className="flex-row items-center justify-between gap-1.5"
+                      >
+                        <View className="flex-1 min-w-0">
+                          <View className="flex-row items-center gap-1.5">
+                            <View className="px-1.5 py-0.5 rounded bg-[#18181B] border border-[#333333]">
+                              <Text className="text-[9px] font-extrabold text-[#38BDF8]">
+                                {node.tagName}
+                              </Text>
+                            </View>
+                            <Text
+                              numberOfLines={1}
+                              className="text-[11px] font-bold text-white flex-1"
+                            >
+                              {node.label}
+                            </Text>
+                          </View>
+                          {Boolean(node.previewText) && (
+                            <Text
+                              numberOfLines={1}
+                              className="text-[10px] text-[#A1A1AA] mt-0.5"
+                            >
+                              {node.previewText}
+                            </Text>
+                          )}
+                        </View>
+                        <View className="flex-row items-center gap-0.5">
+                          {node.canMoveUp && !node.locked && (
+                            <Pressable
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                handleMoveSibling(node, "up");
+                              }}
+                              className="p-1 rounded bg-[#18181B]"
+                              accessibilityLabel="Move up"
+                            >
+                              <ChevronUp size={12} color="#38BDF8" />
+                            </Pressable>
+                          )}
+                          {node.canMoveDown && !node.locked && (
+                            <Pressable
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                handleMoveSibling(node, "down");
+                              }}
+                              className="p-1 rounded bg-[#18181B]"
+                              accessibilityLabel="Move down"
+                            >
+                              <ChevronDown size={12} color="#3B82F6" />
+                            </Pressable>
+                          )}
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              handleToggleHide(node);
+                            }}
+                            className="p-1 rounded bg-[#18181B]"
+                            accessibilityLabel={node.hidden ? "Show" : "Hide"}
+                          >
+                            {node.hidden ? (
+                              <EyeOff size={12} color="#71717A" />
+                            ) : (
+                              <Eye size={12} color="#10B981" />
+                            )}
+                          </Pressable>
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              handleToggleLock(node);
+                            }}
+                            className="p-1 rounded bg-[#18181B]"
+                            accessibilityLabel={node.locked ? "Unlock" : "Lock"}
+                          >
+                            {node.locked ? (
+                              <Lock size={12} color="#F59E0B" />
+                            ) : (
+                              <Unlock size={12} color="#71717A" />
+                            )}
+                          </Pressable>
+                          {!node.isProtected && (
+                            <>
+                              <Pressable
+                                onPress={(e) => {
+                                  e.stopPropagation?.();
+                                  handleDuplicateNode(node);
+                                }}
+                                className="p-1 rounded bg-[#18181B]"
+                                accessibilityLabel="Duplicate"
+                              >
+                                <Copy size={12} color="#818CF8" />
+                              </Pressable>
+                              {!node.locked && (
+                                <Pressable
+                                  onPress={(e) => {
+                                    e.stopPropagation?.();
+                                    handleDeleteNode(node);
+                                  }}
+                                  className="p-1 rounded bg-[#2A1215]"
+                                  accessibilityLabel="Delete"
+                                >
+                                  <Trash2 size={12} color="#FCA5A5" />
+                                </Pressable>
+                              )}
+                            </>
+                          )}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          );
+        })
+      )}
+    </ScrollView>
+  );
+}
+
 export function LayersDrawer() {
+  const htmlMode = useEditorStore((s) => s.htmlMode);
+  if (htmlMode) {
+    return <HtmlLayersList />;
+  }
+  return <ArtboardLayersDrawer />;
+}
+
+function ArtboardLayersDrawer() {
   const doc = useEditorStore((s) => s.doc);
   const selectedSectionId = useEditorStore((s) => s.selectedSectionId);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);

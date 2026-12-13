@@ -234,7 +234,7 @@ module.exports = async function handler(req, res) {
           filePath: item.path,
           contentBase64: item.contentBase64,
           message: item.message,
-          maxRetries: 2,
+          maxRetries: 3,
         });
         results.push(committed);
       }

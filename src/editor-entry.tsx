@@ -4,7 +4,12 @@ import React, { Component, Suspense, lazy, useEffect, type ReactNode } from "rea
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SpinningLoader } from "@/components/editor/icons";
-import { isAdminRole, isSuperAdminRole, useAuthStore } from "@/stores/useAuthStore";
+import {
+  isAdminRole,
+  isLocalDevHost,
+  isSuperAdminRole,
+  useAuthStore,
+} from "@/stores/useAuthStore";
 
 const EditorView = lazy(() => import("@/components/editor/EditorView"));
 
@@ -23,20 +28,20 @@ function EditorLoadingScreen({ label }: { label: string }) {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         width: "100%",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
         gap: "12px",
-        background: "#000000",
+        background: "#090d16",
         color: "#FFFFFF",
         fontFamily: "Outfit, Inter, system-ui, sans-serif",
       }}
     >
       <SpinningLoader size={28} color="#FFFFFF" />
-      <div style={{ fontSize: "13px", fontWeight: 700, color: "#A1A1AA" }}>
+      <div style={{ fontSize: "13px", fontWeight: 700, color: "#94A3B8" }}>
         {label}
       </div>
     </div>
@@ -45,21 +50,16 @@ function EditorLoadingScreen({ label }: { label: string }) {
 
 function EditorAppRoot() {
   const initializeAuth = useAuthStore((s) => s.initialize);
+  const enterDevSuperAdmin = useAuthStore((s) => s.enterDevSuperAdmin);
   const initialized = useAuthStore((s) => s.initialized);
   const profile = useAuthStore((s) => s.profile);
   const isSuperAdmin = isSuperAdminRole(profile?.role_key);
+  const canLocalDev = isLocalDevHost();
+  const canAdmin = isAdminRole(profile?.role_key);
 
   useEffect(() => {
     initializeAuth().catch(() => {});
   }, [initializeAuth]);
-
-  useEffect(() => {
-    if (!initialized || isSuperAdmin) return;
-    const fallback = isAdminRole(profile?.role_key)
-      ? "/admin.html"
-      : "/login.html?redirect=%2Feditor";
-    window.location.replace(fallback);
-  }, [initialized, isSuperAdmin, profile?.role_key]);
 
   if (!initialized) {
     return <EditorLoadingScreen label="Verifying Super Admin session..." />;
@@ -69,33 +69,54 @@ function EditorAppRoot() {
     return (
       <div
         style={{
-          minHeight: "100vh",
+          minHeight: "100dvh",
+          width: "100%",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
           gap: "14px",
           padding: "24px",
-          background: "#FFFDF7",
-          color: "#0F172A",
+          background: "#090d16",
+          color: "#FFFFFF",
           fontFamily: "Outfit, Inter, system-ui, sans-serif",
           textAlign: "center",
         }}
       >
         <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 900 }}>
-          Super Admin Access Required
+          {profile ? "Super Admin Access Required" : "Super Admin Sign In Required"}
         </h1>
-        <p style={{ margin: 0, fontSize: "13px", color: "#475569", maxWidth: "360px" }}>
+        <p style={{ margin: 0, fontSize: "13px", color: "#94A3B8", maxWidth: "360px" }}>
           The Visual Site Editor is restricted exclusively to Super Admin accounts.
         </p>
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+          {canLocalDev && (
+            <button
+              type="button"
+              onClick={() => {
+                enterDevSuperAdmin();
+              }}
+              style={{
+                padding: "10px 18px",
+                borderRadius: "12px",
+                border: 0,
+                background: "#38BDF8",
+                color: "#090d16",
+                fontSize: "13px",
+                fontWeight: 800,
+                cursor: "pointer",
+              }}
+            >
+              Dev Super Admin (Localhost)
+            </button>
+          )}
           <a
-            href="/login.html?redirect=%2Feditor"
+            href="/login?redirect=%2Feditor"
             style={{
               padding: "10px 18px",
               borderRadius: "12px",
-              background: "#0038FF",
-              color: "#FFFFFF",
+              background: "#FFFFFF",
+              color: "#090d16",
               fontSize: "13px",
               fontWeight: 800,
               textDecoration: "none",
@@ -103,13 +124,31 @@ function EditorAppRoot() {
           >
             Sign In
           </a>
+          {canAdmin && (
+            <a
+              href="/admin"
+              style={{
+                padding: "10px 18px",
+                borderRadius: "12px",
+                border: "1px solid #334155",
+                background: "#111827",
+                color: "#FFFFFF",
+                fontSize: "13px",
+                fontWeight: 700,
+                textDecoration: "none",
+              }}
+            >
+              Open Admin
+            </a>
+          )}
           <a
             href="/index.html"
             style={{
               padding: "10px 18px",
               borderRadius: "12px",
-              border: "1px solid #CBD5E1",
-              color: "#0F172A",
+              border: "1px solid #334155",
+              background: "#111827",
+              color: "#FFFFFF",
               fontSize: "13px",
               fontWeight: 700,
               textDecoration: "none",

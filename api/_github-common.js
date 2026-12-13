@@ -22,6 +22,7 @@ function resolveRepoConfig() {
 }
 
 function setNoStoreHeaders(res) {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("CDN-Cache-Control", "no-store");
@@ -194,6 +195,7 @@ async function putGitHubFileWithRetry({
     }
 
     if (putResp.status === 409 && attempt < maxRetries) {
+      await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)));
       continue;
     }
 

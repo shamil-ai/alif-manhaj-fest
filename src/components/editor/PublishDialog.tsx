@@ -221,6 +221,9 @@ export function PublishDialog({
   const pagesList = useEditorStore((s) => s.pagesList);
   const pageId = useEditorStore((s) => s.pageId);
   const publishedVersionId = useEditorStore((s) => s.publishedVersionId);
+  const htmlMode = useEditorStore((s) => s.htmlMode);
+  const htmlContent = useEditorStore((s) => s.htmlContent);
+  const baseHtmlContent = useEditorStore((s) => s.baseHtmlContent);
   const doc = useEditorStore((s) => s.doc);
   const saveDraft = useEditorStore((s) => s.saveDraft);
   const loadDraft = useEditorStore((s) => s.loadDraft);
@@ -314,7 +317,18 @@ export function PublishDialog({
         };
       }
 
-      const res = await syncEditorStateToDevCode(currentSlug, latestDoc);
+      const latestState = useEditorStore.getState();
+      const res = await syncEditorStateToDevCode(
+        currentSlug,
+        latestDoc,
+        undefined,
+        latestState.htmlMode
+          ? {
+              htmlContent: latestState.htmlContent,
+              baseHtml: latestState.baseHtmlContent,
+            }
+          : undefined
+      );
       setTripleSync({
         supabase: supabaseStatus,
         localFile: res.localFile,
@@ -355,6 +369,23 @@ export function PublishDialog({
   }, [visible]);
 
   const analysis = useMemo(() => {
+    if (htmlMode) {
+      const blocking: string[] =
+        !htmlContent || !htmlContent.trim()
+          ? ["HTML page content is empty."]
+          : [];
+      const warnings: string[] = [];
+      if (assetsError) {
+        warnings.push(assetsError);
+      }
+      const byteKb = Math.max(1, Math.round(htmlContent.length / 1024));
+      return {
+        blocking,
+        warnings,
+        diffSummary: `Standalone HTML page (${byteKb} KB)`,
+      };
+    }
+
     const valid = validateSiteDocument(doc);
     const blocking: string[] = valid.ok ? [] : [...valid.errors];
     const warnings: string[] = [];
@@ -453,7 +484,7 @@ export function PublishDialog({
     const diffSummary = `${sectionDetail}, ${elementDetail}, ${refs.length} images`;
 
     return { blocking, warnings, diffSummary };
-  }, [doc, assets, assetsError, publishedDoc]);
+  }, [htmlMode, htmlContent, doc, assets, assetsError, publishedDoc]);
 
   if (!visible) return null;
 
@@ -461,18 +492,66 @@ export function PublishDialog({
     if (analysis.blocking.length > 0 || busy) return;
     setBusy(true);
     setError(null);
-    const latestDoc = useEditorStore.getState().doc;
+    const latestState = useEditorStore.getState();
+    const latestDoc = latestState.doc;
+    const isHtmlMode = latestState.htmlMode;
     const activeGhCfg = readGitHubSyncConfig();
 
     try {
       setTripleSync({
-        supabase: { state: "syncing", message: "Publishing..." },
+        supabase: isHtmlMode
+          ? { state: "skipped", message: "Standalone HTML page" }
+          : { state: "syncing", message: "Publishing..." },
         localFile: { state: "syncing", message: "Writing local files..." },
         github: {
           state: activeGhCfg.enabled ? "syncing" : "skipped",
           message: activeGhCfg.enabled ? "Pushing to GitHub..." : "Paused",
         },
       });
+
+      if (isHtmlMode) {
+        const devRes = await syncEditorStateToDevCode(
+          currentSlug,
+          latestDoc,
+          undefined,
+          {
+            htmlContent: latestState.htmlContent,
+            baseHtml: latestState.baseHtmlContent,
+          }
+        );
+        const supabaseStatus: SyncTargetStatus = {
+          state: "skipped",
+          message: "Standalone HTML page",
+        };
+        setTripleSync({
+          supabase: supabaseStatus,
+          localFile: devRes.localFile,
+          github: devRes.github,
+        });
+        if (devRes.github.state === "ok" || devRes.localFile.state === "ok") {
+          useEditorStore.setState({
+            savedHtmlContent: latestState.htmlContent,
+            dirty: false,
+            saveStatus: "saved",
+            githubSyncState: {
+              ...latestState.githubSyncState,
+              phase: devRes.github.state === "error" ? "error" : "synced",
+              message:
+                devRes.github.state === "ok"
+                  ? "Synced with GitHub ✓"
+                  : devRes.github.message,
+              updatedAt: devRes.github.updatedAt,
+            },
+          });
+        }
+        if (activeGhCfg.enabled && devRes.github.state === "error") {
+          setError(`GitHub: ${devRes.github.message}`);
+        } else {
+          onPublished(`html_${Date.now()}`);
+          onClose();
+        }
+        return;
+      }
 
       // 1. Supabase save + publish (isolated so credentials/RLS failure never blocks GitHub or Local sync)
       let supabaseStatus: SyncTargetStatus;

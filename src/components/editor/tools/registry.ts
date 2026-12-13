@@ -7,6 +7,7 @@ import type {
   SiteSection,
 } from "@/lib/siteEditor/types";
 import type { EditorBreakpoint } from "@/components/editor/useEditorStore";
+import type { SelectedHtmlElementInfo } from "@/lib/siteEditor/htmlBridge";
 
 export type AssetPickerMode =
   | "insert"
@@ -27,6 +28,8 @@ export type EditorTab =
   | "siteBuilder";
 
 export interface ToolContext {
+  htmlMode?: boolean;
+  selectedHtmlElement?: SelectedHtmlElementInfo | null;
   doc: SiteDocument;
   breakpoint: EditorBreakpoint;
   selection: {
@@ -171,6 +174,23 @@ export function toolApplies(tool: EditorTool, ctx: ToolContext): boolean {
   const { appliesTo } = tool;
   if (typeof appliesTo === "function") {
     return appliesTo(ctx);
+  }
+  if (ctx.htmlMode) {
+    const sel = ctx.selectedHtmlElement;
+    if (appliesTo === "none") {
+      return !sel;
+    }
+    if (appliesTo === "page") {
+      return true;
+    }
+    if (Array.isArray(appliesTo)) {
+      if (!sel) return false;
+      if (appliesTo.includes("text") && sel.isTextEditable) return true;
+      if (appliesTo.includes("image") && (sel.isImage || Boolean(sel.bgImageUrl))) return true;
+      if (appliesTo.includes("shape") && !sel.isImage) return true;
+      return false;
+    }
+    return false;
   }
   if (appliesTo === "none") {
     return !ctx.selectedElement;

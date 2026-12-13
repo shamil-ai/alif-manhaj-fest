@@ -26,6 +26,8 @@ import {
 import { EDITOR_THEME_VARS } from "@/components/editor/editorTheme";
 import { EditableNumberValue } from "@/components/editor/EditableNumberValue";
 import { EditorStage } from "@/components/editor/EditorStage";
+import { HtmlNavFooterDrawer } from "@/components/editor/HtmlNavFooterDrawer";
+import { HtmlStyleDrawer, type HtmlDrawerSection } from "@/components/editor/HtmlStyleDrawer";
 import {
   computeAutoFitZoom,
   getDeviceBadgeLabel,
@@ -110,7 +112,9 @@ import {
 import { useHomeData } from "@/components/home/HomeDataContext";
 import { HomeDataLoader } from "@/components/home/HomeDataLoader";
 import { adminListVersions } from "@/lib/api/siteEditorApi";
-import type { BuiltinAssetEntry } from "@/lib/siteEditor/builtinAssets";
+import { resolveUnifiedAssetUrl } from "@/lib/siteEditor/assetRegistry";
+import { getBuiltinAsset, type BuiltinAssetEntry } from "@/lib/siteEditor/builtinAssets";
+import { readHtmlElementsTree } from "@/lib/siteEditor/htmlBridge";
 import type {
   SiteAssetRow,
   SiteDocument,
@@ -132,7 +136,11 @@ import {
   sanitizeElementProps,
   validateSiteDocument,
 } from "@/lib/siteEditor/validate";
-import { isSuperAdminRole, useAuthStore } from "@/stores/useAuthStore";
+import {
+  isLocalDevHost,
+  isSuperAdminRole,
+  useAuthStore,
+} from "@/stores/useAuthStore";
 
 const TAB_STORAGE_KEY = "fest-editor-active-tab";
 
@@ -164,7 +172,13 @@ function EditorWorkspace() {
   const { width } = useWindowDimensions();
   const profile = useAuthStore((s) => s.profile);
   const initialized = useAuthStore((s) => s.initialized);
+  const initializeAuth = useAuthStore((s) => s.initialize);
+  const enterDevSuperAdmin = useAuthStore((s) => s.enterDevSuperAdmin);
   const homeData = useHomeData();
+
+  useEffect(() => {
+    initializeAuth().catch(() => {});
+  }, [initializeAuth]);
 
   const loading = useEditorStore((s) => s.loading);
   const loadError = useEditorStore((s) => s.loadError);
@@ -172,6 +186,12 @@ function EditorWorkspace() {
   const pagesList = useEditorStore((s) => s.pagesList);
   const pageId = useEditorStore((s) => s.pageId);
   const publishedVersionId = useEditorStore((s) => s.publishedVersionId);
+  const htmlMode = useEditorStore((s) => s.htmlMode);
+  const htmlContent = useEditorStore((s) => s.htmlContent);
+  const selectedHtmlElement = useEditorStore((s) => s.selectedHtmlElement);
+  const selectHtmlElement = useEditorStore((s) => s.selectHtmlElement);
+  const mutateSelectedHtmlElement = useEditorStore((s) => s.mutateSelectedHtmlElement);
+  const requestHtmlTextEdit = useEditorStore((s) => s.requestHtmlTextEdit);
   const doc = useEditorStore((s) => s.doc);
   const selectedSectionId = useEditorStore((s) => s.selectedSectionId);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
@@ -229,6 +249,10 @@ function EditorWorkspace() {
     return saved && TABS.some((t) => t.id === saved) ? saved : "pages";
   });
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
+  const [htmlStyleSection, setHtmlStyleSection] =
+    useState<HtmlDrawerSection | null>(null);
+  const [htmlNavFooterOpen, setHtmlNavFooterOpen] = useState(false);
+  const [htmlNavFooterRegion, setHtmlNavFooterRegion] = useState<"navbar" | "footer">("navbar");
   const [responsivePanelOpen, setResponsivePanelOpen] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
@@ -527,6 +551,24 @@ function EditorWorkspace() {
 
 
 
+  useEffect(() => {
+    if (!htmlMode) {
+      setHtmlStyleSection(null);
+      setHtmlNavFooterOpen(false);
+      return;
+    }
+    if (
+      !selectedHtmlElement &&
+      htmlStyleSection &&
+      htmlStyleSection !== "elements" &&
+      htmlStyleSection !== "canvas" &&
+      htmlStyleSection !== "page-setup" &&
+      htmlStyleSection !== "brand"
+    ) {
+      setHtmlStyleSection(null);
+    }
+  }, [htmlMode, selectedHtmlElement?.eid, htmlStyleSection]);
+
   // Auto-close open drawer if newly selected element doesn't match it
   useEffect(() => {
     if (!activeToolId) return;
@@ -564,6 +606,11 @@ function EditorWorkspace() {
       }
 
       if (e.key === "Escape") {
+        if (htmlStyleSection) {
+          e.preventDefault();
+          setHtmlStyleSection(null);
+          return;
+        }
         if (activeToolId) {
           e.preventDefault();
           closeDrawer(false);
@@ -576,7 +623,11 @@ function EditorWorkspace() {
           return;
         }
         if (!inField) {
-          selectElement(selectedSectionId, null);
+          if (htmlMode) {
+            selectHtmlElement(null);
+          } else {
+            selectElement(selectedSectionId, null);
+          }
         }
         return;
       }
@@ -598,6 +649,21 @@ function EditorWorkspace() {
         e.preventDefault();
         const lbl = redo();
         if (lbl) showToast(`Redid: ${lbl}`);
+        return;
+      }
+
+      if (htmlMode) {
+        if (!selectedHtmlElement) return;
+        if ((e.key === "Delete" || e.key === "Backspace") && !selectedHtmlElement.isProtected) {
+          e.preventDefault();
+          mutateSelectedHtmlElement("Delete element", { type: "delete" });
+          return;
+        }
+        if (mod && e.key.toLowerCase() === "d" && !selectedHtmlElement.isProtected) {
+          e.preventDefault();
+          mutateSelectedHtmlElement("Duplicate element", { type: "duplicate" });
+          return;
+        }
         return;
       }
 
@@ -708,6 +774,9 @@ function EditorWorkspace() {
     };
   }, [
     doc,
+    htmlMode,
+    htmlStyleSection,
+    selectedHtmlElement,
     selectedSectionId,
     selectedElementId,
     breakpoint,
@@ -723,6 +792,8 @@ function EditorWorkspace() {
     redo,
     showToast,
     selectElement,
+    selectHtmlElement,
+    mutateSelectedHtmlElement,
     setClipboard,
     saveDraft,
     closeDrawer,
@@ -785,11 +856,13 @@ function EditorWorkspace() {
 
   const layerCount = useMemo(
     () =>
-      doc.sections.reduce(
-        (acc, sec) => acc + (getActiveArtboard(sec, breakpoint)?.elements.length ?? 0),
-        0
-      ),
-    [doc.sections, breakpoint]
+      htmlMode
+        ? readHtmlElementsTree(htmlContent).length
+        : doc.sections.reduce(
+            (acc, sec) => acc + (getActiveArtboard(sec, breakpoint)?.elements.length ?? 0),
+            0
+          ),
+    [htmlMode, htmlContent, doc.sections, breakpoint]
   );
 
   if (Platform.OS !== "web") {
@@ -804,9 +877,9 @@ function EditorWorkspace() {
 
   if (!initialized) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#000000] p-6 gap-3">
+      <View className="flex-1 items-center justify-center bg-[#090d16] p-6 gap-3">
         <SpinningLoader size={24} color="#FFFFFF" />
-        <Text className="text-xs font-extrabold uppercase tracking-wider text-[#A1A1AA]">
+        <Text className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8]">
           Checking editor permissions...
         </Text>
       </View>
@@ -814,26 +887,53 @@ function EditorWorkspace() {
   }
 
   if (initialized && !isSuperAdmin) {
+    const canLocalDev = isLocalDevHost();
     return (
-      <View className="flex-1 items-center justify-center bg-[#000000] p-6 gap-4">
-        <Text className="text-lg font-black text-[#FFFFFF]">Super Admin Only</Text>
-        <Text className="text-xs text-[#A1A1AA]">
+      <View className="flex-1 items-center justify-center bg-[#090d16] p-6 gap-4">
+        <Text className="text-lg font-black text-[#FFFFFF]">
+          {profile ? "Super Admin Only" : "Super Admin Sign In Required"}
+        </Text>
+        <Text className="text-xs text-[#94A3B8] text-center max-w-sm">
           Only Super Admin accounts can access the Visual Site Editor.
         </Text>
-        <Pressable
-          onPress={() =>
-            router.replace(
-              (profile?.role_key === "festival_admin" ||
-              profile?.role_key === "stage_manager" ||
-              profile?.role_key === "announcer"
-                ? "/admin"
-                : "/") as never
-            )
-          }
-          className="min-h-[44px] items-center justify-center rounded-xl bg-[#FFFFFF] px-5"
-        >
-          <Text className="text-xs font-extrabold text-[#000000]">Back to Home</Text>
-        </Pressable>
+        <View className="flex-row flex-wrap items-center justify-center gap-2.5">
+          {canLocalDev && (
+            <Pressable
+              onPress={() => {
+                enterDevSuperAdmin();
+              }}
+              className="min-h-[44px] items-center justify-center rounded-xl bg-[#38BDF8] px-5"
+            >
+              <Text className="text-xs font-extrabold text-[#090d16]">
+                Dev Super Admin (Localhost)
+              </Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => {
+              if (typeof window !== "undefined") {
+                window.location.href = "/login?redirect=%2Feditor";
+              } else {
+                router.push("/login" as never);
+              }
+            }}
+            className="min-h-[44px] items-center justify-center rounded-xl bg-[#FFFFFF] px-5"
+          >
+            <Text className="text-xs font-extrabold text-[#090d16]">Sign In</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              if (typeof window !== "undefined") {
+                window.location.href = "/index.html";
+              } else {
+                router.replace("/" as never);
+              }
+            }}
+            className="min-h-[44px] items-center justify-center rounded-xl border border-[#334155] bg-[#111827] px-4"
+          >
+            <Text className="text-xs font-bold text-[#FFFFFF]">Back to Home</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -846,6 +946,20 @@ function EditorWorkspace() {
       | "cta-button"
       | "live-status"
   ) => {
+    if (htmlMode) {
+      const htmlPreset =
+        preset === "heading"
+          ? "heading"
+          : preset === "cta-button"
+          ? "button"
+          : "text";
+      mutateSelectedHtmlElement(`Insert ${htmlPreset}`, {
+        type: "insert-element",
+        preset: htmlPreset,
+      });
+      showToast(`Added ${htmlPreset} to page`);
+      return;
+    }
     const resolved = ensureEditableArtboard();
     if (!resolved) return;
     const { section: targetSec, artboard: ab } = resolved;
@@ -866,6 +980,35 @@ function EditorWorkspace() {
   ) => {
     const mode = modeOverride ?? assetPickerMode ?? "insert";
     setAssetPickerMode(null);
+
+    if (htmlMode) {
+      const resolvedUrl =
+        (source.builtinId ? getBuiltinAsset(source.builtinId)?.url : undefined) ||
+        (source.path ? resolveUnifiedAssetUrl(source.path) : undefined) ||
+        source.path ||
+        "";
+      if (!resolvedUrl) {
+        showToast("Asset URL unavailable");
+        return;
+      }
+      if (mode === "replace-image" && selectedHtmlElement) {
+        mutateSelectedHtmlElement("Replace image", {
+          type: "set-image",
+          src: resolvedUrl,
+          alt: meta.alt ?? undefined,
+        });
+        showToast("Image replaced");
+      } else {
+        mutateSelectedHtmlElement("Insert image", {
+          type: "insert-element",
+          preset: "image",
+          src: resolvedUrl,
+          text: meta.alt ?? undefined,
+        });
+        showToast("Image inserted");
+      }
+      return;
+    }
 
     if (mode === "page-bg") {
       commit("Set page background image", (prev) => ({
@@ -1137,6 +1280,8 @@ function EditorWorkspace() {
   };
 
   const toolCtx: ToolContext = {
+    htmlMode,
+    selectedHtmlElement,
     doc,
     breakpoint,
     selection: {
@@ -1197,6 +1342,7 @@ function EditorWorkspace() {
         closeAllMenus();
         if (activeToolId) closeDrawer(true);
         if (responsivePanelOpen) setResponsivePanelOpen(false);
+        if (htmlNavFooterOpen) setHtmlNavFooterOpen(false);
       }}
       onWheel={(e) => {
         if (e.ctrlKey || e.metaKey) {
@@ -1237,7 +1383,7 @@ function EditorWorkspace() {
                 accessibilityLabel="Back to Home"
                 className="min-h-[38px] min-w-[38px] flex-row items-center gap-1 justify-center rounded-lg px-2 active:opacity-70"
               >
-                <Home size={17} color="#FFFFFF" />
+                <Home size={17} color={getEditorIconMeta("nav.home").color} />
               </Pressable>
 
               {/* 1. + Add */}
@@ -1250,7 +1396,7 @@ function EditorWorkspace() {
                 accessibilityLabel="Add element or page"
                 className="min-h-[38px] min-w-[44px] flex-row items-center gap-1 justify-center rounded-lg px-2 active:opacity-70"
               >
-                <Plus size={18} color="#FFFFFF" />
+                <Plus size={18} color={getEditorIconMeta("action.add").color} />
                 <Text className="text-[11px] font-bold text-white">Add</Text>
               </Pressable>
 
@@ -1265,9 +1411,9 @@ function EditorWorkspace() {
                 className="min-h-[38px] min-w-[44px] flex-row items-center gap-1 justify-center rounded-lg px-2 active:opacity-70 relative"
               >
                 {saveStatus === "saving" ? (
-                  <SpinningLoader size={16} color="#FFFFFF" />
+                  <SpinningLoader size={16} color={getEditorIconMeta("action.save").color} />
                 ) : (
-                  <Save size={17} color="#FFFFFF" />
+                  <Save size={17} color={getEditorIconMeta("action.save").color} />
                 )}
                 <Text className="text-[11px] font-bold text-white">Save</Text>
                 <span
@@ -1309,12 +1455,17 @@ function EditorWorkspace() {
               <Pressable
                 onPress={() => {
                   closeAllMenus();
-                  openDrawer("text.quotes");
+                  if (htmlMode) {
+                    setHtmlNavFooterOpen(false);
+                    setHtmlStyleSection("elements");
+                  } else {
+                    openDrawer("text.quotes");
+                  }
                 }}
-                accessibilityLabel="Insert quote"
+                accessibilityLabel="Insert element or quote"
                 className="min-h-[38px] min-w-[38px] items-center justify-center rounded-lg active:opacity-70"
               >
-                <Quote size={17} color="#FFFFFF" />
+                <Quote size={17} color={getEditorIconMeta("text.quotes").color} />
               </Pressable>
 
               {/* 5. More (3 dots) */}
@@ -1327,7 +1478,7 @@ function EditorWorkspace() {
                 accessibilityLabel="More options"
                 className="min-h-[38px] min-w-[38px] items-center justify-center rounded-lg active:opacity-70"
               >
-                <MoreIcon size={18} color="#FFFFFF" />
+                <MoreIcon size={18} color={getEditorIconMeta("action.more").color} />
               </Pressable>
             </div>
 
@@ -1461,12 +1612,12 @@ function EditorWorkspace() {
                     className="text-[10px] font-bold text-white"
                   >
                     {githubSyncState.phase === "loading"
-                      ? "Loading from GitHub..."
+                      ? "Loading page..."
                       : githubSyncState.phase === "syncing"
                       ? "Syncing to GitHub..."
                       : githubSyncState.phase === "error"
                       ? githubSyncState.message || "GitHub Sync Error"
-                      : "Synced with GitHub ✓"}
+                      : githubSyncState.message || "Synced with GitHub ✓"}
                   </Text>
                 </View>
 
@@ -1539,7 +1690,10 @@ function EditorWorkspace() {
                 }}
                 className="flex-row items-center gap-1 justify-center active:opacity-75 shrink-0"
               >
-                <Undo2 size={15} color={canUndo ? "#FFFFFF" : "#71717A"} />
+                <Undo2
+                  size={15}
+                  color={canUndo ? getEditorIconMeta("action.undo").color : "#71717A"}
+                />
                 <Text
                   style={{
                     fontSize: 10,
@@ -1570,7 +1724,10 @@ function EditorWorkspace() {
                 }}
                 className="flex-row items-center gap-1 justify-center active:opacity-75 shrink-0"
               >
-                <Redo2 size={15} color={canRedo ? "#FFFFFF" : "#71717A"} />
+                <Redo2
+                  size={15}
+                  color={canRedo ? getEditorIconMeta("action.redo").color : "#71717A"}
+                />
                 <Text
                   style={{
                     fontSize: 10,
@@ -1616,6 +1773,14 @@ function EditorWorkspace() {
               <Pressable
                 onPress={() => {
                   closeAllMenus();
+                  if (htmlMode) {
+                    if (!selectedHtmlElement) {
+                      showToast("Tap an element on the page to edit it");
+                      return;
+                    }
+                    setHtmlStyleSection("box");
+                    return;
+                  }
                   if (!selectedElement) {
                     showToast("Select an element on the canvas to move it");
                     return;
@@ -1632,13 +1797,15 @@ function EditorWorkspace() {
                   paddingHorizontal: 7,
                   borderRadius: 8,
                   borderWidth: 1,
-                  borderColor: selectedElement ? "#FFFFFF" : "#262626",
+                  borderColor: (htmlMode ? selectedHtmlElement : selectedElement)
+                    ? "#FFFFFF"
+                    : "#262626",
                   backgroundColor: "#121212",
-                  opacity: selectedElement ? 1 : 0.55,
+                  opacity: (htmlMode ? selectedHtmlElement : selectedElement) ? 1 : 0.55,
                 }}
                 className="flex-row items-center gap-1 justify-center active:opacity-75 shrink-0"
               >
-                <MoveIcon size={14} color="#FFFFFF" />
+                <MoveIcon size={14} color={getEditorIconMeta("align.nudge").color} />
                 <Text
                   style={{ fontSize: 10, fontWeight: "700", color: "#FFFFFF" }}
                 >
@@ -1656,7 +1823,7 @@ function EditorWorkspace() {
                 accessibilityLabel="Zoom controls"
                 className="min-h-[34px] min-w-[34px] items-center justify-center rounded-lg active:opacity-70 shrink-0"
               >
-                <ZoomIn size={17} color="#FFFFFF" />
+                <ZoomIn size={17} color={getEditorIconMeta("action.zoom").color} />
               </Pressable>
 
               {/* 7. Grid */}
@@ -1670,7 +1837,7 @@ function EditorWorkspace() {
               >
                 <GridIcon
                   size={17}
-                  color={showGrid ? "#000000" : "#FFFFFF"}
+                  color={showGrid ? "#000000" : getEditorIconMeta("action.grid").color}
                 />
               </Pressable>
 
@@ -1685,7 +1852,7 @@ function EditorWorkspace() {
               >
                 <LayersIcon
                   size={17}
-                  color={layersOpen ? "#000000" : "#FFFFFF"}
+                  color={layersOpen ? "#000000" : getEditorIconMeta("action.layers").color}
                 />
                 {layerCount > 0 && (
                   <span
@@ -1720,50 +1887,124 @@ function EditorWorkspace() {
                   boxShadow: "0 12px 28px rgba(0,0,0,0.7)",
                 }}
               >
-                {[
-                  {
-                    label: "Text",
-                    icon: Type,
-                    action: () => handleAddElement("text"),
-                  },
-                  {
-                    label: "Heading",
-                    icon: Type,
-                    action: () => handleAddElement("heading"),
-                  },
-                  {
-                    label: "Shape",
-                    icon: Shapes,
-                    action: () => handleAddElement("rect"),
-                  },
-                  {
-                    label: "Image upload",
-                    icon: Upload,
-                    action: () => uploadInputRef.current?.click(),
-                  },
-                  {
-                    label: "From gallery",
-                    icon: ImageIcon,
-                    action: () => setAssetPickerMode("insert"),
-                  },
-                  {
-                    label: "Live data",
-                    icon: Sparkles,
-                    action: () => handleAddElement("live-status"),
-                  },
-                  {
-                    label: "Button",
-                    icon: Square,
-                    action: () => handleAddElement("cta-button"),
-                  },
-                  {
-                    label: "New custom page",
-                    icon: Plus,
-                    action: () => {
-                      void createCustomPage("Custom Page");
-                    },
-                  },
-                ].map((item) => {
+                {(htmlMode
+                  ? [
+                      {
+                        label: "Heading",
+                        icon: Type,
+                        color: getEditorIconMeta("text.addHeading").color,
+                        action: () => handleAddElement("heading"),
+                      },
+                      {
+                        label: "Paragraph",
+                        icon: Type,
+                        color: getEditorIconMeta("text.addBody").color,
+                        action: () => handleAddElement("text"),
+                      },
+                      {
+                        label: "Button",
+                        icon: Square,
+                        color: getEditorIconMeta("el.addButton").color,
+                        action: () => handleAddElement("cta-button"),
+                      },
+                      {
+                        label: "Glass Card",
+                        icon: Shapes,
+                        color: getEditorIconMeta("el.glassEffects").color,
+                        action: () => {
+                          mutateSelectedHtmlElement("Insert glass card", {
+                            type: "insert-element",
+                            preset: "card",
+                          });
+                          showToast("Added glass card");
+                        },
+                      },
+                      {
+                        label: "Countdown Box",
+                        icon: Sparkles,
+                        color: getEditorIconMeta("el.addLiveData").color,
+                        action: () => {
+                          mutateSelectedHtmlElement("Insert countdown", {
+                            type: "insert-element",
+                            preset: "countdown",
+                          });
+                          showToast("Added countdown box");
+                        },
+                      },
+                      {
+                        label: "Image upload",
+                        icon: Upload,
+                        color: getEditorIconMeta("el.addImage").color,
+                        action: () => uploadInputRef.current?.click(),
+                      },
+                      {
+                        label: "From gallery",
+                        icon: ImageIcon,
+                        color: getEditorIconMeta("el.gallery").color,
+                        action: () => setAssetPickerMode("insert"),
+                      },
+                      {
+                        label: "New custom page",
+                        icon: Plus,
+                        color: getEditorIconMeta("pages.add").color,
+                        action: () => {
+                          void createCustomPage("Custom Page");
+                        },
+                      },
+                    ]
+                  : [
+                      {
+                        label: "Text",
+                        icon: Type,
+                        color: getEditorIconMeta("text.addText").color,
+                        action: () => handleAddElement("text"),
+                      },
+                      {
+                        label: "Heading",
+                        icon: Type,
+                        color: getEditorIconMeta("text.addHeading").color,
+                        action: () => handleAddElement("heading"),
+                      },
+                      {
+                        label: "Shape",
+                        icon: Shapes,
+                        color: getEditorIconMeta("el.addRect").color,
+                        action: () => handleAddElement("rect"),
+                      },
+                      {
+                        label: "Image upload",
+                        icon: Upload,
+                        color: getEditorIconMeta("el.addImage").color,
+                        action: () => uploadInputRef.current?.click(),
+                      },
+                      {
+                        label: "From gallery",
+                        icon: ImageIcon,
+                        color: getEditorIconMeta("el.gallery").color,
+                        action: () => setAssetPickerMode("insert"),
+                      },
+                      {
+                        label: "Live data",
+                        icon: Sparkles,
+                        color: getEditorIconMeta("el.addLiveData").color,
+                        action: () => handleAddElement("live-status"),
+                      },
+                      {
+                        label: "Button",
+                        icon: Square,
+                        color: getEditorIconMeta("el.addButton").color,
+                        action: () => handleAddElement("cta-button"),
+                      },
+                      {
+                        label: "New custom page",
+                        icon: Plus,
+                        color: getEditorIconMeta("pages.add").color,
+                        action: () => {
+                          void createCustomPage("Custom Page");
+                        },
+                      },
+                    ]
+                ).map((item) => {
                   const ItemIcon = item.icon;
                   return (
                     <Pressable
@@ -1774,7 +2015,7 @@ function EditorWorkspace() {
                       }}
                       className="min-h-[40px] px-3 flex-row items-center gap-2.5 rounded-lg hover:bg-[#141414]"
                     >
-                      <ItemIcon size={15} color="#FFFFFF" />
+                      <ItemIcon size={15} color={item.color} />
                       <Text className="text-xs font-bold text-white">
                         {item?.label ?? ""}
                       </Text>
@@ -2300,6 +2541,12 @@ function EditorWorkspace() {
                   shiftHeld={shiftHeld}
                   editingElementId={editingElementId}
                   cropElementId={cropElementId}
+                  previewMode={previewMode}
+                  onOpenHtmlStyleInspector={() => {
+                    if (activeToolId) closeDrawer(true);
+                    setHtmlNavFooterOpen(false);
+                    setHtmlStyleSection("all");
+                  }}
                   onStartEditElement={(el: SiteElement) => {
                     if (el.kind === "text") setEditingElementId(el.id);
                     else if (el.kind === "image") setCropElementId(el.id);
@@ -2425,12 +2672,30 @@ function EditorWorkspace() {
             onTouchMove={(e) => e.stopPropagation()}
             onTouchEnd={(e) => e.stopPropagation()}
           >
-            <PropertyDrawer
-              tool={activeTool}
-              ctx={toolCtx}
-              onCancel={() => closeDrawer(false)}
-              onApply={() => closeDrawer(true)}
-            />
+            {htmlMode && htmlNavFooterOpen ? (
+              <HtmlNavFooterDrawer
+                visible={htmlNavFooterOpen}
+                initialRegion={htmlNavFooterRegion}
+                onClose={() => setHtmlNavFooterOpen(false)}
+                onShowToast={(m) => showToast(m)}
+              />
+            ) : htmlMode && htmlStyleSection ? (
+              <HtmlStyleDrawer
+                visible={Boolean(htmlStyleSection)}
+                initialSection={htmlStyleSection}
+                onClose={() => setHtmlStyleSection(null)}
+                onOpenAssetPicker={() => setAssetPickerMode("replace-image")}
+                onTriggerUpload={() => uploadInputRef.current?.click()}
+                onInsertImagePicker={() => setAssetPickerMode("insert")}
+              />
+            ) : (
+              <PropertyDrawer
+                tool={activeTool}
+                ctx={toolCtx}
+                onCancel={() => closeDrawer(false)}
+                onApply={() => closeDrawer(true)}
+              />
+            )}
 
             {responsivePanelOpen && (
               <Suspense fallback={null}>
@@ -2443,7 +2708,7 @@ function EditorWorkspace() {
               </Suspense>
             )}
 
-            {/* Sub-tools strip — Minimalist Black & White monochrome */}
+            {/* Sub-tools strip — Color-coded icons from editorIcons.ts */}
             {subTools.length > 0 && (
               <div
                 style={{
@@ -2459,13 +2724,195 @@ function EditorWorkspace() {
               >
                 {subTools.map((tool) => {
                   const IconComp = tool.icon ?? Sparkles;
+                  const iconColor = tool.iconColor ?? "#FFFFFF";
+                  const iconTint = tool.iconBgTint ?? hexToRgbaTint(iconColor, 0.16);
                   const active =
                     activeToolId === tool.id ||
-                    (tool.id === "pages.responsive" && responsivePanelOpen);
+                    (tool.id === "pages.responsive" && responsivePanelOpen) ||
+                    (htmlMode && tool.id === "pages.chrome" && htmlNavFooterOpen) ||
+                    (htmlMode && tool.id === "pages.add" && htmlStyleSection === "elements") ||
+                    (htmlMode && tool.id === "pages.setup" && htmlStyleSection === "page-setup") ||
+                    (htmlMode &&
+                      (tool.id === "pages.brandKit" || tool.id === "canvas.brandKit") &&
+                      htmlStyleSection === "brand") ||
+                    (htmlMode && tool.id === "canvas.bg" && htmlStyleSection === "canvas");
                   return (
                     <Pressable
                       key={tool.id}
                       onPress={() => {
+                        if (htmlMode) {
+                          if (
+                            tool.id === "pages.switch" ||
+                            tool.id === "pages.layers" ||
+                            tool.id === "pages.responsive"
+                          ) {
+                            setHtmlNavFooterOpen(false);
+                            setHtmlStyleSection(null);
+                            if (tool.kind === "action") tool.run?.(toolCtx);
+                            else if (active) closeDrawer(true);
+                            else openDrawer(tool.id);
+                            return;
+                          }
+                          if (tool.id === "pages.chrome") {
+                            if (activeToolId) closeDrawer(true);
+                            setHtmlStyleSection(null);
+                            setHtmlNavFooterRegion(
+                              selectedHtmlElement?.idAttr === "contact" ||
+                                selectedHtmlElement?.className.includes("footer")
+                                ? "footer"
+                                : "navbar"
+                            );
+                            setHtmlNavFooterOpen((v) => !v);
+                            return;
+                          }
+                          setHtmlNavFooterOpen(false);
+                          if (tool.id === "pages.add") {
+                            setHtmlStyleSection((cur) =>
+                              cur === "elements" ? null : "elements"
+                            );
+                            return;
+                          }
+                          if (tool.id === "pages.setup") {
+                            setHtmlStyleSection((cur) =>
+                              cur === "page-setup" ? null : "page-setup"
+                            );
+                            return;
+                          }
+                          if (tool.id === "pages.brandKit" || tool.id === "canvas.brandKit") {
+                            setHtmlStyleSection((cur) => (cur === "brand" ? null : "brand"));
+                            return;
+                          }
+                          if (tool.id === "canvas.bg") {
+                            setHtmlStyleSection((cur) => (cur === "canvas" ? null : "canvas"));
+                            return;
+                          }
+                          if (tool.id === "canvas.size") {
+                            setResponsivePanelOpen((v) => !v);
+                            return;
+                          }
+                          if (tool.id === "canvas.gridRulers") {
+                            setShowGrid((g) => !g);
+                            return;
+                          }
+                          if (tool.id === "canvas.transparent") {
+                            if (selectedHtmlElement) {
+                              mutateSelectedHtmlElement("Clear background", {
+                                type: "set-style",
+                                style: { backgroundColor: "transparent", backgroundImage: "" },
+                              });
+                              showToast("Cleared element background");
+                            } else {
+                              showToast("Tap an element to clear its background");
+                            }
+                            return;
+                          }
+                          if (tool.id === "text.addHeading") {
+                            mutateSelectedHtmlElement("Insert heading", {
+                              type: "insert-element",
+                              preset: "heading",
+                            });
+                            showToast("Added heading to page");
+                            return;
+                          }
+                          if (tool.id === "text.addSubheading") {
+                            mutateSelectedHtmlElement("Insert subheading", {
+                              type: "insert-element",
+                              preset: "subheading",
+                            });
+                            showToast("Added subheading to page");
+                            return;
+                          }
+                          if (tool.id === "text.addCaption") {
+                            mutateSelectedHtmlElement("Insert caption", {
+                              type: "insert-element",
+                              preset: "caption",
+                            });
+                            showToast("Added caption to page");
+                            return;
+                          }
+                          if (tool.id === "text.addText" || tool.id === "text.addBody") {
+                            mutateSelectedHtmlElement("Insert paragraph", {
+                              type: "insert-element",
+                              preset: "body",
+                            });
+                            showToast("Added paragraph to page");
+                            return;
+                          }
+                          if (tool.id === "text.quotes") {
+                            setHtmlStyleSection("elements");
+                            return;
+                          }
+                          if (tool.id === "el.addImage" || tool.id === "el.gallery") {
+                            setAssetPickerMode("insert");
+                            return;
+                          }
+                          if (
+                            tool.id === "el.shapes" ||
+                            tool.id === "el.stickers" ||
+                            tool.id === "el.drawHub" ||
+                            tool.id === "el.widgets"
+                          ) {
+                            setHtmlStyleSection("elements");
+                            return;
+                          }
+                          if (tool.id === "img.replace") {
+                            setAssetPickerMode(
+                              selectedHtmlElement ? "replace-image" : "insert"
+                            );
+                            return;
+                          }
+                          if (tool.id === "text.edit") {
+                            if (selectedHtmlElement?.isTextEditable) {
+                              requestHtmlTextEdit();
+                            } else {
+                              showToast("Tap a text element on the page first");
+                            }
+                            return;
+                          }
+                          if (!selectedHtmlElement) {
+                            showToast("Tap an element on the page to edit it");
+                            return;
+                          }
+                          if (
+                            tool.id === "text.font" ||
+                            tool.id === "text.format" ||
+                            tool.id === "text.spacing" ||
+                            tool.id === "text.effects"
+                          ) {
+                            setHtmlStyleSection("text");
+                            return;
+                          }
+                          if (tool.id === "text.color" || tool.id === "shape.fill") {
+                            setHtmlStyleSection("color");
+                            return;
+                          }
+                          if (
+                            tool.id === "text.position" ||
+                            tool.id === "el.position" ||
+                            tool.id === "img.style" ||
+                            tool.id === "img.crop"
+                          ) {
+                            setHtmlStyleSection("box");
+                            return;
+                          }
+                          if (tool.id.startsWith("adjust.")) {
+                            setHtmlStyleSection("adjust");
+                            return;
+                          }
+                          if (
+                            tool.id.startsWith("blend.") ||
+                            tool.id === "shape.stroke" ||
+                            tool.id === "shape.type" ||
+                            tool.id === "el.effects" ||
+                            tool.id === "el.anim" ||
+                            tool.id === "text.anim"
+                          ) {
+                            setHtmlStyleSection("blend");
+                            return;
+                          }
+                          setHtmlStyleSection("all");
+                          return;
+                        }
                         if (tool.kind === "action") {
                           tool.run?.(toolCtx);
                         } else if (active) {
@@ -2480,18 +2927,18 @@ function EditorWorkspace() {
                         height: 48,
                         borderRadius: 12,
                         borderWidth: 1,
-                        borderColor: active ? "#FFFFFF" : "transparent",
-                        backgroundColor: active ? "#FFFFFF" : "transparent",
+                        borderColor: active ? iconColor : "transparent",
+                        backgroundColor: active ? iconTint : "transparent",
                       }}
                       className="px-2 flex-col items-center justify-center gap-1 shrink-0 active:opacity-70"
                     >
                       <IconComp
                         size={18}
-                        color={active ? "#000000" : "#FFFFFF"}
+                        color={iconColor}
                       />
                       <Text
                         numberOfLines={1}
-                        style={{ color: active ? "#000000" : "#A1A1AA" }}
+                        style={{ color: active ? "#FFFFFF" : "#A1A1AA" }}
                         className="text-[10px] font-semibold"
                       >
                         {tool?.label ?? ""}
@@ -2502,7 +2949,7 @@ function EditorWorkspace() {
               </div>
             )}
 
-            {/* Primary Tab Strip — Minimalist black bar with crisp white icons */}
+            {/* Primary Tab Strip — Color-coded category icons from editorIcons.ts */}
             <div
               role="tablist"
               aria-label="Editor tool categories"
@@ -2522,6 +2969,7 @@ function EditorWorkspace() {
                 const meta = getEditorIconMeta(t.iconKey);
                 const TabIcon = meta.icon;
                 const active = activeTab === t.id;
+                const tintBg = hexToRgbaTint(meta.color, 0.16);
                 return (
                   <Pressable
                     key={t.id}
@@ -2529,6 +2977,7 @@ function EditorWorkspace() {
                       manualTabTsRef.current = Date.now();
                       if (activeToolId) closeDrawer(true);
                       if (responsivePanelOpen) setResponsivePanelOpen(false);
+                      setHtmlNavFooterOpen(false);
                       setActiveTab(t.id);
                     }}
                     accessibilityLabel={t?.label ?? t.id}
@@ -2536,18 +2985,18 @@ function EditorWorkspace() {
                       height: 44,
                       borderRadius: 12,
                       borderWidth: 1,
-                      borderColor: active ? "#FFFFFF" : "transparent",
-                      backgroundColor: active ? "#FFFFFF" : "transparent",
+                      borderColor: active ? meta.color : "transparent",
+                      backgroundColor: active ? tintBg : "transparent",
                     }}
                     className="flex-1 items-center justify-center gap-0.5 mx-0.5 active:opacity-70"
                   >
-                    <TabIcon size={16} color={active ? "#000000" : "#FFFFFF"} />
+                    <TabIcon size={16} color={meta.color} />
                     <Text
                       numberOfLines={1}
                       style={{
                         fontSize: 9,
                         fontWeight: active ? "800" : "600",
-                        color: active ? "#000000" : "#A1A1AA",
+                        color: active ? "#FFFFFF" : "#A1A1AA",
                       }}
                     >
                       {t?.label ?? ""}
@@ -2667,7 +3116,13 @@ function EditorWorkspace() {
             onCancel={() => setPendingUploadFile(null)}
             onUploaded={(asset, summary) => {
               setPendingUploadFile(null);
-              handleAssetPicked(asset, "insert");
+              const uploadMode: AssetPickerMode =
+                htmlMode &&
+                selectedHtmlElement &&
+                (selectedHtmlElement.isImage || selectedHtmlElement.bgImageUrl)
+                  ? "replace-image"
+                  : "insert";
+              handleAssetPicked(asset, uploadMode);
               showToast(summary);
               void saveDraft();
             }}
