@@ -11,7 +11,7 @@
     "web": "node node_modules/expo/bin/cli start --web",
     "dev:sync": "node scripts/local-sync-server.mjs",
     "docs:manual": "node scripts/generate-editor-manual.mjs",
-    "build:web": "node node_modules/expo/bin/cli export --platform web",
+    "build:web": "node node_modules/expo/bin/cli export --platform web && cp public/index.html dist/index.html",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "lint": "node node_modules/expo/bin/cli lint"
   },
