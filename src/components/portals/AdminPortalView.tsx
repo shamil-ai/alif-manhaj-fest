@@ -1,12 +1,12 @@
 import React, { Suspense, lazy, useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminFestivals } from "@/lib/api/adminApi";
 import { getActiveFestival } from "@/lib/api/publicApi";
 import { isAdminRole, useAuthStore } from "@/stores/useAuthStore";
 import { PortalShell } from "@/components/layout/PortalShell";
-import { FileText, Terminal, UserPlus } from "@/components/ui/Icons";
+import { FileText, Sparkles, Terminal, UserPlus } from "@/components/ui/Icons";
 import { LazyFallback } from "@/components/ui/LazyFallback";
 
 const OverviewSection = lazy(() =>
@@ -160,6 +160,21 @@ export default function AdminPortalView() {
                   </Text>
                 </Pressable>
               ))}
+              <Pressable
+                onPress={() => {
+                  if (Platform.OS === "web" && typeof window !== "undefined") {
+                    window.location.href = "/editor";
+                  } else {
+                    router.push("/editor" as never);
+                  }
+                }}
+                className="flex-row items-center gap-1 rounded-xl px-3 py-1 bg-[#E6007E] border border-[#E6007E]"
+              >
+                <Sparkles size={12} color="#FFFFFF" />
+                <Text className="text-[11px] font-extrabold text-white">
+                  Visual Editor
+                </Text>
+              </Pressable>
             </View>
             <Text className="text-[11px] font-extrabold text-[#00A878]">
               {profile?.role_key === "super_admin"

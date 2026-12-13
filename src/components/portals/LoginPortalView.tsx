@@ -29,6 +29,16 @@ import { isStageOpsRole, useAuthStore } from "@/stores/useAuthStore";
 import { RoleKey } from "@/types/database";
 
 function routeForRole(role?: RoleKey | null): string {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    try {
+      const redir = new URLSearchParams(window.location.search).get("redirect");
+      if (redir && redir.startsWith("/") && !redir.startsWith("//")) {
+        return redir;
+      }
+    } catch {
+      // ignore invalid URL search
+    }
+  }
   if (isStageOpsRole(role)) return "/admin";
   if (role === "team_leader") return "/team";
   if (role === "judge") return "/judge";

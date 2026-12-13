@@ -5,13 +5,14 @@
   "main": "expo-router/entry",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build-web.mjs",
+    "build:vite": "vite build",
     "preview": "vite preview",
     "start": "node node_modules/expo/bin/cli start",
     "web": "node node_modules/expo/bin/cli start --web",
     "dev:sync": "node scripts/local-sync-server.mjs",
     "docs:manual": "node scripts/generate-editor-manual.mjs",
-    "build:web": "node node_modules/expo/bin/cli export --platform web && cp public/index.html dist/index.html",
+    "build:web": "node scripts/build-web.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "lint": "node node_modules/expo/bin/cli lint"
   },

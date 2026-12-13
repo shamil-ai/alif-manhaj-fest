@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect } from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { Suspense, lazy } from "react";
+import { Platform, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { LazyFallback } from "@/components/ui/LazyFallback";
 import { isAdminRole, isSuperAdminRole, useAuthStore } from "@/stores/useAuthStore";
@@ -12,31 +12,81 @@ export default function SiteEditorPage() {
   const profile = useAuthStore((s) => s.profile);
   const isSuperAdmin = isSuperAdminRole(profile?.role_key);
 
-  useEffect(() => {
-    if (!initialized || isSuperAdmin) return;
-    const fallbackRoute = isAdminRole(profile?.role_key) ? "/admin" : "/";
-    router.replace(fallbackRoute as never);
-  }, [initialized, isSuperAdmin, profile?.role_key, router]);
-
   if (!initialized) {
     return <LazyFallback label="Verifying Super Admin permissions..." />;
   }
 
-  if (!isSuperAdmin) {
+  if (!profile) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#FFFDF7] p-6 gap-3">
-        <Text className="text-lg font-black text-[#0F172A]">
+      <View className="flex-1 items-center justify-center bg-[#000000] p-6 gap-4">
+        <Text className="text-lg font-black text-white">
+          Super Admin Sign In Required
+        </Text>
+        <Text className="text-xs text-[#A1A1AA] text-center max-w-sm">
+          Sign in with a Super Admin account to open the Visual Site Editor.
+        </Text>
+        <View className="flex-row gap-2.5">
+          <Pressable
+            onPress={() => {
+              if (Platform.OS === "web" && typeof window !== "undefined") {
+                window.location.href = "/login?redirect=%2Feditor";
+              } else {
+                router.push("/login" as never);
+              }
+            }}
+            className="min-h-[44px] items-center justify-center rounded-xl bg-white px-5"
+          >
+            <Text className="text-xs font-extrabold text-black">Sign In</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              if (Platform.OS === "web" && typeof window !== "undefined") {
+                window.location.href = "/index.html";
+              } else {
+                router.replace("/" as never);
+              }
+            }}
+            className="min-h-[44px] items-center justify-center rounded-xl border border-[#333333] bg-[#121212] px-4"
+          >
+            <Text className="text-xs font-bold text-white">Back to Home</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  if (!isSuperAdmin) {
+    const canAdmin = isAdminRole(profile.role_key);
+    return (
+      <View className="flex-1 items-center justify-center bg-[#000000] p-6 gap-4">
+        <Text className="text-lg font-black text-white">
           Super Admin Access Required
         </Text>
-        <Text className="text-xs text-slate-600 text-center max-w-sm">
+        <Text className="text-xs text-[#A1A1AA] text-center max-w-sm">
           The Visual Site Editor is restricted exclusively to Super Admin accounts.
         </Text>
-        <Pressable
-          onPress={() => router.replace("/" as never)}
-          className="min-h-[44px] items-center justify-center rounded-xl bg-[#0038FF] px-5"
-        >
-          <Text className="text-xs font-extrabold text-white">Back to Home</Text>
-        </Pressable>
+        <View className="flex-row gap-2.5">
+          {canAdmin && (
+            <Pressable
+              onPress={() => router.replace("/admin" as never)}
+              className="min-h-[44px] items-center justify-center rounded-xl bg-white px-5"
+            >
+              <Text className="text-xs font-extrabold text-black">Open Admin</Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => {
+              if (Platform.OS === "web" && typeof window !== "undefined") {
+                window.location.href = "/index.html";
+              } else {
+                router.replace("/" as never);
+              }
+            }}
+            className="min-h-[44px] items-center justify-center rounded-xl border border-[#333333] bg-[#121212] px-4"
+          >
+            <Text className="text-xs font-bold text-white">Back to Home</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }

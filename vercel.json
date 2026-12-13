@@ -2,22 +2,54 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
   "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
       "source": "/editor",
-      "destination": "/editor-app.html"
+      "destination": "/_expo_app.html"
     },
     {
       "source": "/editor/",
-      "destination": "/editor-app.html"
+      "destination": "/_expo_app.html"
     },
     {
       "source": "/editor/(.*)",
-      "destination": "/editor-app.html"
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/judge",
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/team",
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/candidate",
+      "destination": "/_expo_app.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/_expo_app.html"
     }
   ],
   "headers": [
