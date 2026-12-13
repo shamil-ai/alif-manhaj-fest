@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<title>Dusk Sky</title>
+<meta name="claude:search" content="Full-screen animated dusk sky in a flat cartoon, anime-background style. Soft cream clouds of many sizes drift across a purple-to-orange sunset gradient with slow light rays, while flocks of white ibis birds flap across the sky. Tap or click to release more birds.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+html,body{height:100%;margin:0;background:#3a2a58;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hint{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));text-align:center;font:500 13px system-ui,sans-serif;color:#fff;opacity:.75;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">ടാപ്പ് ചെയ്യൂ, കൂടുതൽ പക്ഷികൾ പറക്കട്ടെ</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,dpr,sky,glow,purple;
+const R=(a,b)=>a+Math.random()*(b-a);
+
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  sky=ctx.createLinearGradient(0,0,W,H);
+  sky.addColorStop(0,'#35254f');sky.addColorStop(.35,'#7a4560');
+  sky.addColorStop(.66,'#cf7a5e');sky.addColorStop(1,'#f3b878');
+  const m=Math.max(W,H);
+  glow=ctx.createRadialGradient(W,0,0,W,0,m*.85);
+  glow.addColorStop(0,'rgba(255,230,165,.7)');glow.addColorStop(1,'rgba(255,230,165,0)');
+  purple=ctx.createRadialGradient(0,H,0,0,H,m*.8);
+  purple.addColorStop(0,'rgba(140,80,185,.4)');purple.addColorStop(1,'rgba(140,80,185,0)');
+}
+
+/* ---------- clouds: pre-rendered flat cartoon shapes ---------- */
+function makeCloud(w,warm){
+  const h=w*.4,pad=6,c=document.createElement('canvas');
+  c.width=Math.ceil(w+pad*2);c.height=Math.ceil(h+pad*2+w*.06);
+  const g=c.getContext('2d'),base=pad+h;
+  g.fillStyle='#fff';
+  g.save();g.beginPath();g.rect(0,0,c.width,base);g.clip();
+  g.beginPath();
+  const n=Math.floor(R(4,8)),bl=w*.24,br=w*.76;
+  for(let i=0;i<n;i++){
+    const t=n>1?i/(n-1):.5,cx=pad+bl+(br-bl)*t;
+    const r=h*.83*(.38+.62*Math.sin(Math.PI*t)*R(.72,1));
+    const cy=base-r*R(.15,.55);
+    g.moveTo(cx+r,cy);g.arc(cx,cy,r,0,Math.PI*2);
+  }
+  g.moveTo(pad+w*.9,base);g.ellipse(pad+w/2,base,w*.32,h*.2,0,0,Math.PI*2);
+  g.fill();
+  // tapered tails
+  g.beginPath();g.moveTo(pad,base);
+  g.quadraticCurveTo(pad+bl*.55,base-h*.14,pad+bl+w*.04,base-h*.38);
+  g.lineTo(pad+bl+w*.04,base);g.closePath();g.fill();
+  g.beginPath();g.moveTo(pad+w,base);
+  g.quadraticCurveTo(pad+br+(w-br)*.45,base-h*.14,pad+br-w*.04,base-h*.36);
+  g.lineTo(pad+br-w*.04,base);g.closePath();g.fill();
+  g.restore();
+  // shading
+  g.globalCompositeOperation='source-atop';
+  const gr=g.createLinearGradient(0,pad,0,base);
+  gr.addColorStop(0,warm?'#fffaf0':'#fff6f6');
+  gr.addColorStop(.6,warm?'#fbeed8':'#f3e6ee');
+  gr.addColorStop(1,warm?'#efc9a4':'#dcc0d6');
+  g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<5;i++){
+    const x=R(w*.25,w*.75)+pad,y=base-h*R(.2,.6),r=R(h*.12,h*.3);
+    const b=g.createRadialGradient(x,y,0,x,y,r);
+    b.addColorStop(0,warm?'rgba(215,160,150,.32)':'rgba(190,150,185,.38)');
+    b.addColorStop(1,'rgba(200,160,180,0)');
+    g.fillStyle=b;g.fillRect(x-r,y-r,r*2,r*2);
+  }
+  g.globalCompositeOperation='source-over';
+  g.fillStyle=warm?'rgba(232,170,140,.75)':'rgba(205,160,195,.8)';
+  g.beginPath();g.ellipse(pad+w*.5,base+w*.022,w*.2,w*.016,0,0,Math.PI*2);g.fill();
+  return c;
+}
+
+const clouds=[];
+function initClouds(){
+  clouds.length=0;
+  const scale=Math.max(.55,Math.min(1.2,W/900));
+  for(let i=0;i<16;i++){
+    const d=Math.pow(Math.random(),.8),w=(80+d*340)*scale;
+    clouds.push({d,w,img:makeCloud(w,Math.random()<.5),x:R(-w,W),y:R(-H*.02,H*.78),
+      v:5+d*24,a:.72+d*.28,seed:R(0,6)});
+  }
+  clouds.sort((a,b)=>a.d-b.d);
+}
+
+/* ---------- birds: white ibis, flapping wings ---------- */
+const birds=[];
+function spawn(cx,cy,n,depth){
+  const d=depth||R(.5,1.3),sc=Math.max(.6,Math.min(1.2,W/900));
+  const s=d*sc,v=45+d*55,fr=R(5.5,8)*(1.1-d*.2);
+  for(let i=0;i<n;i++){
+    const side=i%2?1:-1,k=Math.ceil(i/2);
+    birds.push({x:cx-k*R(38,70)*s,y:cy+side*k*R(12,28)*s+R(-8,8),
+      s:s*R(.92,1.08),v:v*R(.96,1.05),fr:fr*R(.92,1.08),ph:R(0,6.28),bob:R(0,6.28),d});
+  }
+  while(birds.length>130)birds.shift();
+}
+function initBirds(){
+  birds.length=0;
+  for(let i=0;i<7;i++)spawn(R(0,W),R(H*.08,H*.72),Math.floor(R(3,9)));
+}
+
+function wing(sx,sy,L,f,col){
+  const tx=sx-20,ty=sy-L*f*.95;
+  const g=ctx.createLinearGradient(sx,sy,tx,ty);
+  g.addColorStop(0,col);g.addColorStop(.6,col);g.addColorStop(1,'#3a2f45');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx+9,sy);
+  ctx.quadraticCurveTo(sx+4,sy-L*f*.6,tx,ty);
+  ctx.quadraticCurveTo(sx-14,sy-L*f*.4,sx-20,sy+1);
+  ctx.closePath();ctx.fill();
+}
+function drawBird(b,t){
+  const ph=b.ph+t*b.fr,f=Math.sin(ph),L=34;
+  const y=b.y+Math.sin(t*.8+b.bob)*6*b.s;
+  ctx.save();ctx.translate(b.x,y);ctx.scale(b.s,b.s);
+  ctx.rotate(-.05+Math.cos(ph)*.04);
+  ctx.globalAlpha=.78+Math.min(.22,b.d*.2);
+  wing(6,-3,L,Math.sin(ph+.4),'#d3c6dc');
+  ctx.strokeStyle='#2f2638';ctx.lineWidth=1.3;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-17,2);ctx.lineTo(-46,4.5);ctx.stroke();
+  ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.ellipse(0,0,20,5.5,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-17,-3);ctx.lineTo(-31,1);ctx.lineTo(-17,3.5);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=3.6;
+  ctx.beginPath();ctx.moveTo(15,-1);ctx.quadraticCurveTo(25,-1,29,-4.5);ctx.stroke();
+  ctx.strokeStyle='#2f2638';ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.moveTo(29,-4.5);ctx.lineTo(53,-1.5);ctx.stroke();
+  ctx.fillStyle='#2f2638';ctx.beginPath();ctx.arc(30,-4.5,2.6,0,Math.PI*2);ctx.fill();
+  wing(4,-3,L*1.05,f,'#ffffff');
+  ctx.restore();
+}
+
+/* ---------- sun rays ---------- */
+function drawRays(t){
+  const sx=W*1.04,sy=-H*.12,len=Math.max(W,H)*1.8;
+  ctx.save();ctx.globalCompositeOperation='screen';
+  for(let k=0;k<8;k++){
+    const ang=(100+k*9.5)*Math.PI/180,w=.03+.012*(k%3);
+    const a=.05+.045*Math.sin(t*.45+k*1.3);
+    const ex=sx+Math.cos(ang)*len,ey=sy+Math.sin(ang)*len;
+    const g=ctx.createLinearGradient(sx,sy,ex,ey);
+    g.addColorStop(0,`rgba(255,215,150,${a*1.6})`);g.addColorStop(1,'rgba(255,215,150,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx,sy);
+    ctx.lineTo(sx+Math.cos(ang-w)*len,sy+Math.sin(ang-w)*len);
+    ctx.lineTo(sx+Math.cos(ang+w)*len,sy+Math.sin(ang+w)*len);
+    ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),T=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=purple;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+  drawRays(T);
+  for(const c of clouds){
+    c.x-=c.v*dt;
+    if(c.x<-c.w-20){c.x=W+R(20,200);c.y=R(-H*.02,H*.78);}
+    ctx.globalAlpha=c.a;
+    ctx.drawImage(c.img,c.x,c.y+Math.sin(T*.3+c.seed)*3);
+  }
+  ctx.globalAlpha=1;
+  for(const b of birds){
+    b.x+=b.v*dt;
+    if(b.x>W+120){b.x=-120-R(0,220);b.y=Math.max(H*.04,Math.min(H*.8,b.y+R(-50,50)));}
+    drawBird(b,T);
+  }
+  ctx.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize',()=>{resize();initClouds();});
+cv.addEventListener('pointerdown',e=>spawn(-60,e.clientY,6));
+resize();initClouds();initBirds();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

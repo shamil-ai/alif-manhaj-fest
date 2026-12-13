@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<title>Moving Clouds</title>
+<meta name="claude:search" content="An animated sunset sky with flat cartoon clouds, small and large, drifting slowly across the screen in the style of anime backgrounds. Clouds warm up as they approach the golden light rays. Has a wind speed slider and a button to add more clouds; clicking the sky adds one too.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#fff6e8; --panel:rgba(40,22,48,.55); --accent:#ffd9a0;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:rgba(20,10,28,.6)}}
+:root[data-theme="dark"]{--panel:rgba(20,10,28,.6)}
+html,body{height:100%;margin:0;background:#4a3552;overflow:hidden}
+body{font-family:"Noto Sans Malayalam",system-ui,sans-serif;color:var(--ink)}
+#sky{
+  position:absolute;inset:0;cursor:pointer;
+  background:linear-gradient(112deg,#43304f 0%,#7a4a5f 26%,#c8705b 54%,#eeb272 80%,#f7cd90 100%);
+}
+#sky::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(108deg,rgba(255,228,176,0) 0 46px,rgba(255,228,176,.20) 46px 130px,rgba(255,228,176,0) 130px 210px);
+  -webkit-mask-image:radial-gradient(circle at 92% -8%,#000 0,transparent 75%);
+  mask-image:radial-gradient(circle at 92% -8%,#000 0,transparent 75%);
+  animation:rays 9s ease-in-out infinite alternate;
+}
+@keyframes rays{from{opacity:.55;transform:translateX(0)}to{opacity:1;transform:translateX(-26px)}}
+.cloud{position:absolute;left:0;top:0;height:auto;overflow:visible;will-change:transform;pointer-events:none}
+.panel{
+  position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  padding:10px 14px;border-radius:14px;background:var(--panel);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:14px;z-index:10;
+}
+.panel label{display:flex;align-items:center;gap:10px}
+input[type=range]{width:120px;accent-color:var(--accent)}
+button{
+  font:inherit;color:#3a2340;background:var(--accent);border:0;border-radius:10px;padding:7px 12px;cursor:pointer;font-weight:600;
+}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="a" viewBox="0 0 440 130">
+      <ellipse cx="220" cy="122" rx="120" ry="6" fill="var(--under)"/>
+      <path fill="var(--fill)" d="M0,112 C20,104 60,106 96,98 C100,76 132,64 160,76 C170,72 186,74 194,82 C200,40 250,10 308,14 C358,18 388,52 392,84 C404,76 424,78 440,92 C410,98 380,112 340,116 L40,116 C20,116 8,114 0,112 Z"/>
+      <ellipse cx="252" cy="58" rx="62" ry="24" fill="var(--shade)" opacity=".28"/>
+      <ellipse cx="150" cy="98" rx="52" ry="13" fill="var(--shade)" opacity=".3"/>
+    </symbol>
+    <symbol id="b" viewBox="0 0 400 100">
+      <ellipse cx="200" cy="95" rx="90" ry="4" fill="var(--under)"/>
+      <path fill="var(--fill)" d="M0,84 C30,80 70,78 100,74 C108,52 140,44 166,56 C180,30 228,22 258,44 C280,34 318,40 324,62 C350,58 380,66 400,80 C360,88 320,90 280,90 L30,90 C14,90 4,88 0,84 Z"/>
+      <ellipse cx="212" cy="58" rx="52" ry="14" fill="var(--shade)" opacity=".3"/>
+    </symbol>
+    <symbol id="c" viewBox="0 0 260 90">
+      <ellipse cx="130" cy="85" rx="60" ry="4" fill="var(--under)"/>
+      <path fill="var(--fill)" d="M0,74 C20,70 40,70 56,66 C60,44 92,36 112,50 C124,22 170,18 190,44 C212,40 236,50 238,64 C250,66 258,70 260,74 C230,80 200,80 180,80 L20,80 C10,80 3,78 0,74 Z"/>
+      <ellipse cx="132" cy="50" rx="34" ry="12" fill="var(--shade)" opacity=".3"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="sky" role="img" aria-label="Sunset sky with drifting clouds"></div>
+
+<div class="panel">
+  <label>കാറ്റ് <input id="wind" type="range" min="0" max="3" step="0.05" value="1" aria-label="Wind speed"></label>
+  <button id="add" type="button">മേഘം ചേർക്കുക</button>
+</div>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', XL='http://www.w3.org/1999/xlink';
+  var sky=document.getElementById('sky');
+  var kinds=[{id:'a',r:440/130},{id:'b',r:4},{id:'c',r:260/90}];
+  var layers=[
+    {w:[110,200],v:[5,9],y:[3,38],z:1,warm:.55},
+    {w:[230,380],v:[12,20],y:[16,60],z:2,warm:.8},
+    {w:[420,680],v:[26,38],y:[40,84],z:3,warm:1}
+  ];
+  var cool={fill:[243,232,238],shade:[196,164,188],under:[205,170,190]};
+  var warm={fill:[253,241,218],shade:[238,190,140],under:[240,196,150]};
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var wind=reduce?0.25:1, clouds=[], W=innerWidth, H=innerHeight;
+
+  var windEl=document.getElementById('wind');
+  windEl.value=wind;
+  windEl.addEventListener('input',function(){wind=parseFloat(windEl.value)});
+
+  function rnd(a,b){return a+Math.random()*(b-a)}
+  function mix(a,b,t){return 'rgb('+[0,1,2].map(function(i){return Math.round(a[i]+(b[i]-a[i])*t)}).join(',')+')'}
+
+  function make(layerIdx){
+    var el=document.createElementNS(NS,'svg');
+    el.setAttribute('class','cloud');
+    var use=document.createElementNS(NS,'use');
+    el.appendChild(use);
+    sky.appendChild(el);
+    var c={el:el,use:use,L:layers[layerIdx],phase:rnd(0,6.28)};
+    el.style.zIndex=c.L.z;
+    shape(c);
+    return c;
+  }
+  function shape(c){
+    var k=kinds[Math.floor(Math.random()*kinds.length)];
+    c.w=rnd(c.L.w[0],c.L.w[1]);
+    c.h=c.w/k.r;
+    c.v=rnd(c.L.v[0],c.L.v[1]);
+    c.y=rnd(c.L.y[0],c.L.y[1])/100*H;
+    var vb=k.id==='a'?'0 0 440 130':k.id==='b'?'0 0 400 100':'0 0 260 90';
+    c.el.setAttribute('viewBox',vb);
+    c.el.style.width=c.w+'px';
+    c.el.style.height=c.h+'px';
+    c.use.setAttribute('href','#'+k.id);
+    c.use.setAttributeNS(XL,'href','#'+k.id);
+  }
+  function spawn(layerIdx,x,y){
+    var c=make(layerIdx);
+    c.x=x!=null?x-c.w/2:-c.w-rnd(0,120);
+    if(y!=null)c.y=y-c.h/2;
+    clouds.push(c);
+    if(clouds.length>28){var old=clouds.shift();old.el.remove()}
+  }
+
+  [[0,6],[1,5],[2,3]].forEach(function(p){
+    for(var i=0;i<p[1];i++){var c=make(p[0]);c.x=rnd(-c.w,W);clouds.push(c)}
+  });
+
+  document.getElementById('add').addEventListener('click',function(e){
+    e.stopPropagation();spawn(Math.floor(rnd(0,3)));
+  });
+  sky.addEventListener('click',function(e){spawn(Math.floor(rnd(0,3)),e.clientX,e.clientY)});
+  addEventListener('resize',function(){W=innerWidth;H=innerHeight});
+
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min((now-last)/1000,0.05);last=now;
+    for(var i=0;i<clouds.length;i++){
+      var c=clouds[i];
+      c.x+=c.v*wind*dt;
+      if(c.x>W+30){shape(c);c.x=-c.w-rnd(0,80)}
+      var bob=reduce?0:Math.sin(now/1000*0.35+c.phase)*(4+c.h*0.04);
+      c.el.style.transform='translate3d('+c.x.toFixed(1)+'px,'+(c.y+bob).toFixed(1)+'px,0)';
+      var t=Math.min(1,Math.max(0,(c.x+c.w/2)/W));
+      t=Math.pow(t,1.2)*c.L.warm;
+      c.el.style.setProperty('--fill',mix(cool.fill,warm.fill,t));
+      c.el.style.setProperty('--shade',mix(cool.shade,warm.shade,t));
+      c.el.style.setProperty('--under',mix(cool.under,warm.under,t));
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
